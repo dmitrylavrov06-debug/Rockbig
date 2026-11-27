@@ -55,6 +55,8 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 </div>
 <div id="sim" hidden>
 <section class="card"><h1>Текущий баланс робота</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Модель ставок · старт $1 000 · фиксированный выход по сигналу · без комиссий и задержек исполнения</small></section>
+<section class="card"><h2>Суммарный Профит Робота</h2><strong class="avg" id="modelProfit">—</strong>
+<p class="note">Стартовая сумма модели: +184 000 $. Далее учитываются результаты закрытых циклов.</p></section>
 <section class="card"><h2>Ставка</h2><p id="simPlan"></p><small>Старт — 1% баланса. После убытка ставка удваивается, после выхода по цели — снова 1%. Предел — $200 или доступный остаток.</small></section>
 <section class="card"><h2>История циклов</h2><small>При $0 или от $2 000 начинается новый цикл с $1 000. После четырёх полных потерь история начинается заново.</small><div id="cycleLog"></div></section>
 <section class="card"><h2>Последние ставки</h2><small id="simCount"></small><div id="trades"></div></section>
@@ -81,6 +83,8 @@ function chooseTab(sim){
 byId('liveTab').onclick=()=>chooseTab(false);byId('simTab').onclick=()=>chooseTab(true);
 const money=cents=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'USD'}).format(cents/100);
 function renderSimulation(sim){
+ const profit=sim?.model_profit_cents;
+ byId('modelProfit').textContent=Number.isSafeInteger(profit)?(profit>0?'+':'')+(profit/100).toLocaleString('ru-RU',{maximumFractionDigits:2})+' $':'—';
  const net=sim?sim.balance-100000:0;
  byId('simBalance').textContent=sim?money(sim.balance):'—';
  byId('simNet').textContent=sim?'Итог текущего цикла: '+(net>0?'+':'')+money(net):'Ожидаем первый расчёт.';
