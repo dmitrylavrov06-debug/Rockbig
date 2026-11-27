@@ -59,7 +59,7 @@ function render(data){
  const rows=data.rounds||[], avg=data.average, id=rows[0]?.[0];
  byId('point').textContent=Number.isFinite(data.signal)?coefficient(data.signal):'—';
  const stale=Date.now()-Date.parse(avg?.latest)>900000;
- byId('hint').textContent=!id?'Ждём первый записанный раунд.':stale?'Нет новых раундов более 15 минут. Показан последний случайный ориентир.':'Случайное число от 1× до среднего. Не прогноз исхода.';
+ byId('hint').textContent=!id?'Ждём первый записанный раунд.':stale?'Нет новых раундов более 15 минут. Показан последний расчёт.':'По последним раундам · больший вес у свежих.';
  byId('mean').textContent=avg?.count?coefficient(avg.mean):'—';
  byId('sample').textContent=avg?.count?'По всей истории · '+avg.count.toLocaleString('ru-RU')+' раундов':'Пока нет статистики';
  const list=byId('rounds');

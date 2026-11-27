@@ -1,7 +1,6 @@
 """Publish one consistent Web App snapshot from the append-only rounds table."""
 import json
 import os
-import secrets
 import sqlite3
 import time
 from contextlib import closing
@@ -11,14 +10,16 @@ DB = "file:/home/jetcollector/history.db?mode=rw"
 OUT = Path("/var/lib/luckyjet-history/round-view.json")
 
 
-def choose(upper, previous):
-    # Integer hundredths keep every displayed value within the actual mean.
-    if upper <= 100:
-        return 100
-    if previous is not None and 100 <= previous <= upper:
-        pick = 100 + secrets.randbelow(upper - 100)
-        return pick + (pick >= previous)
-    return 100 + secrets.randbelow(upper - 99)
+METHOD = "weighted_recent_v1"
+
+
+def weighted_signal(rows, upper):
+    """Newest first, linearly decreasing weights. All arithmetic in cents."""
+    n = len(rows)
+    weights = n * (n + 1) // 2
+    weighted = sum((n - i) * min(round(value * 100), upper)
+                   for i, (_, value) in enumerate(rows))
+    return max(100, min(upper, (weighted + weights // 2) // weights))
 
 
 def update(db, previous):
@@ -26,7 +27,6 @@ def update(db, previous):
     count = previous["average"]["count"] if previous else 0
     total = previous["total_cents"] if previous else 0
     rows = list(previous["rounds"]) if previous else []
-    pick = previous["pick_cents"] if previous else None
     latest = previous["average"]["latest"] if previous else None
     records = db.execute("""
         SELECT rowid, round_id, CAST(ROUND(multiplier * 100) AS INTEGER), observed_at
@@ -35,11 +35,11 @@ def update(db, previous):
     for cursor, rid, cents, latest in records:
         count += 1
         total += cents
-        pick = choose(total // count, pick)
         rows = [[rid, cents / 100], *rows[:9]]
-    if previous and cursor == previous["cursor"]:
+    if previous and cursor == previous["cursor"] and previous.get("method") == METHOD:
         return previous
-    return dict(cursor=cursor, total_cents=total, pick_cents=pick,
+    pick = weighted_signal(rows, total // count) if rows else None
+    return dict(method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
                 signal=None if pick is None else pick / 100, rounds=rows,
                 average=dict(count=count, mean=total / (100 * count) if count else None, latest=latest))
 
