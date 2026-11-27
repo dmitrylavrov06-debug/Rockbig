@@ -36,12 +36,21 @@ def update(db, previous):
         count += 1
         total += cents
         rows = [[rid, cents / 100], *rows[:9]]
-    if previous and cursor == previous["cursor"] and previous.get("method") == METHOD:
+    if (previous and cursor == previous["cursor"] and previous.get("method") == METHOD
+            and "last100" in previous["average"]):
         return previous
     pick = weighted_signal(rows, total // count) if rows else None
+    recent = [cents for (cents,) in db.execute("""
+        SELECT CAST(ROUND(multiplier * 100) AS INTEGER) FROM rounds
+        WHERE source = 'luckyjet_real' AND rowid <= ? ORDER BY rowid DESC LIMIT 100
+    """, (cursor,))]
+    def recent_mean(size):
+        return sum(recent[:size]) / (100 * size) if len(recent) >= size else None
+
     return dict(method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
                 signal=None if pick is None else pick / 100, rounds=rows,
-                average=dict(count=count, mean=total / (100 * count) if count else None, latest=latest))
+                average=dict(count=count, mean=total / (100 * count) if count else None, latest=latest,
+                             last100=recent_mean(100), last10=recent_mean(10)))
 
 
 def main():

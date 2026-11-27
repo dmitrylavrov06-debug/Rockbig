@@ -30,6 +30,7 @@ ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,
 li{font-variant-numeric:tabular-nums;border-radius:10px;padding:10px 4px;background:#30283e;color:#eee2f6;text-align:center}
 li:first-child{color:#ffd6c3;background:#482c38;outline:1px solid #88505b}#notice{margin-bottom:12px;color:var(--dim)}#notice:empty{display:none}.adminRow{margin:8px 0}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
+.averages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.averages small,.averages strong{display:block}.averages strong{font-size:clamp(18px,5.4vw,28px);overflow-wrap:anywhere;white-space:normal}.averages small{font-size:12px}
 </style></head>
 <body><main>
 <header><div class="brand"><span aria-hidden="true">↗</span>Lucky Jet</div></header>
@@ -37,7 +38,11 @@ li:first-child{color:#ffd6c3;background:#482c38;outline:1px solid #88505b}#notic
 <div id="panel" hidden>
 <section class="card hero"><div class="sky" aria-hidden="true"><i class="arc"></i><i class="jet"></i></div>
 <h1>Сигнал на следующий раунд</h1><p class="number" id="point">—</p><p class="note" id="hint"></p></section>
-<section class="card between"><div><h2>Средний коэффициент</h2><small id="sample"></small></div><strong class="avg" id="mean">—</strong></section>
+<section class="card"><h2>Средний коэффициент</h2><div class="averages">
+<div><small>Все раунды</small><strong class="avg" id="mean">—</strong></div>
+<div><small>Последние 100</small><strong class="avg" id="mean100">—</strong></div>
+<div><small>Последние 10</small><strong class="avg" id="mean10">—</strong></div>
+</div><small id="sample"></small></section>
 <section class="card"><h2>История раундов</h2><small>Сначала последние</small><ol id="rounds"></ol><p id="empty" class="note" hidden>Пока нет записей.</p></section>
 </div>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
@@ -61,6 +66,8 @@ function render(data){
  const stale=Date.now()-Date.parse(avg?.latest)>900000;
  byId('hint').textContent=!id?'Ждём первый записанный раунд.':stale?'Нет новых раундов более 15 минут. Показан последний расчёт.':'По последним раундам · больший вес у свежих.';
  byId('mean').textContent=avg?.count?coefficient(avg.mean):'—';
+ byId('mean100').textContent=Number.isFinite(avg?.last100)?coefficient(avg.last100):'—';
+ byId('mean10').textContent=Number.isFinite(avg?.last10)?coefficient(avg.last10):'—';
  byId('sample').textContent=avg?.count?'По всей истории · '+avg.count.toLocaleString('ru-RU')+' раундов':'Пока нет статистики';
  const list=byId('rounds');
  if(id!==latestId||list.children.length!==rows.length){
