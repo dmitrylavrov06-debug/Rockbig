@@ -1,0 +1,36 @@
+import os, sqlite3, hmac, hashlib, json, time
+from urllib.parse import parse_qsl
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+from pathlib import Path
+app=FastAPI()
+TOKEN=os.environ['BOT_TOKEN']; ADMIN=int(os.environ['ADMIN_ID'])
+DB='/opt/luckyjet/data.db'
+def db():
+ c=sqlite3.connect(DB); c.execute('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, active INTEGER DEFAULT 0)'); c.execute('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)'); return c
+def auth(raw):
+ try:
+  d=dict(parse_qsl(raw,strict_parsing=True)); sig=d.pop('hash'); msg='\n'.join(f'{k}={v}' for k,v in sorted(d.items())); key=hmac.digest(b'WebAppData',TOKEN.encode(),'sha256'); assert hmac.compare_digest(sig,hmac.new(key,msg.encode(),hashlib.sha256).hexdigest()); assert 0<=time.time()-int(d['auth_date'])<86400; uid=int(json.loads(d['user'])['id'])
+ except Exception: raise HTTPException(401,'Invalid Telegram authorization')
+ with db() as c: c.execute('INSERT OR IGNORE INTO users(id) VALUES (?)',(uid,))
+ return uid
+@app.get('/',response_class=HTMLResponse)
+def home(): return Path('/opt/luckyjet/index.html').read_text()
+@app.get('/api/me')
+def me(x_telegram: str=Header('')):
+ uid=auth(x_telegram)
+ with db() as c: active=c.execute('SELECT active FROM users WHERE id=?',(uid,)).fetchone()[0]
+ return {'id':uid,'active':bool(active),'admin':uid==ADMIN}
+@app.get('/api/users')
+def users(x_telegram:str=Header('')):
+ if auth(x_telegram)!=ADMIN: raise HTTPException(403)
+ with db() as c: return [{'id':i,'active':bool(a)} for i,a in c.execute('SELECT id,active FROM users ORDER BY id LIMIT 500')]
+class Access(BaseModel):
+ id:int
+ active:bool
+@app.post('/api/access')
+def access(body:Access,x_telegram:str=Header('')):
+ if auth(x_telegram)!=ADMIN: raise HTTPException(403)
+ with db() as c: c.execute('UPDATE users SET active=? WHERE id=?',(body.active,body.id))
+ return {'ok':True}

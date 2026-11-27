@@ -1,0 +1,167 @@
+import asyncio
+import json
+import logging
+import os
+import re
+import secrets
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+router = Router()
+directory = Path("/var/lib/luckyjet-admin")
+mirror = directory / "game-url.txt"
+state_file = directory / "monitor.json"
+snapshot = Path("/var/lib/luckyjet-history/latest.json")
+admin_id = int(os.environ["ADMIN_ID"])
+pending = {}
+tasks = set()
+
+
+def keyboard(label, action):
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=label, callback_data=action)]
+    ])
+
+
+def menu():
+    return keyboard("Заменить зеркало", "lj:replace")
+
+
+def admin_message(message):
+    return (message.chat.type == "private" and message.from_user
+            and message.from_user.id == admin_id)
+
+
+def atomic_write(path, content, mode):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.chmod(mode)
+    tmp.replace(path)
+
+
+def validate_url(text):
+    if len(text) > 2048 or any(c.isspace() or ord(c) < 32 for c in text) or "\\" in text:
+        return None
+    try:
+        u = urlsplit(text)
+        host = u.hostname or ""
+        if (u.scheme != "https" or u.username is not None or u.password is not None
+                or u.port not in (None, 443) or u.fragment
+                or not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,63}", host)
+                or u.path.rstrip("/") != "/en/casino/play/v_1wingames:luckyjet"):
+            return None
+    except ValueError:
+        return None
+    return host
+
+
+@router.message(Command("admin"))
+async def admin_menu(message):
+    if not admin_message(message):
+        return
+    pending.clear()
+    host = urlsplit(mirror.read_text().strip()).hostname
+    await message.answer(f"Зеркало сборщика: {host}", reply_markup=menu())
+
+
+@router.callback_query(F.data == "lj:replace")
+async def replace(callback):
+    if callback.from_user.id != admin_id or callback.message.chat.type != "private":
+        await callback.answer("Только для администратора.", show_alert=True)
+        return
+    pending.clear()
+    pending["waiting"] = True
+    await callback.answer()
+    await callback.message.answer(
+        "Пришли полную HTTPS-ссылку на страницу Lucky Jet нового зеркала. "
+        "Для отмены отправь /admin."
+    )
+
+
+@router.message(lambda m: admin_message(m) and pending.get("waiting")
+                and m.text and not m.text.startswith("/"))
+async def receive_url(message):
+    url = message.text.strip()
+    host = validate_url(url)
+    if not host:
+        await message.answer(
+            "Нужна HTTPS-ссылка на страницу /en/casino/play/v_1wingames:luckyjet. "
+            "Скопируй её из адресной строки. Параметры после ? допустимы."
+        )
+        return
+    token = secrets.token_hex(6)
+    pending.clear()
+    pending.update(url=url, token=token)
+    await message.answer(
+        f"Переключить сборщик на {host}? Браузер перезапустится.",
+        reply_markup=keyboard("Подтвердить замену", "lj:ok:" + token)
+    )
+
+
+@router.callback_query(F.data.startswith("lj:ok:"))
+async def confirm(callback):
+    if (callback.from_user.id != admin_id or callback.message.chat.type != "private"
+            or callback.data.split(":")[-1] != pending.get("token")):
+        await callback.answer("Подтверждение недействительно.", show_alert=True)
+        return
+    url = pending["url"]
+    if mirror.read_text().strip() == url:
+        pending.clear()
+        await callback.answer("Эта ссылка уже установлена.", show_alert=True)
+        return
+    atomic_write(mirror, url + "\n", 0o644)
+    pending.clear()
+    await callback.answer("Ссылка сохранена.")
+    await callback.message.answer(
+        f"Новое зеркало: {urlsplit(url).hostname}. Проверить результаты можно через /history."
+    )
+
+
+def latest():
+    try:
+        rows = json.loads(snapshot.read_text())
+        return str(rows[0][0]) if rows else None
+    except (OSError, ValueError, TypeError, IndexError):
+        return None
+
+
+async def monitor(bot):
+    try:
+        state = json.loads(state_file.read_text())
+    except (OSError, ValueError):
+        state = {"round": latest(), "since": time.time(), "alerted": False}
+
+    while True:
+        try:
+            now = time.time()
+            rid = latest()
+            if rid and rid != state["round"]:
+                if state["alerted"]:
+                    await bot.send_message(admin_id, "✅ Запись восстановлена. Появился новый раунд.")
+                state.update(round=rid, since=now, alerted=False)
+            elif now - state["since"] >= 900 and not state["alerted"]:
+                await bot.send_message(
+                    admin_id,
+                    "⚠️ История Lucky Jet не обновляется. "
+                    "За 15 минут сборщик не опубликовал ни одного нового реального раунда.",
+                    reply_markup=menu()
+                )
+                state["alerted"] = True
+            saved = json.dumps(state)
+            if not state_file.exists() or state_file.read_text() != saved:
+                atomic_write(state_file, saved, 0o600)
+        except Exception:
+            logging.exception("Ошибка мониторинга истории")
+        await asyncio.sleep(30)
+
+
+def install(dp, bot):
+    dp.include_router(router)
+    task = asyncio.create_task(monitor(bot))
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
