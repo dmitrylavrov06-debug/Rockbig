@@ -24,7 +24,23 @@ def weighted_signal(rows, upper):
 
 
 START_CENTS = 100000
-GOAL_CENTS = 300000
+GOAL_CENTS = 200000
+
+
+def trim_history(sim):
+    losses = [i for i, event in enumerate(sim["cycles"]) if event["ending"] == 0]
+    if len(losses) < 4:
+        return
+    groups = len(losses) // 4
+    cutoff = losses[groups * 4 - 1]
+    last_round = sim["cycles"][cutoff]["round_id"]
+    for index, trade in enumerate(sim["history"]):
+        if trade["round_id"] == last_round:
+            sim["history"] = sim["history"][:index]
+            break
+    sim["cycles"] = sim["cycles"][cutoff + 1:]
+    sim["history_resets"] += groups
+
 
 
 def close_cycle(sim, at, rid):
@@ -32,10 +48,12 @@ def close_cycle(sim, at, rid):
     if 0 < balance < GOAL_CENTS:
         return False
     net = balance - START_CENTS
-    event = dict(number=len(sim["cycles"]) + 1, ending=balance, net=net,
+    event = dict(number=sim["completed_cycles"] + 1, ending=balance, net=net,
                  at=at, round_id=rid)
     sim["cycles"] = [*sim["cycles"], event]
+    sim["completed_cycles"] += 1
     sim["closed_net"] += net
+    trim_history(sim)
     sim["loss_stake"] = 0
     sim["balance"] = START_CENTS
     sim["pending"] = None
@@ -47,10 +65,13 @@ def simulate(previous, added, rows, pick, latest, now):
     sim = dict(old) if old else dict(balance=START_CENTS, settled=0, wins=0, skipped=0,
                                      history=[], pending=None)
     observed = datetime.fromisoformat(latest).timestamp() if latest else 0
-    legacy = old is not None and "cycles" not in old
+    legacy = old is not None and "history_resets" not in old
     sim.setdefault("cycles", [])
     sim.setdefault("closed_net", 0)
+    sim.setdefault("history_resets", 0)
+    sim.setdefault("completed_cycles", len(sim["cycles"]))
     if legacy:
+        trim_history(sim)
         old_rows = previous.get("rounds", [])
         reset = close_cycle(sim, previous["average"]["latest"], old_rows[0][0] if old_rows else None)
         if not reset and not added and sim["pending"]:
@@ -96,7 +117,7 @@ def update(db, previous):
         total += cents
         rows = [[rid, cents / 100], *rows[:9]]
     if (previous and cursor == previous["cursor"] and previous.get("method") == METHOD
-            and "last100" in previous["average"] and "cycles" in previous.get("simulation", {})):
+            and "last100" in previous["average"] and "history_resets" in previous.get("simulation", {})):
         return previous
     pick = weighted_signal(rows, total // count) if rows else None
     recent = [cents for (cents,) in db.execute("""
