@@ -56,12 +56,10 @@ async function api(path,body){
  return response.json();
 }
 function render(data){
- const rows=data.rounds||[], avg=data.average, forecast=avg?.forecast, id=rows[0]?.[0];
- const age=Date.now()-Date.parse(avg?.latest);
- const fresh=forecast && id && forecast.last_id===id && age>=0 && age<900000;
- byId('point').textContent=fresh?'≈ '+coefficient(forecast.point):'—';
- byId('hint').textContent=fresh?'Ориентир по медиане последних '+forecast.n+' завершённых раундов.':
- avg && avg.count<100?'Собрано '+avg.count+' из 100 раундов для расчёта.':'Ожидаем свежий расчёт.';
+ const rows=data.rounds||[], avg=data.average, id=rows[0]?.[0];
+ byId('point').textContent=Number.isFinite(data.signal)?coefficient(data.signal):'—';
+ const stale=Date.now()-Date.parse(avg?.latest)>900000;
+ byId('hint').textContent=!id?'Ждём первый записанный раунд.':stale?'Нет новых раундов более 15 минут. Показан последний случайный ориентир.':'Случайное число от 1× до среднего. Не прогноз исхода.';
  byId('mean').textContent=avg?.count?coefficient(avg.mean):'—';
  byId('sample').textContent=avg?.count?'По всей истории · '+avg.count.toLocaleString('ru-RU')+' раундов':'Пока нет статистики';
  const list=byId('rounds');
@@ -92,6 +90,6 @@ async function refresh(){
   byId('notice').textContent=error.status===403?'Доступ ожидает активации.':error.status===401?'Открой приложение заново из Telegram.':'Не удалось получить данные. Повторяем подключение…';
  }finally{busy=false}
 }
-refresh();setInterval(()=>{if(!document.hidden&&(!adminPage||byId('admin').hidden))refresh()},7000);
+refresh();setInterval(()=>{if(!document.hidden&&(!adminPage||byId('admin').hidden))refresh()},2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script></body></html>

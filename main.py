@@ -43,10 +43,8 @@ def dashboard(x_telegram: str = Header('')):
     if not profile['active']:
         raise HTTPException(403, 'Activation required')
     directory = Path('/var/lib/luckyjet-history')
-    def snapshot(name, default):
-        try:
-            return json.loads((directory / name).read_text())
-        except (OSError, ValueError):
-            return default
-    return {'rounds': snapshot('latest.json', None),
-            'average': snapshot('average.json', None)}
+    try:
+        view = json.loads((directory / 'round-view.json').read_text())
+    except (OSError, ValueError):
+        raise HTTPException(503, 'Round feed unavailable')
+    return {key: view[key] for key in ('rounds', 'average', 'signal')}

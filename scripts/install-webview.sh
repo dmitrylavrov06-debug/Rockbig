@@ -5,6 +5,27 @@ cd /opt/luckyjet
 backup=$(mktemp -d /opt/luckyjet/web-backup-XXXXXX)
 cp -p main.py index.html "$backup/"
 python3 -m py_compile "$src/main.py"
+install -m 644 "$src/scripts/publish-round-view.py" /opt/jet-monitor/publish-round-view.py
+cat > /etc/systemd/system/luckyjet-round-view.service <<'UNIT'
+[Unit]
+Description=Publish per-round Web App values
+[Service]
+User=jetcollector
+ExecStart=/usr/bin/python3 /opt/jet-monitor/publish-round-view.py
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable luckyjet-round-view.service
+systemctl restart luckyjet-round-view.service
+for attempt in {1..30}; do
+  if runuser -u luckyjet -- test -r /var/lib/luckyjet-history/round-view.json; then break; fi
+  sleep 1
+done
+runuser -u luckyjet -- test -r /var/lib/luckyjet-history/round-view.json
+systemctl is-active --quiet luckyjet-round-view.service
 restore(){
   cp -p "$backup/main.py" "$backup/index.html" .
   systemctl restart luckyjet-web.service
