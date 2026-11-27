@@ -7,6 +7,8 @@ cat > "$stage/publish_average.py" <<'PY'
 import json
 import os
 import sqlite3
+from itertools import groupby
+from statistics import median, quantiles
 from contextlib import closing
 from pathlib import Path
 
@@ -31,8 +33,28 @@ with closing(sqlite3.connect("file:/home/jetcollector/history.db?mode=rw", uri=T
             ORDER BY observed_at DESC, rowid DESC LIMIT 1000
         )
     """).fetchone()
+    sample = db.execute("""
+        SELECT observed_at, multiplier, round_id FROM rounds WHERE source='luckyjet_real'
+        ORDER BY observed_at DESC, rowid DESC LIMIT 1100
+    """).fetchall()
+forecast = None
+if len(sample) >= 100:
+    values = [v for _, v, _ in sample[:1000]]
+    lo, _, hi = quantiles(values, n=4, method="inclusive")
+    # Rows first seen together must not be used to predict one another.
+    history, errors = [], []
+    for _, batch in groupby(reversed(sample), key=lambda row: row[0]):
+        batch_values = [v for _, v, _ in batch]
+        if len(history) >= 100:
+            prior = median(history[-1000:])
+            errors.extend(abs(prior - actual) for actual in batch_values)
+        history.extend(batch_values)
+    errors = errors[-100:]
+    forecast = dict(point=median(values), low=lo, high=hi, n=len(values),
+                    error=median(errors) if errors else None, checks=len(errors),
+                    last_id=sample[0][2])
 tmp = out.with_suffix(".tmp")
-tmp.write_text(json.dumps(dict(hits=hits, count=count, mean=mean, latest=latest,
+tmp.write_text(json.dumps(dict(forecast=forecast, hits=hits, count=count, mean=mean, latest=latest,
                                reached=reached, recent_count=recent_count, recent_mean=recent_mean)))
 tmp.chmod(0o640)
 os.replace(tmp, out)

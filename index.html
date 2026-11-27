@@ -27,7 +27,8 @@ nav button{padding-inline:7px}nav{gap:1px;flex-wrap:wrap}
 <section class="card" id="profile" hidden><h2>Профиль</h2><p id="identity"></p></section>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
 <section id="round" hidden>
-<div class="hero"><h1>Следующий раунд</h1><p class="metric" id="targetTitle"></p><p>Выбранная цель выхода</p><p class="foot" id="roundSignal"></p></div>
+<div class="hero"><h1>Следующий раунд</h1><p class="metric" id="forecastPoint"></p><p>Оценка по медиане завершённых раундов</p><p class="foot" id="roundSignal"></p></div>
+<div class="card"><h2>Проверка оценки</h2><p id="forecastBand"></p><p class="foot" id="forecastError"></p></div>
 <div class="card"><h2>Как часто достигали цели</h2><div class="controls" id="targetButtons"></div><p id="allHits"></p><p class="muted" id="recentHits"></p><p class="foot" id="breakEven"></p></div>
 <div class="card"><h2>Бюджет сессии</h2><p class="muted">Укажи баланс, максимальную сумму потерь за сессию и число попыток. Лимит делится на равные части.</p>
 <div class="fields"><label>Баланс, ₴<input id="bank" type="number" min="0" step=".01" inputmode="decimal" placeholder="Например, 1000"></label>
@@ -93,8 +94,12 @@ function drawBudget(){
 }
 function drawRound(){
  const a=stats?.average, rows=stats?.rounds||[];
- $('targetTitle').textContent=coef(target);
- $('roundSignal').textContent=rows.length?'Последний записанный раунд: '+coef(rows[0][1])+'. По этим данным коэффициент следующего раунда неизвестен.':'Ожидаем данные о завершённых раундах.';
+ const f=a?.forecast;
+ const fresh=f && rows.length && f.last_id===rows[0][0] && Date.now()-Date.parse(a.latest)<900000;
+ $('forecastPoint').textContent=fresh?'≈ '+coef(f.point):'—';
+ $('roundSignal').textContent=fresh?'После раунда …'+f.last_id.slice(-8)+' · выборка: '+number.format(f.n)+'. Это ориентир типичного результата; точное значение следующего раунда неизвестно.':a?.count<100?'Для оценки нужно 100 завершённых раундов. Собрано: '+a.count+'.':'Ожидаем обновления статистики по последнему раунду.';
+ $('forecastBand').textContent=f?'Средние 50% записанных результатов: '+coef(f.low)+' – '+coef(f.high)+'.':'Исторический диапазон пока недоступен.';
+ $('forecastError').textContent=f?.checks?'Медианная абсолютная ошибка: '+coef(f.error)+' по '+f.checks+' прошлым оценкам. Для каждой использованы только более ранние наблюдения.':'Проверка ошибки появится после накопления новых наблюдений.';
  $('targetButtons').replaceChildren();
  for(const k of [1.5,2,3,5]){
   const b=el('button',k.toLocaleString('ru-RU')+'×');b.setAttribute('aria-pressed',String(k===target));b.onclick=()=>{target=k;drawRound()};$('targetButtons').append(b);
