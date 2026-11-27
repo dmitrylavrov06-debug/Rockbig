@@ -1,1 +1,87 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><title>Lucky Jet PRO</title><style>*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#30204d,#0b0914 65%);color:#fff;font:16px system-ui;margin:0;padding:24px;min-height:100vh}main{max-width:480px;margin:auto}h1{letter-spacing:2px}small,p{color:#b9a9d1}section{background:#20162f;border:1px solid #674a88;border-radius:20px;padding:20px;margin:18px 0}button{background:#7946d4;color:white;border:0;border-radius:12px;padding:14px;margin:5px 0;width:100%;font:inherit}nav{display:flex;gap:6px}nav button{font-size:12px;background:#302143}.rocket{text-align:center;font-size:90px;animation:float 3s infinite ease-in-out;filter:drop-shadow(0 0 24px #a65aff)}@keyframes float{50%{transform:translateY(-12px)}}@media(prefers-reduced-motion:reduce){.rocket{animation:none}}</style><main><h1>LUCKY JET <small>PRO</small></h1><nav><button onclick="show('home')">Главная</button><button onclick="show('demo')">Сигналы</button><button onclick="show('profile')">Профиль</button><button id="adm" hidden onclick="show('admin')">Админ</button></nav><div id="view"></div><p>18+. Демонстрация. Не предсказывает результаты игры.</p></main><script>const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();let me=null,n=0;const v=document.querySelector('#view');async function api(path,body){const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-Telegram':tg?.initData||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw Error('Ошибка доступа');return r.json()}async function show(p){if(p==='home')v.innerHTML='<div class="rocket">🚀</div><section><h2>Аналитический терминал</h2><p>Изучите демонстрационный интерфейс.</p><button onclick="show(\'demo\')">Открыть терминал</button></section>';if(p==='demo')v.innerHTML='<section><h2>DEMO TERMINAL</h2><p>Тестовые сессии: '+n+'</p><button onclick="n++;show(\'demo\')">Запустить демонстрацию</button><p>Без прогнозов и рекомендаций ставок.</p></section>';if(p==='profile')v.textContent=me?'Telegram ID: '+me.id+' | Доступ: '+(me.active?'активирован':'ожидание'):'Откройте через Telegram';if(p==='admin'&&me?.admin){v.textContent='Загрузка';try{const users=await api('users');v.replaceChildren();for(const u of users){const s=document.createElement('section');s.textContent='ID '+u.id;const b=document.createElement('button');b.textContent=u.active?'Отозвать доступ':'Выдать доступ';b.onclick=async()=>{try{await api('access',{id:u.id,active:!u.active});show('admin')}catch(e){alert(e.message)}};s.append(b);v.append(s)}}catch(e){v.textContent=e.message}}}show('home');api('me').then(x=>{me=x;document.querySelector('#adm').hidden=!x.admin}).catch(()=>{});</script></html>
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1022"><title>Lucky Jet · Статистика</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1022;--card:#141b32;--line:#303952;--mint:#88f2d0;--dim:#afbad1;--ink:#f5f6ff;font:16px/1.45 "Inter",system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:radial-gradient(ellipse at 70% 4%,#1d2447 0,transparent 38%),var(--bg);color:var(--ink);min-height:100vh}
+main{max-width:720px;margin:auto;padding:24px 18px calc(108px + env(safe-area-inset-bottom))}header,.row,.head,.item,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:22px}.brand{display:flex;align-items:center;gap:10px;font-weight:850;letter-spacing:-.04em;font-size:22px}.logo{display:grid;place-items:center;border-radius:12px;background:var(--mint);width:37px;height:37px;color:#102236;font-size:28px;line-height:1}
+button{font:inherit;color:inherit;background:#222b46;border:1px solid var(--line);border-radius:12px;cursor:pointer;padding:10px 14px;min-height:44px}button:focus-visible{outline:3px solid var(--mint)}button:disabled{opacity:.6}button:active{transform:translateY(1px)}
+.hero,.card{border:1px solid var(--line);border-radius:22px;padding:20px;margin:0 0 14px;background:var(--card)}.hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(115deg,#1c2240,#252952 67%,#353568);padding:24px}.hero:after{content:"";position:absolute;z-index:-1;width:154px;height:154px;right:-54px;top:-42px;border-radius:50%;background:radial-gradient(circle at 30% 22%,#b7aaff,#6c69ae 34%,#312d5a 75%);box-shadow:0 0 40px #a997ff29}.hero:before{content:"";position:absolute;z-index:-1;width:190px;height:38px;right:-60px;top:33px;border:6px solid #b5a6e990;border-radius:50%;transform:rotate(-32deg)}
+h1,h2,p{margin:0}h1{font-size:16px;font-weight:600}.metric{font-size:clamp(48px,12vw,80px);font-weight:760;line-height:1.15;letter-spacing:-.07em;font-variant-numeric:tabular-nums;margin:12px 0 4px}.muted,small{color:var(--dim)}small{font-size:13px}.foot{margin-top:14px;border-top:1px solid #ffffff24;padding-top:12px;color:#dbddf3;font-size:14px}
+h2{font-size:19px;letter-spacing:-.035em}.head{margin-bottom:14px}.link{color:var(--mint);background:none;border:0;padding:4px 2px}.chart{height:116px;display:flex;gap:5px;align-items:end;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0 27px,#ffffff09 28px 29px)}.bar{position:relative;flex:1;height:100%;padding:0;min-width:0;border:0;background:transparent}.bar i{position:absolute;bottom:0;left:10%;width:80%;border-radius:6px 6px 0 0;background:#68699c}.bar[aria-pressed=true] i{background:var(--mint)}.readout{margin-top:10px;color:var(--mint);font-variant-numeric:tabular-nums}.controls{display:flex;gap:8px;margin:12px 0}.controls button{flex:1}.controls [aria-pressed=true]{color:#10231f;background:var(--mint);border-color:var(--mint);font-weight:bold}.track{height:8px;background:#293049;border-radius:6px;overflow:hidden;margin:12px 0}.track span{display:block;height:100%;background:linear-gradient(90deg,#8d89ee,var(--mint))}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;background:#11182bf5;border-top:1px solid var(--line);justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:4px}nav button{border:0;background:transparent;color:var(--dim);font-size:14px}nav [aria-current=page]{color:var(--mint);background:#213333}.item{border-bottom:1px solid var(--line);padding:12px 0}.item:last-child{border:0}.item strong{color:var(--mint)}#status{margin-bottom:12px}footer{font-size:12px;color:var(--dim);margin:18px 4px}
+</style></head><body><main>
+<header><div class="brand"><span class="logo" aria-hidden="true">↗</span>Lucky Jet</div><button id="refresh">↻ Обновить</button></header>
+<p id="status" role="status"></p>
+<section id="overview" hidden><div class="hero"><h1>Средний коэффициент</h1><div id="mean" class="metric"></div><p id="count" class="muted"></p><div id="detail" class="foot"></div></div>
+<div class="card"><div class="head"><h2>Последние раунды</h2><button class="link" data-page="history">Список →</button></div><div class="chart" id="chart"></div><p id="selected" class="readout" aria-live="polite"></p></div>
+<div class="card"><h2>Достижение порога</h2><div class="controls" id="levels"></div><div class="track"><span id="fill"></span></div><p id="rate"></p></div></section>
+<section class="card" id="history" hidden><h2>История раундов</h2><div id="list"></div></section>
+<section class="card" id="profile" hidden><h2>Профиль</h2><p id="identity"></p></section>
+<section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
+<footer>18+ · Статистика завершённых раундов</footer></main>
+<nav aria-label="Разделы"><button data-page="overview">Обзор</button><button data-page="history">История</button><button data-page="profile">Профиль</button><button data-page="admin" hidden>Админ</button></nav>
+<script>
+const tg=window.Telegram?.WebApp, $=id=>document.getElementById(id);
+tg?.ready(); tg?.expand();
+let page='overview', profile=null, stats=null, selected=null, level=2, busy=false, adminVersion=0;
+const number=new Intl.NumberFormat('ru-RU'), coef=v=>Number(v).toFixed(2).replace('.',',')+'×';
+async function api(path,body){
+ const r=await fetch('/api/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'X-Telegram':tg?.initData||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ if(!r.ok)throw Error(r.status===401?'Открой приложение заново из Telegram.':r.status===403?'Доступ ожидает активации.':'Не удалось получить данные. Нажми «Обновить».');
+ return r.json();
+}
+function el(tag,text){const node=document.createElement(tag);node.textContent=text;return node}
+function draw(){
+ const rows=stats?.rounds||[], a=stats?.average;
+ $('mean').textContent=a?.count?coef(a.mean):'—';
+ $('count').textContent=a?.count?number.format(a.count)+' записанных раундов':'Среднее пока недоступно';
+ let info=a?.count?'Достигли среднего: '+number.format(a.reached)+' из '+number.format(a.count):'Ожидаем данные сборщика.';
+ if(a?.count>a?.recent_count) info+=' · Последние '+number.format(a.recent_count)+': '+coef(a.recent_mean);
+ if(a?.latest)info+=' · Последняя запись: '+new Date(a.latest).toLocaleString('ru-RU');
+ $('detail').textContent=info;
+ if(!rows.some(([id])=>id===selected))selected=rows[0]?.[0];
+ $('chart').replaceChildren(); $('list').replaceChildren(); $('levels').replaceChildren();
+ const max=Math.max(1,...rows.map(r=>r[1]));
+ for(const [id,v] of [...rows].reverse()){
+  const b=el('button','');b.className='bar';b.setAttribute('aria-label','Раунд '+id+', '+coef(v));b.setAttribute('aria-pressed',String(id===selected));
+  const i=el('i','');i.style.height=Math.max(3,v/max*100)+'%';b.append(i);b.onclick=()=>{selected=id;draw()};$('chart').append(b);
+ }
+ const current=rows.find(r=>r[0]===selected);
+ $('selected').textContent=current?'Раунд …'+current[0].slice(-6)+' · '+coef(current[1]):'История пока недоступна.';
+ for(const [id,v] of rows){const line=el('div','');line.className='item';line.append(el('span','Раунд …'+id.slice(-8)),el('strong',coef(v)));$('list').append(line)}
+ if(!rows.length)$('list').textContent='Пока нет опубликованных раундов.';
+ for(const k of [2,5,10]){const b=el('button',k+'×');b.setAttribute('aria-pressed',String(k===level));b.onclick=()=>{level=k;draw()};$('levels').append(b)}
+ const hits=rows.filter(r=>r[1]>=level).length, pct=rows.length?Math.round(100*hits/rows.length):0;
+ $('fill').style.width=pct+'%';$('rate').textContent=rows.length?hits+' из '+rows.length+' достигли '+level+'× ('+pct+'%)':'Для сравнения нужны завершённые раунды.';
+}
+async function loadUsers(){
+ const version=++adminVersion;$('users').textContent='Загрузка…';
+ try{const users=await api('users');if(version!==adminVersion)return;$('users').replaceChildren();
+ for(const u of users){const row=el('div','');row.className='item';const b=el('button',u.active?'Отозвать доступ':'Активировать');
+ b.onclick=async()=>{b.disabled=true;try{await api('access',{id:u.id,active:!u.active});await loadUsers()}catch(e){$('status').textContent=e.message;b.disabled=false}};
+ row.append(el('span','ID '+u.id),b);$('users').append(row)}
+ }catch(e){if(version===adminVersion)$('users').textContent=e.message}
+}
+function show(){
+ const gated=page==='overview'||page==='history';
+ for(const key of ['overview','history','profile','admin'])$(key).hidden=key!==page||!profile||(gated&&!profile.active)||(key==='admin'&&!profile.admin);
+ document.querySelector('[data-page=admin]').hidden=!profile?.admin;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.page===page?'page':'false'));
+ if(profile)$('identity').textContent='Telegram ID '+profile.id+' · '+(profile.active?'Доступ активирован':'Ожидает активации');
+ if(profile?.active)draw();
+}
+async function refresh(){
+ if(busy)return;busy=true;$('refresh').disabled=true;
+ try{if(!tg?.initData)throw Error('Открой приложение кнопкой в личном чате Telegram.');
+ profile=await api('me');stats=profile.active?await api('dashboard'):null;
+ $('status').textContent=profile.active?'':'Запрос на доступ зарегистрирован. После активации нажми «Обновить».';
+ }catch(e){stats=null;profile=null;$('status').textContent=e.message}
+ finally{show();busy=false;$('refresh').disabled=false}
+ if(page==='admin'&&profile?.admin)await loadUsers();
+}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;show();if(page==='admin'&&profile?.admin)loadUsers();window.scrollTo(0,0)});
+$('refresh').onclick=refresh;refresh();setInterval(()=>{if(!document.hidden&&page!=='admin')refresh()},30000);
+</script></body></html>

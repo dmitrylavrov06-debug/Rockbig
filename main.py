@@ -11,7 +11,9 @@ def db():
  c=sqlite3.connect(DB); c.execute('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, active INTEGER DEFAULT 0)'); c.execute('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)'); return c
 def auth(raw):
  try:
-  d=dict(parse_qsl(raw,strict_parsing=True)); sig=d.pop('hash'); msg='\n'.join(f'{k}={v}' for k,v in sorted(d.items())); key=hmac.digest(b'WebAppData',TOKEN.encode(),'sha256'); assert hmac.compare_digest(sig,hmac.new(key,msg.encode(),hashlib.sha256).hexdigest()); assert 0<=time.time()-int(d['auth_date'])<86400; uid=int(json.loads(d['user'])['id'])
+  d=dict(parse_qsl(raw,strict_parsing=True)); sig=d.pop('hash'); msg='\n'.join(f'{k}={v}' for k,v in sorted(d.items())); key=hmac.digest(b'WebAppData',TOKEN.encode(),'sha256'); 
+  if not hmac.compare_digest(sig,hmac.new(key,msg.encode(),hashlib.sha256).hexdigest()) or not 0<=time.time()-int(d['auth_date'])<86400: raise ValueError('Invalid signature or timestamp')
+  uid=int(json.loads(d['user'])['id'])
  except Exception: raise HTTPException(401,'Invalid Telegram authorization')
  with db() as c: c.execute('INSERT OR IGNORE INTO users(id) VALUES (?)',(uid,))
  return uid
@@ -34,3 +36,17 @@ def access(body:Access,x_telegram:str=Header('')):
  if auth(x_telegram)!=ADMIN: raise HTTPException(403)
  with db() as c: c.execute('UPDATE users SET active=? WHERE id=?',(body.active,body.id))
  return {'ok':True}
+
+@app.get('/api/dashboard')
+def dashboard(x_telegram: str = Header('')):
+    profile = me(x_telegram)
+    if not profile['active']:
+        raise HTTPException(403, 'Activation required')
+    directory = Path('/var/lib/luckyjet-history')
+    def snapshot(name, default):
+        try:
+            return json.loads((directory / name).read_text())
+        except (OSError, ValueError):
+            return default
+    return {'rounds': snapshot('latest.json', None),
+            'average': snapshot('average.json', None)}

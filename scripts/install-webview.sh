@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+src=$(cd "$(dirname "$0")/.." && pwd)
+cd /opt/luckyjet
+backup=$(mktemp -d /opt/luckyjet/web-backup-XXXXXX)
+cp -p main.py index.html "$backup/"
+python3 -m py_compile "$src/main.py"
+restore(){
+  cp -p "$backup/main.py" "$backup/index.html" .
+  systemctl restart luckyjet-web.service
+}
+install -m 644 "$src/main.py" main.py
+install -m 644 "$src/index.html" index.html
+systemctl restart luckyjet-web.service || { restore; exit 1; }
+for attempt in {1..15}; do
+  if curl -fsS http://127.0.0.1:8765/openapi.json | python3 -c 'import sys,json;sys.exit("/api/dashboard" not in json.load(sys.stdin)["paths"])' 2>/dev/null; then
+    echo "Web App обновлён. Резервная копия: $backup"
+    exit 0
+  fi
+  sleep 1
+done
+restore
+echo "Восстановлена предыдущая версия Web App." >&2
+exit 1
