@@ -21,6 +21,10 @@ with closing(sqlite3.connect("file:/home/jetcollector/history.db?mode=rw", uri=T
     reached = db.execute("""
         SELECT count(*) FROM rounds WHERE source='luckyjet_real' AND multiplier >= ?
     """, (mean,)).fetchone()[0]
+    levels = (1.5, 2, 3, 5)
+    columns = ", ".join("COUNT(CASE WHEN multiplier >= ? THEN 1 END)" for _ in levels)
+    totals = db.execute(f"SELECT {columns} FROM rounds WHERE source='luckyjet_real'", levels).fetchone()
+    hits = dict(zip(levels, totals))
     recent_count, recent_mean = db.execute("""
         SELECT count(*), avg(multiplier) FROM (
             SELECT multiplier FROM rounds WHERE source='luckyjet_real'
@@ -28,7 +32,7 @@ with closing(sqlite3.connect("file:/home/jetcollector/history.db?mode=rw", uri=T
         )
     """).fetchone()
 tmp = out.with_suffix(".tmp")
-tmp.write_text(json.dumps(dict(count=count, mean=mean, latest=latest,
+tmp.write_text(json.dumps(dict(hits=hits, count=count, mean=mean, latest=latest,
                                reached=reached, recent_count=recent_count, recent_mean=recent_mean)))
 tmp.chmod(0o640)
 os.replace(tmp, out)

@@ -12,6 +12,11 @@ button{font:inherit;color:inherit;background:#222b46;border:1px solid var(--line
 h1,h2,p{margin:0}h1{font-size:16px;font-weight:600}.metric{font-size:clamp(48px,12vw,80px);font-weight:760;line-height:1.15;letter-spacing:-.07em;font-variant-numeric:tabular-nums;margin:12px 0 4px}.muted,small{color:var(--dim)}small{font-size:13px}.foot{margin-top:14px;border-top:1px solid #ffffff24;padding-top:12px;color:#dbddf3;font-size:14px}
 h2{font-size:19px;letter-spacing:-.035em}.head{margin-bottom:14px}.link{color:var(--mint);background:none;border:0;padding:4px 2px}.chart{height:116px;display:flex;gap:5px;align-items:end;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0 27px,#ffffff09 28px 29px)}.bar{position:relative;flex:1;height:100%;padding:0;min-width:0;border:0;background:transparent}.bar i{position:absolute;bottom:0;left:10%;width:80%;border-radius:6px 6px 0 0;background:#68699c}.bar[aria-pressed=true] i{background:var(--mint)}.readout{margin-top:10px;color:var(--mint);font-variant-numeric:tabular-nums}.controls{display:flex;gap:8px;margin:12px 0}.controls button{flex:1}.controls [aria-pressed=true]{color:#10231f;background:var(--mint);border-color:var(--mint);font-weight:bold}.track{height:8px;background:#293049;border-radius:6px;overflow:hidden;margin:12px 0}.track span{display:block;height:100%;background:linear-gradient(90deg,#8d89ee,var(--mint))}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;background:#11182bf5;border-top:1px solid var(--line);justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:4px}nav button{border:0;background:transparent;color:var(--dim);font-size:14px}nav [aria-current=page]{color:var(--mint);background:#213333}.item{border-bottom:1px solid var(--line);padding:12px 0}.item:last-child{border:0}.item strong{color:var(--mint)}#status{margin-bottom:12px}footer{font-size:12px;color:var(--dim);margin:18px 4px}
+nav button{padding-inline:7px}nav{gap:1px;flex-wrap:wrap}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:15px 0}
+.fields label{color:var(--dim);font-size:14px}
+.fields input,.fields select{display:block;width:100%;padding:12px;margin-top:4px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+#round h1{font-size:24px}#round .metric{font-size:38px}#round .foot{max-width:100%}#budgetResult{white-space:pre-line}
 </style></head><body><main>
 <header><div class="brand"><span class="logo" aria-hidden="true">↗</span>Lucky Jet</div><button id="refresh">↻ Обновить</button></header>
 <p id="status" role="status"></p>
@@ -21,8 +26,16 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:5;background:#11182bf5;border
 <section class="card" id="history" hidden><h2>История раундов</h2><div id="list"></div></section>
 <section class="card" id="profile" hidden><h2>Профиль</h2><p id="identity"></p></section>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
+<section id="round" hidden>
+<div class="hero"><h1>Следующий раунд</h1><p class="metric" id="targetTitle"></p><p>Выбранная цель выхода</p><p class="foot" id="roundSignal"></p></div>
+<div class="card"><h2>Как часто достигали цели</h2><div class="controls" id="targetButtons"></div><p id="allHits"></p><p class="muted" id="recentHits"></p><p class="foot" id="breakEven"></p></div>
+<div class="card"><h2>Бюджет сессии</h2><p class="muted">Укажи баланс, максимальную сумму потерь за сессию и число попыток. Лимит делится на равные части.</p>
+<div class="fields"><label>Баланс, ₴<input id="bank" type="number" min="0" step=".01" inputmode="decimal" placeholder="Например, 1000"></label>
+<label>Лимит потерь, ₴<input id="budget" type="number" min="0" step=".01" inputmode="decimal" placeholder="Задай лимит"></label>
+<label>Число попыток<input id="attempts" type="number" min="1" step="1" inputmode="numeric" placeholder="Укажи число"></label></div>
+<p id="budgetResult" aria-live="polite"></p><p class="foot">Расчёт предполагает одинаковую сумму на попытку и выход точно на выбранном коэффициенте, без комиссий. После исчерпания лимита бюджет сессии равен нулю.</p></div></section>
 <footer>18+ · Статистика завершённых раундов</footer></main>
-<nav aria-label="Разделы"><button data-page="overview">Обзор</button><button data-page="history">История</button><button data-page="profile">Профиль</button><button data-page="admin" hidden>Админ</button></nav>
+<nav aria-label="Разделы"><button data-page="overview">Обзор</button><button data-page="round">Раунд</button><button data-page="history">История</button><button data-page="profile">Профиль</button><button data-page="admin" hidden>Админ</button></nav>
 <script>
 const tg=window.Telegram?.WebApp, $=id=>document.getElementById(id);
 tg?.ready(); tg?.expand();
@@ -57,6 +70,42 @@ function draw(){
  const hits=rows.filter(r=>r[1]>=level).length, pct=rows.length?Math.round(100*hits/rows.length):0;
  $('fill').style.width=pct+'%';$('rate').textContent=rows.length?hits+' из '+rows.length+' достигли '+level+'× ('+pct+'%)':'Для сравнения нужны завершённые раунды.';
 }
+let target=2;
+function stakeLimit(balance, budget, attempts){
+ if(![balance,budget,attempts].every(Number.isFinite)||balance<0||budget<0||budget>balance||!Number.isSafeInteger(attempts)||attempts<1)return null;
+ const cents=Math.round(budget*100);
+ if(!Number.isSafeInteger(cents)||Math.abs(cents-budget*100)>1e-5)return null;
+ return Math.floor(cents/attempts)/100;
+}
+function drawBudget(){
+ const out=$('budgetResult'), inputs=['bank','budget','attempts'].map(id=>$(id));
+ if(inputs.some(i=>i.value==='')){out.textContent='Заполни три поля для расчёта.';return}
+ const [balance,budget,n]=inputs.map(i=>i.valueAsNumber);
+ const stake=stakeLimit(balance,budget,n);
+ if(stake===null||inputs.some(i=>!i.validity.valid)){out.textContent='Проверь суммы: лимит должен помещаться в баланс, а число попыток быть целым и положительным.';return}
+ const money=x=>x.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₴';
+ out.textContent=[
+ 'Лимит одной попытки: '+money(stake),
+ 'Если цель достигнута: возврат '+money(stake*target)+' со ставкой, чистый результат +'+money(stake*(target-1))+'.',
+ 'Если раунд завершился раньше цели: потеря '+money(stake)+'.',
+ 'Остаток после '+n+' неудачных попыток: '+money(balance-n*stake)+'.'
+ ].join('\n');
+}
+function drawRound(){
+ const a=stats?.average, rows=stats?.rounds||[];
+ $('targetTitle').textContent=coef(target);
+ $('roundSignal').textContent=rows.length?'Последний записанный раунд: '+coef(rows[0][1])+'. По этим данным коэффициент следующего раунда неизвестен.':'Ожидаем данные о завершённых раундах.';
+ $('targetButtons').replaceChildren();
+ for(const k of [1.5,2,3,5]){
+  const b=el('button',k.toLocaleString('ru-RU')+'×');b.setAttribute('aria-pressed',String(k===target));b.onclick=()=>{target=k;drawRound()};$('targetButtons').append(b);
+ }
+ const hits=a?.hits?.[String(target)];
+ $('allHits').textContent=a?.count&&Number.isFinite(hits)?'Вся история: '+number.format(hits)+' из '+number.format(a.count)+' ('+(100*hits/a.count).toFixed(1)+'%).':'Полная выборка пока недоступна.';
+ $('recentHits').textContent=rows.length?'Последние '+rows.length+': цель достигнута в '+rows.filter(r=>r[1]>=target).length+' раундах.':'Свежая выборка пока пуста.';
+ $('breakEven').textContent='При одинаковой ставке точка безубыточности для этой цели — '+(100/target).toLocaleString('ru-RU',{maximumFractionDigits:2})+'% успешных выходов. Историческая частота не гарантирует такой результат в будущем.';
+ drawBudget();
+}
+for(const id of ['bank','budget','attempts'])$(id).addEventListener('input',drawBudget);
 async function loadUsers(){
  const version=++adminVersion;$('users').textContent='Загрузка…';
  try{const users=await api('users');if(version!==adminVersion)return;$('users').replaceChildren();
@@ -66,12 +115,12 @@ async function loadUsers(){
  }catch(e){if(version===adminVersion)$('users').textContent=e.message}
 }
 function show(){
- const gated=page==='overview'||page==='history';
- for(const key of ['overview','history','profile','admin'])$(key).hidden=key!==page||!profile||(gated&&!profile.active)||(key==='admin'&&!profile.admin);
+ const gated=['overview','history','round'].includes(page);
+ for(const key of ['overview','history','round','profile','admin'])$(key).hidden=key!==page||!profile||(gated&&!profile.active)||(key==='admin'&&!profile.admin);
  document.querySelector('[data-page=admin]').hidden=!profile?.admin;
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.page===page?'page':'false'));
  if(profile)$('identity').textContent='Telegram ID '+profile.id+' · '+(profile.active?'Доступ активирован':'Ожидает активации');
- if(profile?.active)draw();
+ if(profile?.active){draw();drawRound()}
 }
 async function refresh(){
  if(busy)return;busy=true;$('refresh').disabled=true;
