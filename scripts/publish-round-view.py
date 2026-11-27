@@ -23,11 +23,37 @@ def weighted_signal(rows, upper):
     return max(100, min(upper, (weighted + weights // 2) // weights))
 
 
+START_CENTS = 100000
+GOAL_CENTS = 300000
+
+
+def close_cycle(sim, at, rid):
+    balance = sim["balance"]
+    if 0 < balance < GOAL_CENTS:
+        return False
+    net = balance - START_CENTS
+    event = dict(number=len(sim["cycles"]) + 1, ending=balance, net=net,
+                 at=at, round_id=rid)
+    sim["cycles"] = [*sim["cycles"], event]
+    sim["closed_net"] += net
+    sim["balance"] = START_CENTS
+    sim["pending"] = None
+    return True
+
+
 def simulate(previous, added, rows, pick, latest, now):
     old = previous.get("simulation") if previous else None
-    sim = dict(old) if old else dict(balance=100000, settled=0, wins=0, skipped=0,
+    sim = dict(old) if old else dict(balance=START_CENTS, settled=0, wins=0, skipped=0,
                                      history=[], pending=None)
     observed = datetime.fromisoformat(latest).timestamp() if latest else 0
+    legacy = old is not None and "cycles" not in old
+    sim.setdefault("cycles", [])
+    sim.setdefault("closed_net", 0)
+    if legacy:
+        old_rows = previous.get("rounds", [])
+        reset = close_cycle(sim, previous["average"]["latest"], old_rows[0][0] if old_rows else None)
+        if not reset and not added and sim["pending"]:
+            return sim
     plan = sim["pending"]
     if plan and added:
         if added == 1 and 0 < observed - plan["at"] <= 900:
@@ -42,9 +68,10 @@ def simulate(previous, added, rows, pick, latest, now):
             entry = dict(round_id=rid, actual=actual, target=plan["target"],
                          stake=plan["stake"], net=net, balance=sim["balance"])
             sim["history"] = [entry, *sim["history"][:19]]
+            close_cycle(sim, latest, rid)
         else:
             sim["skipped"] += 1
-    stake = min(20000, sim["balance"] // 100)
+    stake = min(20000, max(1, sim["balance"] // 100))
     sim["pending"] = (dict(stake=stake, target=pick, at=now)
                       if stake and pick and 0 <= now - observed <= 900 else None)
     return sim
@@ -65,7 +92,7 @@ def update(db, previous):
         total += cents
         rows = [[rid, cents / 100], *rows[:9]]
     if (previous and cursor == previous["cursor"] and previous.get("method") == METHOD
-            and "last100" in previous["average"] and "simulation" in previous):
+            and "last100" in previous["average"] and "cycles" in previous.get("simulation", {})):
         return previous
     pick = weighted_signal(rows, total // count) if rows else None
     recent = [cents for (cents,) in db.execute("""

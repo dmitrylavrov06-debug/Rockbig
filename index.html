@@ -55,7 +55,8 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 </div>
 <div id="sim" hidden>
 <section class="card"><h1>Виртуальный баланс</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Старт $1 000 · фиксированный выход по сигналу · без комиссий и задержек исполнения</small></section>
-<section class="card"><h2>Следующая виртуальная ставка</h2><p id="simPlan"></p><small>1% текущего баланса, максимум $200. Баланс обновляется после результата.</small></section>
+<section class="card"><h2>Следующая виртуальная ставка</h2><p id="simPlan"></p><small>1% текущего баланса, минимум $0,01, максимум $200. Баланс обновляется после результата.</small></section>
+<section class="card"><h2>История циклов</h2><small>При $0 или от $3 000 начинается новый цикл с $1 000.</small><div id="cycleLog"></div></section>
 <section class="card"><h2>Последние ставки</h2><small id="simCount"></small><div id="trades"></div></section>
 </div></div>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
@@ -80,9 +81,19 @@ function chooseTab(sim){
 byId('liveTab').onclick=()=>chooseTab(false);byId('simTab').onclick=()=>chooseTab(true);
 const money=cents=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'USD'}).format(cents/100);
 function renderSimulation(sim){
- const net=sim?sim.balance-100000:0;
+ const net=sim?(sim.closed_net||0)+sim.balance-100000:0;
  byId('simBalance').textContent=sim?money(sim.balance):'—';
  byId('simNet').textContent=sim?'Итог с запуска: '+(net>0?'+':'')+money(net):'Ожидаем запуск симуляции.';
+ const cycles=sim?.cycles||[];
+ const log=byId('cycleLog');
+ log.replaceChildren(...cycles.slice().reverse().map(event=>{
+  const row=document.createElement('div'), title=document.createElement('strong'), detail=document.createElement('small');
+  row.className='trade';title.className=event.net>0?'gain':'loss';
+  title.textContent='Цикл '+event.number+' · '+(event.net>0?'Прибыль зафиксирована: +':'Потеря: ')+money(event.net);
+  detail.textContent=(event.at?new Date(event.at).toLocaleString('ru-RU')+' · ':'')+'Баланс при закрытии: '+money(event.ending);
+  row.append(title,detail);return row;
+ }));
+ if(!cycles.length)log.textContent='Завершённых циклов пока нет.';
  const plan=sim?.pending;
  byId('simPlan').textContent=plan && Date.now()/1000-plan.at<=900?money(plan.stake)+' при цели '+coefficient(plan.target/100):'Нет активной ставки.';
  byId('simCount').textContent=sim?'Рассчитано: '+sim.settled+' · Цель достигнута: '+sim.wins+' · Пропущено ставок: '+sim.skipped:'';
