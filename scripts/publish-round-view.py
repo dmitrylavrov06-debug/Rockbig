@@ -36,6 +36,7 @@ def close_cycle(sim, at, rid):
                  at=at, round_id=rid)
     sim["cycles"] = [*sim["cycles"], event]
     sim["closed_net"] += net
+    sim["loss_stake"] = 0
     sim["balance"] = START_CENTS
     sim["pending"] = None
     return True
@@ -62,6 +63,7 @@ def simulate(previous, added, rows, pick, latest, now):
             win = actual >= plan["target"]
             payout = plan["stake"] * plan["target"] // 100 if win else 0
             net = payout - plan["stake"]
+            sim["loss_stake"] = plan["stake"] if net < 0 else 0
             sim["balance"] += net
             sim["settled"] += 1
             sim["wins"] += int(win)
@@ -71,7 +73,9 @@ def simulate(previous, added, rows, pick, latest, now):
             close_cycle(sim, latest, rid)
         else:
             sim["skipped"] += 1
-    stake = min(20000, max(1, sim["balance"] // 100))
+    last_loss = sim.get("loss_stake", 0)
+    requested = 2 * last_loss if last_loss else max(1, sim["balance"] // 100)
+    stake = min(20000, sim["balance"], requested)
     sim["pending"] = (dict(stake=stake, target=pick, at=now)
                       if stake and pick and 0 <= now - observed <= 900 else None)
     return sim
