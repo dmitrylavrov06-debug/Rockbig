@@ -12,6 +12,8 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+import partner
+
 router = Router()
 directory = Path("/var/lib/luckyjet-admin")
 mirror = directory / "game-url.txt"
@@ -29,7 +31,10 @@ def keyboard(label, action):
 
 
 def menu():
-    return keyboard("Заменить зеркало", "lj:replace")
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Заменить зеркало", callback_data="lj:replace")],
+        [InlineKeyboardButton(text="Партнёрская ссылка", callback_data="lj:partner")]
+    ])
 
 
 def admin_message(message):
@@ -66,7 +71,33 @@ async def admin_menu(message):
         return
     pending.clear()
     host = urlsplit(mirror.read_text().strip()).hostname
-    await message.answer(f"Зеркало сборщика: {host}", reply_markup=menu())
+    url, clicks = partner.status()
+    await message.answer(f"Зеркало сборщика: {host}\nПартнёрская ссылка: {url or 'не задана'}"
+                         f"\nПереходов за всё время: {clicks}", reply_markup=menu(),
+                         disable_web_page_preview=True)
+
+
+@router.callback_query(F.data == "lj:partner")
+async def edit_partner(callback):
+    if callback.from_user.id != admin_id or callback.message.chat.type != "private":
+        await callback.answer("Только для администратора.", show_alert=True)
+        return
+    pending.clear()
+    pending["partner"] = True
+    await callback.answer()
+    await callback.message.answer("Отправь партнёрскую HTTPS-ссылку. Отмена — /admin.")
+
+
+@router.message(lambda m: admin_message(m) and pending.get("partner")
+                and m.text and not m.text.startswith("/"))
+async def save_partner(message):
+    url = message.text.strip()
+    if not partner.valid_url(url):
+        await message.answer("Введи полный HTTPS-адрес без логина и пароля.")
+        return
+    partner.configure(url)
+    pending.clear()
+    await admin_menu(message)
 
 
 @router.callback_query(F.data == "lj:replace")

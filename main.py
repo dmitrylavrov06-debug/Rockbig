@@ -1,9 +1,10 @@
 import os, sqlite3, hmac, hashlib, json, time
 from urllib.parse import parse_qsl
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from pydantic import BaseModel
 from pathlib import Path
+import partner
 app=FastAPI()
 TOKEN=os.environ['BOT_TOKEN']; ADMIN=int(os.environ['ADMIN_ID'])
 DB='/opt/luckyjet/data.db'
@@ -47,7 +48,23 @@ def dashboard(x_telegram: str = Header('')):
         view = json.loads((directory / 'round-view.json').read_text())
     except (OSError, ValueError):
         raise HTTPException(503, 'Round feed unavailable')
-    return {key: view[key] for key in ('rounds', 'average', 'signal')}
+    result = {key: view[key] for key in ('rounds', 'average', 'signal')}
+    result['partner_url'] = partner.status()[0]
+    return result
+
+
+@app.post('/api/partner/open')
+async def open_partner(request: Request):
+    form = dict(parse_qsl((await request.body()).decode('utf-8')))
+    uid = auth(form.get('telegram', ''))
+    try:
+        url = partner.count_click(uid, form.get('url', ''))
+    except PermissionError:
+        raise HTTPException(403, 'Доступ закрыт')
+    except ValueError:
+        raise HTTPException(409, 'Ссылка изменилась. Откройте игру ещё раз.')
+    return RedirectResponse(url, status_code=303, headers={'Referrer-Policy': 'no-referrer',
+                                                           'Cache-Control': 'no-store'})
 
 
 @app.get('/assets/golden-kef.webp', include_in_schema=False)

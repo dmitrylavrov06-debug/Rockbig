@@ -4,7 +4,8 @@ src=$(cd "$(dirname "$0")/.." && pwd)
 cd /opt/luckyjet
 backup=$(mktemp -d /opt/luckyjet/web-backup-XXXXXX)
 cp -p main.py index.html "$backup/"
-python3 -m py_compile "$src/main.py"
+python3 -m py_compile "$src/main.py" "$src/partner.py"
+install -m 644 "$src/partner.py" /opt/luckyjet/partner.py
 install -m 644 "$src/scripts/publish-round-view.py" /opt/jet-monitor/publish-round-view.py
 cat > /etc/systemd/system/luckyjet-round-view.service <<'UNIT'
 [Unit]

@@ -30,6 +30,7 @@ li{font-variant-numeric:tabular-nums;border-radius:10px;padding:10px 4px;backgro
 li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notice{margin-bottom:12px;color:var(--dim)}#notice:empty{display:none}.adminRow{margin:8px 0}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
 .averages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.averages small,.averages strong{display:block}.averages strong{font-size:clamp(18px,5.4vw,28px);overflow-wrap:anywhere;white-space:normal}.averages small{font-size:12px}
+.partner{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;margin:-4px 0 15px}.partner button{font-size:14px;font-weight:650;color:#ffe49c;padding:10px 15px;min-height:44px;background:#211e15;border-color:#51472e}.partner small{font-size:12px}
 </style></head>
 <body><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
@@ -37,6 +38,9 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 <div id="panel" hidden>
 <section class="card hero"><div class="portrait" aria-hidden="true"></div>
 <h1>Сигнал на следующий раунд</h1><p class="number" id="point">—</p><p class="note" id="hint"></p></section>
+<form id="partner" class="partner" method="post" action="/api/partner/open" target="_blank" rel="noopener noreferrer" hidden>
+<input type="hidden" name="telegram"><input type="hidden" name="url">
+<button type="submit">Открыть игру ↗</button><small>Партнёрская ссылка</small></form>
 <section class="card"><h2>Средний коэффициент</h2><div class="averages">
 <div><small>Все раунды</small><strong class="avg" id="mean">—</strong></div>
 <div><small>Последние 100</small><strong class="avg" id="mean100">—</strong></div>
@@ -60,6 +64,10 @@ async function api(path,body){
  return response.json();
 }
 function render(data){
+ const partnerForm=byId('partner');
+ partnerForm.hidden=!data.partner_url;
+ partnerForm.elements.url.value=data.partner_url||'';
+ partnerForm.elements.telegram.value=tg.initData;
  const rows=data.rounds||[], avg=data.average, id=rows[0]?.[0];
  byId('point').textContent=Number.isFinite(data.signal)?coefficient(data.signal):'—';
  const stale=Date.now()-Date.parse(avg?.latest)>900000;
