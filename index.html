@@ -31,11 +31,16 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
 .averages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.averages small,.averages strong{display:block}.averages strong{font-size:clamp(18px,5.4vw,28px);overflow-wrap:anywhere;white-space:normal}.averages small{font-size:12px}
 .partner{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;margin:-4px 0 15px}.partner button{font-size:14px;font-weight:650;color:#ffe49c;padding:10px 15px;min-height:44px;background:#211e15;border-color:#51472e}.partner small{font-size:12px}
+.tabs{display:flex;gap:6px;margin:0 0 16px}.tabs button{flex:1;color:var(--dim);font-weight:700}.tabs button[aria-pressed=true]{background:#413414;color:#ffe29a;border-color:#927332}
+.sim-balance{font-size:clamp(36px,10vw,62px);font-weight:850;letter-spacing:-.055em;color:#ffe196}
+.trade{border-top:1px solid var(--line);padding:10px 0}.trade strong,.trade small{display:block}.gain{color:#a0dfab}.loss{color:#ffad96}
 </style></head>
 <body><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
+<nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true">Сигнал</button><button id="simTab" aria-pressed="false">Симуляция</button></nav>
+<div id="live">
 <section class="card hero"><div class="portrait" aria-hidden="true"></div>
 <h1>Сигнал на следующий раунд</h1><p class="number" id="point">—</p><p class="note" id="hint"></p></section>
 <form id="partner" class="partner" method="post" action="/api/partner/open" target="_blank" rel="noopener noreferrer" hidden>
@@ -48,6 +53,11 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 </div><small id="sample"></small></section>
 <section class="card"><h2>История раундов</h2><small>Сначала последние</small><ol id="rounds"></ol><p id="empty" class="note" hidden>Пока нет записей.</p></section>
 </div>
+<div id="sim" hidden>
+<section class="card"><h1>Виртуальный баланс</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Старт $1 000 · фиксированный выход по сигналу · без комиссий и задержек исполнения</small></section>
+<section class="card"><h2>Следующая виртуальная ставка</h2><p id="simPlan"></p><small>1% текущего баланса, максимум $200. Баланс обновляется после результата.</small></section>
+<section class="card"><h2>Последние ставки</h2><small id="simCount"></small><div id="trades"></div></section>
+</div></div>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
 </main>
 <script>
@@ -63,7 +73,31 @@ async function api(path,body){
  if(!response.ok){const error=new Error();error.status=response.status;throw error}
  return response.json();
 }
+function chooseTab(sim){
+ byId('live').hidden=sim;byId('sim').hidden=!sim;
+ byId('liveTab').setAttribute('aria-pressed',String(!sim));byId('simTab').setAttribute('aria-pressed',String(sim));
+}
+byId('liveTab').onclick=()=>chooseTab(false);byId('simTab').onclick=()=>chooseTab(true);
+const money=cents=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'USD'}).format(cents/100);
+function renderSimulation(sim){
+ const net=sim?sim.balance-100000:0;
+ byId('simBalance').textContent=sim?money(sim.balance):'—';
+ byId('simNet').textContent=sim?'Итог с запуска: '+(net>0?'+':'')+money(net):'Ожидаем запуск симуляции.';
+ const plan=sim?.pending;
+ byId('simPlan').textContent=plan && Date.now()/1000-plan.at<=900?money(plan.stake)+' при цели '+coefficient(plan.target/100):'Нет активной ставки.';
+ byId('simCount').textContent=sim?'Рассчитано: '+sim.settled+' · Цель достигнута: '+sim.wins+' · Пропущено ставок: '+sim.skipped:'';
+ const trades=byId('trades');
+ trades.replaceChildren(...(sim?.history||[]).map(entry=>{
+  const row=document.createElement('div'), title=document.createElement('strong'), info=document.createElement('small');
+  row.className='trade';title.className=entry.net>=0?'gain':'loss';
+  title.textContent=(entry.net>0?'+':'')+money(entry.net)+' · раунд …'+entry.round_id.slice(-6);
+  info.textContent='Ставка '+money(entry.stake)+' · цель '+coefficient(entry.target/100)+' · итог '+coefficient(entry.actual/100);
+  row.append(title,info);return row;
+ }));
+ if(sim&&!sim.history.length)trades.textContent='Первый результат появится после нового раунда.';
+}
 function render(data){
+ renderSimulation(data.simulation);
  const partnerForm=byId('partner');
  partnerForm.hidden=!data.partner_url;
  partnerForm.elements.url.value=data.partner_url||'';

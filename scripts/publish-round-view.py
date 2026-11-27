@@ -1,4 +1,5 @@
 """Publish one consistent Web App snapshot from the append-only rounds table."""
+from datetime import datetime
 import json
 import os
 import sqlite3
@@ -22,6 +23,33 @@ def weighted_signal(rows, upper):
     return max(100, min(upper, (weighted + weights // 2) // weights))
 
 
+def simulate(previous, added, rows, pick, latest, now):
+    old = previous.get("simulation") if previous else None
+    sim = dict(old) if old else dict(balance=100000, settled=0, wins=0, skipped=0,
+                                     history=[], pending=None)
+    observed = datetime.fromisoformat(latest).timestamp() if latest else 0
+    plan = sim["pending"]
+    if plan and added:
+        if added == 1 and 0 < observed - plan["at"] <= 900:
+            rid, value = rows[0]
+            actual = round(value * 100)
+            win = actual >= plan["target"]
+            payout = plan["stake"] * plan["target"] // 100 if win else 0
+            net = payout - plan["stake"]
+            sim["balance"] += net
+            sim["settled"] += 1
+            sim["wins"] += int(win)
+            entry = dict(round_id=rid, actual=actual, target=plan["target"],
+                         stake=plan["stake"], net=net, balance=sim["balance"])
+            sim["history"] = [entry, *sim["history"][:19]]
+        else:
+            sim["skipped"] += 1
+    stake = min(20000, sim["balance"] // 100)
+    sim["pending"] = (dict(stake=stake, target=pick, at=now)
+                      if stake and pick and 0 <= now - observed <= 900 else None)
+    return sim
+
+
 def update(db, previous):
     cursor = previous["cursor"] if previous else 0
     count = previous["average"]["count"] if previous else 0
@@ -37,7 +65,7 @@ def update(db, previous):
         total += cents
         rows = [[rid, cents / 100], *rows[:9]]
     if (previous and cursor == previous["cursor"] and previous.get("method") == METHOD
-            and "last100" in previous["average"]):
+            and "last100" in previous["average"] and "simulation" in previous):
         return previous
     pick = weighted_signal(rows, total // count) if rows else None
     recent = [cents for (cents,) in db.execute("""
@@ -47,7 +75,9 @@ def update(db, previous):
     def recent_mean(size):
         return sum(recent[:size]) / (100 * size) if len(recent) >= size else None
 
-    return dict(method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
+    simulation = simulate(previous, count - (previous["average"]["count"] if previous else 0),
+                          rows, pick, latest, time.time())
+    return dict(simulation=simulation, method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
                 signal=None if pick is None else pick / 100, rounds=rows,
                 average=dict(count=count, mean=total / (100 * count) if count else None, latest=latest,
                              last100=recent_mean(100), last10=recent_mean(10)))
