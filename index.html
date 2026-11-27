@@ -3,40 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#100d1c">
-<title>Lucky Jet · Раунды</title>
+<meta name="theme-color" content="#0e0d09">
+<title>GOLDEN KEF · Раунды</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{color-scheme:dark;--text:#fff6fa;--dim:#c6b8ce;--pink:#ff739d;--line:#433049;font:16px/1.45 system-ui,sans-serif}
+:root{color-scheme:dark;--text:#fff8e6;--dim:#bcb29b;--pink:#ffcd3e;--line:#413922;font:16px/1.45 system-ui,sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;min-height:100vh;color:var(--text);background:radial-gradient(ellipse at 50% 15%,#34203e,transparent 60%),#100d1c}
+body{margin:0;min-height:100vh;color:var(--text);background:radial-gradient(ellipse at 50% 15%,#30260f,transparent 60%),#0e0d09}
 main{max-width:620px;margin:auto;padding:clamp(16px,5vw,30px);padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 header,.between{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:4px 2px 18px;font-weight:850;letter-spacing:-.055em;font-size:23px}
-.brand span{display:inline-block;color:#ff927d;transform:skewX(-13deg);margin-right:6px}
+.brand{font:italic 950 clamp(27px,7vw,39px)/1 system-ui,sans-serif;color:#ffd23f;letter-spacing:-.075em;text-shadow:0 2px 0 #493811}.brand span{color:#fff9e5}
 h1,h2,p,ol{margin:0}h1,h2{font-size:16px;font-weight:650;letter-spacing:-.015em}small,.note{font-size:13px;color:var(--dim)}
-button{font:inherit;color:inherit;background:#32243b;border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer}
-.card{border:1px solid var(--line);border-radius:22px;background:#1b1526;margin:0 0 14px;padding:20px}
-.hero{isolation:isolate;position:relative;overflow:hidden;min-height:clamp(278px,45vh,390px);display:grid;align-content:center;justify-items:center;text-align:center;border-color:#82425d;background:radial-gradient(ellipse at 50% 54%,#682e4d 0%,#38203c 39%,#191426 78%);box-shadow:inset 0 0 48px #ef78900c,0 14px 48px #0003}
-.hero h1{font-size:clamp(19px,4vw,24px)}.hero .number{font-size:clamp(60px,16vw,114px);font-weight:840;letter-spacing:-.085em;line-height:1.1;color:#fff2e6;text-shadow:0 0 32px #ff688e77;margin:7px 0 12px;font-variant-numeric:tabular-nums}
-.hero .note{max-width:29ch}.sky{position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(1px 1px at 20% 28%,#ffcaac 80%,transparent),radial-gradient(1px 1px at 68% 17%,#e5a8ff 80%,transparent);background-size:91px 77px,127px 105px}
-.jet{position:absolute;bottom:18%;left:10%;width:41px;height:19px;transform:rotate(-19deg);animation:cruise 5s ease-in-out infinite}
-.jet:before{content:"";position:absolute;inset:0;background:linear-gradient(155deg,#ffe5c1 18%,#ff9378 50%,#b4528f 72%);clip-path:polygon(0 27%,27% 34%,48% 0,65% 5%,57% 39%,100% 45%,93% 62%,52% 73%,23% 100%,28% 70%,7% 76%)}
-.jet:after{content:"";position:absolute;right:94%;top:45%;width:68px;height:4px;border-radius:100%;background:linear-gradient(90deg,transparent,#ff637a,#ffdda0);box-shadow:0 4px 9px #fb67833b}
-.arc{position:absolute;inset:58% -17% -20%;border-top:1px solid #e487b137;border-radius:50%;transform:rotate(-15deg)}
-@keyframes cruise{50%{transform:translate(10px,-4px) rotate(-16deg)}}@keyframes arrive{from{filter:brightness(1.55);transform:translateY(4px)}to{filter:brightness(1);transform:none}}
+button{font:inherit;color:inherit;background:#302917;border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer}
+.card{border:1px solid var(--line);border-radius:22px;background:#191811;margin:0 0 14px;padding:20px}
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:0 18px 24px;text-align:center;border-color:#84682c;background:radial-gradient(ellipse at center,#33280c,#16130c 68%);box-shadow:0 10px 38px #0008}
+.portrait{position:relative;z-index:-1;margin:0 -18px -10px;aspect-ratio:2.7;background:url('/assets/golden-kef.webp') center 6%/100% auto no-repeat;mask-image:linear-gradient(#000 58%,transparent)}
+.hero h1{font-size:clamp(16px,4vw,20px);color:#f4e2b3;font-weight:650}
+.hero .number{font:italic 950 clamp(64px,18vw,112px)/1.05 system-ui,sans-serif;letter-spacing:-.08em;color:#ffe474;text-shadow:0 3px 0 #7d5215,0 0 34px #ffcb402f;margin:5px 0 9px;font-variant-numeric:tabular-nums}
+.hero .note{max-width:33ch;margin:auto}.hero:after{content:"";pointer-events:none;position:absolute;bottom:0;left:25%;width:50%;height:2px;background:linear-gradient(90deg,transparent,#ffd65f,transparent);animation:glow 3s ease-in-out infinite}
+@keyframes glow{50%{opacity:.45;transform:scaleX(.75)}}
+@keyframes arrive{from{filter:brightness(1.55);transform:translateY(4px)}to{filter:brightness(1);transform:none}}
 .newround .number,.newround li:first-child{animation:arrive .65s ease-out}
-.avg{font-size:clamp(25px,7vw,38px);color:#ffc99a;font-weight:735;white-space:nowrap;letter-spacing:-.045em}
+.avg{font-size:clamp(25px,7vw,38px);color:#ffe196;font-weight:735;white-space:nowrap;letter-spacing:-.045em}
 ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(77px,1fr));gap:7px;margin-top:14px}
-li{font-variant-numeric:tabular-nums;border-radius:10px;padding:10px 4px;background:#30283e;color:#eee2f6;text-align:center}
-li:first-child{color:#ffd6c3;background:#482c38;outline:1px solid #88505b}#notice{margin-bottom:12px;color:var(--dim)}#notice:empty{display:none}.adminRow{margin:8px 0}
+li{font-variant-numeric:tabular-nums;border-radius:10px;padding:10px 4px;background:#27251b;color:#eee7d2;text-align:center}
+li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notice{margin-bottom:12px;color:var(--dim)}#notice:empty{display:none}.adminRow{margin:8px 0}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
 .averages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.averages small,.averages strong{display:block}.averages strong{font-size:clamp(18px,5.4vw,28px);overflow-wrap:anywhere;white-space:normal}.averages small{font-size:12px}
 </style></head>
 <body><main>
-<header><div class="brand"><span aria-hidden="true">↗</span>Lucky Jet</div></header>
+<header><div class="brand">GOLDEN <span>KEF</span></div></header>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
-<section class="card hero"><div class="sky" aria-hidden="true"><i class="arc"></i><i class="jet"></i></div>
+<section class="card hero"><div class="portrait" aria-hidden="true"></div>
 <h1>Сигнал на следующий раунд</h1><p class="number" id="point">—</p><p class="note" id="hint"></p></section>
 <section class="card"><h2>Средний коэффициент</h2><div class="averages">
 <div><small>Все раунды</small><strong class="avg" id="mean">—</strong></div>

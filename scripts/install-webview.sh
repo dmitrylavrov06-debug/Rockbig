@@ -31,6 +31,8 @@ restore(){
   systemctl restart luckyjet-web.service
 }
 install -m 644 "$src/main.py" main.py
+install -d -m 755 /opt/luckyjet/assets
+install -m 644 "$src/assets/golden-kef.webp" assets/golden-kef.webp
 install -m 644 "$src/index.html" index.html
 systemctl restart luckyjet-web.service || { restore; exit 1; }
 for attempt in {1..15}; do

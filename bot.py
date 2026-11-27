@@ -41,7 +41,7 @@ async def main():
 
  @dp.message(CommandStart())
  async def start(m:Message):
-  await m.answer('Lucky Jet PRO — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
+  await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
  from admin_history import install
  install(dp, bot)
  await dp.start_polling(bot)

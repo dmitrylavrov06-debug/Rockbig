@@ -1,7 +1,7 @@
 import os, sqlite3, hmac, hashlib, json, time
 from urllib.parse import parse_qsl
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 from pathlib import Path
 app=FastAPI()
@@ -48,3 +48,8 @@ def dashboard(x_telegram: str = Header('')):
     except (OSError, ValueError):
         raise HTTPException(503, 'Round feed unavailable')
     return {key: view[key] for key in ('rounds', 'average', 'signal')}
+
+
+@app.get('/assets/golden-kef.webp', include_in_schema=False)
+def brand_art():
+    return FileResponse('/opt/luckyjet/assets/golden-kef.webp', media_type='image/webp')
