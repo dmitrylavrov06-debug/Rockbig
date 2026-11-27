@@ -40,7 +40,7 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 <h1>Сигнал на следующий раунд</h1><p class="number" id="point">—</p><p class="note" id="hint"></p></section>
 <form id="partner" class="partner" method="post" action="/api/partner/open" target="_blank" rel="noopener noreferrer" hidden>
 <input type="hidden" name="telegram"><input type="hidden" name="url">
-<button type="submit">Открыть игру ↗</button><small>Партнёрская ссылка</small></form>
+<button type="submit">Открыть игру ↗</button></form>
 <section class="card"><h2>Средний коэффициент</h2><div class="averages">
 <div><small>Все раунды</small><strong class="avg" id="mean">—</strong></div>
 <div><small>Последние 100</small><strong class="avg" id="mean100">—</strong></div>
@@ -92,11 +92,13 @@ async function showAdmin(){
  }));
  byId('admin').hidden=false;
 }
+let recordedOpen=false;
 async function refresh(){
  if(busy)return;
  if(!tg?.initData){byId('notice').textContent='Открой приложение из личного чата Telegram.';return}
  busy=true;
  try{
+  if(!recordedOpen){await api('acquisition/open',{});recordedOpen=true}
   if(adminPage){await showAdmin()}else{const data=await api('dashboard');render(data);byId('panel').hidden=false}
   byId('notice').textContent='';
  }catch(error){

@@ -41,6 +41,9 @@ async def main():
 
  @dp.message(CommandStart())
  async def start(m:Message):
+  import partner
+  if m.chat.type == "private":
+   partner.visit(m.from_user.id, start_tag=(m.text or "").partition(" ")[2].strip())
   await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
  from admin_history import install
  install(dp, bot)

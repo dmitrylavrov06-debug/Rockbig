@@ -70,3 +70,25 @@ async def open_partner(request: Request):
 @app.get('/assets/golden-kef.webp', include_in_schema=False)
 def brand_art():
     return FileResponse('/opt/luckyjet/assets/golden-kef.webp', media_type='image/webp')
+
+@app.post('/api/acquisition/open')
+def acquisition_open(x_telegram: str = Header('')):
+    partner.visit(auth(x_telegram))
+    return {'ok': True}
+
+
+class PartnerEvent(BaseModel):
+    click_id: str
+    event: str
+
+
+@app.post('/api/partner/event')
+def partner_event(body: PartnerEvent, authorization: str = Header('')):
+    secret = Path('/var/lib/luckyjet-admin/postback.key').read_text().strip()
+    if not secret or not hmac.compare_digest(authorization.encode(), ('Bearer '+secret).encode()):
+        raise HTTPException(403)
+    if body.event not in ('registration', 'first_deposit'):
+        raise HTTPException(422, 'Unknown event')
+    if not partner.conversion(body.click_id, body.event):
+        raise HTTPException(404, 'Unknown click')
+    return {'ok': True}

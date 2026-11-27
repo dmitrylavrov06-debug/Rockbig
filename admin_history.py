@@ -33,7 +33,9 @@ def keyboard(label, action):
 def menu():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Заменить зеркало", callback_data="lj:replace")],
-        [InlineKeyboardButton(text="Партнёрская ссылка", callback_data="lj:partner")]
+        [InlineKeyboardButton(text="Партнёрская ссылка", callback_data="lj:partner")],
+        [InlineKeyboardButton(text="Воронка по источникам", callback_data="src:page:0")],
+        [InlineKeyboardButton(text="Создать метку", callback_data="src:new")]
     ])
 
 
@@ -196,3 +198,40 @@ def install(dp, bot):
     task = asyncio.create_task(monitor(bot))
     tasks.add(task)
     task.add_done_callback(tasks.discard)
+
+@router.callback_query(F.data.startswith("src:"))
+async def sources(callback):
+    if callback.from_user.id != admin_id or callback.message.chat.type != "private":
+        await callback.answer("Только для администратора.", show_alert=True)
+        return
+    await callback.answer()
+    pending.clear()
+    if callback.data == "src:new":
+        pending["source"] = True
+        await callback.message.answer("Введи метку источника, например channel_a. Отмена — /admin.")
+        return
+    page = int(callback.data.split(":")[-1])
+    rows = partner.report(page)
+    lines = ["Уникальные пользователи по первому источнику",
+             "Старт → Web App → переход → регистрация → первый депозит"]
+    for tag, *counts in rows[:10]:
+        lines.append(tag + ": " + " → ".join(str(int(n)) for n in counts))
+    buttons = []
+    if page:
+        buttons.append(InlineKeyboardButton(text="Назад", callback_data=f"src:page:{page-1}"))
+    if len(rows)>10:
+        buttons.append(InlineKeyboardButton(text="Далее", callback_data=f"src:page:{page+1}"))
+    await callback.message.answer("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=[buttons]) if buttons else None)
+
+
+@router.message(lambda m: admin_message(m) and pending.get("source") and m.text and not m.text.startswith("/"))
+async def new_source(message):
+    tag = message.text.strip()
+    try:
+        partner.create_source(tag)
+    except ValueError:
+        await message.answer("Используй от 1 до 60 латинских букв, цифр, знаков - или _.")
+        return
+    username = (await message.bot.get_me()).username
+    pending.clear()
+    await message.answer(f"https://t.me/{username}?start={tag}", disable_web_page_preview=True)
