@@ -24,7 +24,7 @@ LABELS = {"start": "Перешёл в бота (/start)", "registration": "За�
           "first_deposit": "Первый депозит", "repeat_deposit": "Повторный депозит",
           "credit": "Начисление админом", "debit": "Списание админом", "reset": "Смена аккаунта"}
 MENU = {"keyboard": [["📊 Статистика", "📋 Журнал"], ["👥 Пользователи", "🔎 Поиск"],
-                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер", "💻 Ресурсы"], ["💾 Копии", "🔄 Перезапуски"], ["⚠️ Ошибки", "🎧 Поддержка"], ["💬 Чат поддержки"]], "resize_keyboard": True}
+                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер", "💻 Ресурсы"], ["💾 Копии", "🔄 Перезапуски"], ["⚠️ Ошибки", "🎧 Поддержка"], ["💬 Чат поддержки", "⚙️ Панель управления"]], "resize_keyboard": True}
 PAGE = 12
 
 
@@ -193,7 +193,16 @@ def run():
                         msg = {"chat":{"type":"private","id":admin},"from":{"id":admin},"text":callback.get("data","")}
                     if msg.get("chat",{}).get("type")=="private" and msg["chat"]["id"]==admin and msg.get("from",{}).get("id")==admin:
                         command = msg.get("text","").strip()
-                        if command in ("💬 Чат поддержки","/support_app"):
+                        if command in ("⚙️ Панель управления","/admin"):
+                            domain=os.environ.get("DOMAIN","")
+                            if domain:
+                                api(token,"sendMessage",chat_id=admin,text="GOLDEN KEF Admin",reply_markup={"inline_keyboard":[[{"text":"Открыть панель управления","web_app":{"url":"https://"+domain+"/admin"}}]]})
+                            else:
+                                api(token,"sendMessage",chat_id=admin,text="DOMAIN не настроен. Запусти install-support-admin.sh.")
+                            state.execute("UPDATE settings SET offset=? WHERE id=1",(update["update_id"]+1,))
+                            state.commit()
+                            continue
+                        if command in ("💬 Чат поддержки","/support_app"): 
                             domain=os.environ.get("DOMAIN","")
                             if domain:
                                 api(token,"sendMessage",chat_id=admin,text="GOLDEN KEF Support",reply_markup={"inline_keyboard":[[{"text":"Открыть панель поддержки","web_app":{"url":"https://"+domain+"/support/admin"}}]]})
