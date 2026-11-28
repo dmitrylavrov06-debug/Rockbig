@@ -86,7 +86,10 @@ async def navigate(callback):
         return
     text, keyboard = render(callback.from_user.id, callback.data.split(":", 1)[1])
     try:
-        await callback.message.edit_text(text, reply_markup=keyboard)
+        if callback.message.photo:
+            await callback.message.answer(text, reply_markup=keyboard)
+        else:
+            await callback.message.edit_text(text, reply_markup=keyboard)
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc).lower():
             raise

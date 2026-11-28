@@ -39,6 +39,10 @@ src = "".join(lines)
 compile(src, str(path), "exec")
 path.write_text(src)
 PATCH
+install -d -m 755 assets/onboarding
+for stage in welcome registration deposit access; do
+  install -m 644 "$src/assets/onboarding/$stage.jpg" "assets/onboarding/$stage.jpg"
+done
 install -m 644 "$src/admin_history.py" admin_history.py
 if [ -f telegram_panel.py ]; then
   cp -p telegram_panel.py "$backup.panel"

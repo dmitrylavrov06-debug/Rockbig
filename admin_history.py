@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import FSInputFile, InputMediaPhoto, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 import partner
 
@@ -408,24 +408,33 @@ def app_button(label):
     return InlineKeyboardButton(text=label, web_app=WebAppInfo(url="https://" + os.environ["DOMAIN"]))
 
 
+def banner(stage):
+    return FSInputFile(Path(__file__).resolve().parent / "assets" / "onboarding" / f"{stage}.jpg")
+
+
 async def send_invitation(message):
     partner.remember_profile(message.from_user.id, message.from_user.full_name, message.from_user.username)
     uid = message.from_user.id
     offer = partner.invitation(uid, include_click=True)
     if offer:
         text, label, url, click_id = offer
+        stage = "welcome" if text == partner.stage_text(False, 0, False) else "deposit"
         rows = [[InlineKeyboardButton(text=label, url=url)]]
         add_recovery_button(rows, uid, click_id)
         rows.append([app_button("Посмотреть приложение")])
     else:
         account = partner.find_account(str(uid))
         if not account or not account[1]:
-            return False
+            await message.answer_photo(banner("welcome"),
+                                       caption="GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.",
+                                       reply_markup=InlineKeyboardMarkup(inline_keyboard=[[app_button("Открыть приложение")]]))
+            return True
+        stage = "access"
         text = "👋 С возвращением в GOLDEN KEF! Доступ открыт. Сигнал модели и последние раунды уже на одном экране."
         rows = [[app_button("🚀 Открыть сигналы")]]
     if find_spec("telegram_panel") is not None:
         rows.append([InlineKeyboardButton(text="Статистика раундов", callback_data="panel:home")])
-    await message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    await message.answer_photo(banner(stage), caption=text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     return True
 
 
@@ -465,9 +474,10 @@ async def recover_account(callback):
         await callback.message.edit_text("Текущий аккаунт сохранён. Можно продолжить пополнение по прежней ссылке.")
     else:
         rows = [[InlineKeyboardButton(text="🚀 Зарегистрироваться", url=result)]]
-        await callback.message.edit_text("Новая ссылка готова. Зарегистрируйся по кнопке ниже. "
-                                         "Когда партнёр подтвердит регистрацию, я напишу сюда.",
-                                         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+        caption = ("Новая ссылка готова. Зарегистрируйся по кнопке ниже. "
+                   "Когда партнёр подтвердит регистрацию, я напишу сюда.")
+        await callback.message.edit_media(InputMediaPhoto(media=banner("registration"), caption=caption),
+                                          reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 def notice_keyboard(action, uid):
@@ -501,7 +511,19 @@ async def send_partner_notices(bot):
                         await bot.send_message(uid, text, parse_mode=None, disable_web_page_preview=True)
                         await asyncio.sleep(0.05)
                 else:
-                    await bot.send_message(uid, text, reply_markup=notice_keyboard(action, uid))
+                    keyboard = notice_keyboard(action, uid)
+                    if action == "signals":
+                        stage = "access"
+                    elif text.startswith("✅ Регистрация подтверждена!"):
+                        stage = "registration"
+                    elif action:
+                        stage = "deposit"
+                    else:
+                        stage = None
+                    if stage:
+                        await bot.send_photo(uid, banner(stage), caption=text, reply_markup=keyboard)
+                    else:
+                        await bot.send_message(uid, text, reply_markup=keyboard)
             except TelegramBadRequest:
                 logging.warning("Telegram отклонил сообщение для %s", uid)
                 partner.finish_notice(notice_id, 0 if action == "broadcast" else 60)

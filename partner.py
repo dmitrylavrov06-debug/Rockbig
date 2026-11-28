@@ -380,7 +380,12 @@ def active_page(page, size=10):
 
 def set_access(uid, enabled):
     with closing(sqlite3.connect(DB)) as conn, conn:
-        conn.execute("UPDATE users SET active=? WHERE id=?", (int(enabled), uid))
+        changed = conn.execute("UPDATE users SET active=? WHERE id=? AND active!=?", (int(enabled), uid, int(enabled)))
+        if changed.rowcount and enabled:
+            conn.execute("INSERT INTO partner_notices(uid,message,action) VALUES (?,?,'signals')",
+                         (uid, "🔓 Доступ открыт. Нажми кнопку, чтобы открыть сигналы."))
+        elif changed.rowcount:
+            conn.execute("DELETE FROM partner_notices WHERE uid=? AND action='signals'", (uid,))
 
 
 def queue_broadcast(recipients, text):
