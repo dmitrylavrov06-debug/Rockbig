@@ -92,7 +92,18 @@ async def main():
  async def deliver():
   while True:
    try:
-    for ticket,uid,body in await asyncio.to_thread(support.pending,"reply"):
+    for mid,ticket,uid in await asyncio.to_thread(support.web_pending,"admin"):
+     if not await asyncio.to_thread(support.web_claim,mid):
+      continue
+     try:
+      await bot.send_message(uid,f"🎧 Новый ответ поддержки · №{ticket}",reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть чат",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/support?ticket="+str(ticket)))]]))
+     except (TelegramForbiddenError,TelegramBadRequest):
+      await asyncio.to_thread(support.web_mark,mid,-1)
+     except Exception:
+      await asyncio.to_thread(support.web_mark,mid,-2)
+     else:
+      await asyncio.to_thread(support.web_mark,mid,1)
+    for ticket,uid,body in await asyncio.to_thread(support.pending,"reply"): 
      try:
       await bot.send_message(uid,f"🎧 Ответ поддержки · №{ticket}\n\n{body}")
      except (TelegramForbiddenError,TelegramBadRequest):
