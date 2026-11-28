@@ -353,8 +353,41 @@ def admin_report(section:str='stats',q:str='',days:int=7,x_telegram:str=Header('
                 if len(result)>=100: break
             return {'users':result}
         if section=='client' and q.isdecimal() and len(q)<=18:
-            return {'report':analytics.journal(c,int(q))}
+            uid=int(q)
+            row=c.execute('SELECT active FROM users WHERE id=?',(uid,)).fetchone()
+            registered,total,paid=partner.progress(c,uid)
+            current=partner.current_deposits(c,uid,partner.reset_record(c,uid))[1]
+            events=[dict(r) for r in c.execute("SELECT kind,amount,currency,at FROM user_events WHERE uid=? AND kind IN ('first_deposit','repeat_deposit','reset') ORDER BY id DESC LIMIT 100",(uid,))]
+            audit=[]
+            if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_access_audit'").fetchone():
+                audit=[dict(r) for r in c.execute('SELECT admin_id,old_active,new_active,reason,created FROM admin_access_audit WHERE uid=? ORDER BY id DESC LIMIT 50',(uid,))]
+            return {'report':analytics.journal(c,uid),'client':{'id':uid,'active':bool(row[0]) if row else False,'exists':row is not None,'total_usd':str(total),'current_usd':str(current),'registered':registered,'events':events,'audit':audit}}
     raise HTTPException(422)
+
+class AdminAccessChange(BaseModel):
+    uid:int
+    active:bool
+    expected:bool
+    reason:str
+
+@app.post('/api/admin/access')
+def admin_change_access(body:AdminAccessChange,x_telegram:str=Header('')):
+    actor=support_auth(x_telegram)
+    if actor!=ADMIN: raise HTTPException(403)
+    reason=body.reason.strip()
+    if not 1<=len(reason)<=300: raise HTTPException(422)
+    from contextlib import closing
+    with closing(sqlite3.connect(DB,timeout=10)) as c,c:
+        c.execute('BEGIN IMMEDIATE')
+        row=c.execute('SELECT active FROM users WHERE id=?',(body.uid,)).fetchone()
+        if row is None: raise HTTPException(404)
+        old=bool(row[0])
+        if old!=body.expected: raise HTTPException(409,'Access changed; reload')
+        if old==body.active: return {'ok':True}
+        c.execute("""CREATE TABLE IF NOT EXISTS admin_access_audit(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,admin_id INTEGER NOT NULL,old_active INTEGER NOT NULL,new_active INTEGER NOT NULL,reason TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+        c.execute('UPDATE users SET active=? WHERE id=?',(int(body.active),body.uid))
+        c.execute('INSERT INTO admin_access_audit(uid,admin_id,old_active,new_active,reason) VALUES(?,?,?,?,?)',(body.uid,actor,int(old),int(body.active),reason))
+    return {'ok':True}
 
 def admin_period(c,days):
     from datetime import datetime, timedelta, timezone
@@ -398,8 +431,16 @@ ADMIN_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta n
 *{box-sizing:border-box}body{background:#101114;color:#eee;font:16px system-ui;margin:0}main{max-width:700px;margin:auto;padding:18px}h1{color:#e6ba55;margin-bottom:4px}small{color:#aaa}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0}button,input,a{font:inherit;padding:12px;border-radius:12px;border:1px solid #63502c}button,a{background:#25221b;color:#e6ba55;cursor:pointer;text-decoration:none;text-align:center}button.selected{background:#d1a94f;color:#101114}input{width:100%;background:#202126;color:white}article{background:#202126;padding:16px;border-radius:14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#error{color:#ff9999}#content button{width:100%;text-align:left;margin:5px 0} [hidden]{display:none!important}
 </style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);let section='stats',client='',seq=0,timer,days=7;
-async function load(){const v=++seq;$('error').textContent='';try{const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.period){renderPeriod(d.period)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
+async function load(){const v=++seq;$('error').textContent='';try{const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
 function show(s){section=s;$('period').hidden=s!=='stats';$('search').hidden=s!=='users';document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('selected',b.dataset.section===s));load()}
+function renderClient(p){
+ const root=$('content'),a=document.createElement('article');
+ const title=document.createElement('strong');title.textContent='Доступ и подтверждённые пополнения';a.append(title);
+ const info=document.createElement('p');info.textContent='Доступ: '+(p.active?'открыт':'закрыт')+' · Регистрация: '+(p.registered?'да':'нет')+' · Всего USD: '+p.total_usd+' · Текущий аккаунт USD: '+p.current_usd;a.append(info);
+ if(p.exists){const b=document.createElement('button');b.textContent=p.active?'Отозвать доступ':'Выдать доступ';b.onclick=async()=>{const reason=prompt('Укажите причину изменения доступа');if(!reason||!reason.trim())return;if(!confirm((p.active?'Отозвать':'Выдать')+' доступ пользователю '+p.id+'?'))return;b.disabled=true;try{const r=await fetch('/api/admin/access',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram':tg?.initData||''},body:JSON.stringify({uid:p.id,active:!p.active,expected:p.active,reason:reason.trim()})});if(!r.ok)throw Error('Ошибка изменения: '+r.status);if(section==='client'&&client===String(p.id))await load()}catch(e){$('error').textContent=e.message}finally{b.disabled=false}};a.append(b)}
+ root.append(a);
+ for(const [name,items] of [['Пополнения и смены аккаунта',p.events],['Журнал ручных изменений доступа',p.audit]]){const box=document.createElement('article'),h=document.createElement('strong');h.textContent=name;box.append(h);if(!items.length){const x=document.createElement('p');x.textContent='Нет записей';box.append(x)}for(const e of items){const x=document.createElement('p');x.textContent=e.kind?e.at+' UTC · '+({first_deposit:'Первый депозит',repeat_deposit:'Повторный депозит',reset:'Смена аккаунта'}[e.kind]||e.kind)+(e.amount!=null?' · '+e.amount+' '+(e.currency||''):''):e.created+' UTC · '+(e.new_active?'Выдан':'Отозван')+' · Админ '+e.admin_id+' · '+e.reason;box.append(x)}root.append(box)}
+}
 function renderPeriod(p){
  const root=$('content'),grid=document.createElement('div');grid.style='display:grid;grid-template-columns:1fr 1fr;gap:8px';
  const labels={starts:'Пользователи /start',registrations:'Регистрации',payers:'Плательщики',usd:'Депозиты USD'};
