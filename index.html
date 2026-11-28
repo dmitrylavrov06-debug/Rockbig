@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e0d09">
+<meta name="theme-color" content="#090914">
 <title>GOLDEN KEF · Раунды</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -45,6 +45,28 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 .outcome small,.outcome strong{display:block}.outcome strong{margin:8px 0 16px;color:#ffdc80;text-shadow:0 2px 0 #80591c,0 0 22px #ffb32035;font-size:clamp(36px,10vw,56px);line-height:1.1;font-variant-numeric:tabular-nums}.outcome .dismiss{position:absolute;right:5px;top:5px;background:#16120ee0;color:#ffe9ad;border:1px solid #97773f;border-radius:50%;width:44px;height:44px}.outcome button[type=submit]{width:100%;min-height:48px;color:#211700;background:linear-gradient(110deg,#ffdc80,#efb747);font-weight:800}.outcome .access-terms{margin-top:8px}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 #terms{white-space:pre-line}
+
+/* Lucky Space visual theme; existing controls and data flow remain unchanged. */
+:root{--text:#f5f3ff;--dim:#c1b9d9;--line:#51436e;--pink:#ffd46c}
+body{background:radial-gradient(ellipse at 12% 5%,#33205c 0,transparent 45%),radial-gradient(ellipse at 90% 48%,#10294c 0,transparent 55%),#090914}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(circle,#fff9 1px,transparent 1.5px),radial-gradient(circle,#ad9cff88 1px,transparent 1.5px);background-size:83px 97px,137px 151px;background-position:13px 24px,48px 61px;opacity:.35;animation:spaceDrift 40s linear infinite}
+@keyframes spaceDrift{to{background-position:96px 121px,185px 212px}}
+main{position:relative}
+header{padding-bottom:22px}.brand{text-shadow:0 0 22px #f8bc5455}
+.card{background:linear-gradient(145deg,#1d1834f5,#111729f5);border-color:#554576;box-shadow:0 8px 24px #0004}
+.hero{background:radial-gradient(ellipse at 50% 10%,#50347a,#17152d 65%);border-color:#8d70bc}
+.hero .number{color:#ffe4a0;text-shadow:0 3px 0 #72512a,0 0 26px #bd8cff80}
+.hero h1{color:#f0e9ff}
+.hero:after{background:linear-gradient(90deg,transparent,#b49aff,transparent)}
+.tabs{position:sticky;top:8px;z-index:5;padding:5px;background:#121022f5;border:1px solid #51436e;border-radius:18px;box-shadow:0 6px 20px #0005}
+.tabs button{min-width:0;font-size:clamp(11px,3.2vw,15px);padding:10px 5px;background:transparent;border-color:transparent}
+.tabs button[aria-pressed=true]{background:#352454;color:#f1e8ff;border-color:#9275c5}
+button{background:#29203e}.partner button{background:#241d3c;border-color:#69538f}
+li{background:#27213e;color:#e9e3ff}li:first-child{background:#3a2a58;outline-color:#9275c5;color:#ffe4a0}
+.avg,.sim-balance{color:#ffe4a0}
+.outcome{background:radial-gradient(ellipse at top,#3c295c,#17152d 65%);border-color:#8d70bc}
+button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
 </style></head>
 <body><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
