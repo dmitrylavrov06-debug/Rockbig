@@ -70,12 +70,13 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 .tabs{position:fixed;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 20px),600px);z-index:7;margin:0}main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}.outcome{bottom:calc(80px + env(safe-area-inset-bottom))}
  .profileHero{text-align:center;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 0,#51347b,#17152d 75%)}.profileHero h1{font-size:25px;margin:7px 0 2px;overflow-wrap:anywhere}.profileHero>small{letter-spacing:.16em;font-size:10px;color:#d0b9ff}.orbitAvatar{position:relative;display:grid;place-items:center;width:94px;height:94px;margin:0 auto 16px;border-radius:50%;background:linear-gradient(145deg,#5c428d,#211831);border:2px solid #c3a4ff;box-shadow:0 0 28px #a478ff55;font-size:36px;font-weight:800;color:#e8d7ff}.orbitAvatar:after{content:"";position:absolute;inset:-8px;border:1px dashed #c2a2ff99;border-radius:50%;animation:avatarOrbit 24s linear infinite;pointer-events:none}@keyframes avatarOrbit{to{transform:rotate(360deg)}}.orbitAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}.profileRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}.statusPill{border-radius:20px;padding:5px 9px;background:#4a3041;color:#ffcbcf;font-size:11px;text-align:center}.statusPill[data-ok=true]{background:#193e35;color:#a4f4ce}.depositBlock{padding-top:16px}.depositBlock p{font-size:clamp(30px,9vw,48px);font-weight:850;color:#ffe4a0;overflow-wrap:anywhere}.profileHistory{margin-top:12px;color:var(--dim);font-size:14px}.supportLink{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);min-height:76px}.supportLink small{display:block}.supportLink>span:last-child{margin-left:auto;font-size:28px;color:#c6aaff}.supportIcon{padding:10px;background:#392955;border-radius:14px}.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px}.tabs svg{width:23px;height:23px}.tabs button[aria-pressed=true]{color:#ffe4a0}
  .tabs{background:#151125;box-shadow:0 8px 25px #0009}.profileHero{padding:16px}.orbitAvatar{width:76px;height:76px;margin-bottom:12px}.hero .portrait:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 12% 30%,#d8c6ff 1px,transparent 3px),radial-gradient(circle at 85% 20%,#fff 1px,transparent 3px),radial-gradient(circle at 76% 58%,#c9aaff 1px,transparent 3px);animation:glow 4s ease-in-out infinite}.chartFilters{display:flex;gap:8px;margin:14px 0 8px}.chartFilters button{flex:1;padding:6px}.chartFilters button[aria-pressed=true]{background:#443064;border-color:#b79aff;color:#ffe4a0}#roundChart{display:block;width:100%;height:auto;overflow:visible}#rounds li[data-band=low]{color:#c8b9e9}#rounds li[data-band=mid]{color:#a9d9ff}#rounds li[data-band=high]{color:#ffe4a0}main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+.tabs button{position:relative;font-size:clamp(10px,2.8vw,14px)}#eventBadge{position:absolute;top:2px;right:5px;background:#bd4169;color:white;border-radius:20px;padding:1px 5px;font-size:10px}.eventRow{padding:13px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.eventRow.unread{border-left:3px solid #b79aff;background:#2d2345}.eventRow strong{color:var(--text)}.eventRow p{white-space:pre-wrap}.eventRow a{display:block;color:#d9c4ff}
 </style></head>
 <body><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
-<nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16m16-16a11 11 0 0 1 0 16"/></svg><span>Сигнал</span></button><button id="simTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/></svg><span>Баланс</span></button><button id="recordsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 1v6m-5 2h10"/></svg><span>Рекорды</span></button><button id="profileTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Профиль</span></button></nav>
+<nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16m16-16a11 11 0 0 1 0 16"/></svg><span>Сигнал</span></button><button id="simTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/></svg><span>Баланс</span></button><button id="recordsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 1v6m-5 2h10"/></svg><span>Рекорды</span></button><button id="eventsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>События</span><b id="eventBadge" hidden></b></button><button id="profileTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Профиль</span></button></nav>
 <div id="live">
 <section class="card hero"><div class="portrait" aria-hidden="true"></div>
 <h1>Сигнал на следующий раунд</h1><div id="signalSlot" class="signal-slot"><p class="number" id="point">—</p><button id="unlock" type="submit" form="partner" hidden>Получить доступ ↗</button></div><small id="terms" hidden>Зарегистрируйся по ссылке и дождись подтверждения в боте.</small></section>
@@ -99,7 +100,7 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 <div id="records" hidden>
 <section class="card"><h2>Крупнейший выигрыш за день</h2><div id="bestWin"></div></section>
 <section class="card"><h2>Рекорд за всё время</h2><div id="allRecord"></div></section><button id="recordsAccess" type="submit" form="partner" hidden>Получить доступ ↗</button></div>
-<section id="profile" hidden>
+<section id="events" hidden><section class="card"><div class="between"><h1>Уведомления</h1><button id="readEvents">Прочитать все</button></div><div id="eventList" class="profileHistory">Загрузка…</div></section></section><section id="profile" hidden>
 <section class="card profileHero"><div class="orbitAvatar"><div id="profileInitial">?</div><img id="profilePhoto" alt="" hidden referrerpolicy="no-referrer"></div><small>ЛИЧНЫЙ КАБИНЕТ</small><h1 id="profileName">Пользователь</h1><p id="profileId" class="note"></p></section>
 <section class="card profileDetails"><div class="profileRow"><span>🛡️ Доступ</span><strong id="profileAccess" class="statusPill">—</strong></div><div class="profileRow"><span>👤 Регистрация</span><strong id="profileRegistration" class="statusPill">—</strong></div><div class="depositBlock"><small>Подтверждённые пополнения</small><p id="profileDeposits">—</p><small>Текущий аккаунт · не игровой баланс</small></div></section>
 <section class="card"><h2>◷ История пополнений и смен аккаунта</h2><div id="profileHistory" class="profileHistory"></div></section>
@@ -121,14 +122,26 @@ async function api(path,body){
  return response.json();
 }
 function chooseTab(page){
- for(const key of ['live','sim','records','profile']){
+ for(const key of ['live','sim','records','events','profile']){
   byId(key).hidden=key!==page;
   byId(key+'Tab').setAttribute('aria-pressed',String(key===page));
  }
  if(page==='live'||page==='sim')byId(page+'GameLink').append(byId('partner'));
  if(page==='profile')loadProfile();
+ if(page==='events')loadEvents();
 }
-for(const page of ['live','sim','records','profile'])byId(page+'Tab').onclick=()=>chooseTab(page);
+for(const page of ['live','sim','records','events','profile'])byId(page+'Tab').onclick=()=>chooseTab(page);
+let eventItems=[],eventBusy=false,lastEventFetch=0;
+async function loadEvents(){
+ if(eventBusy)return;eventBusy=true;lastEventFetch=Date.now();
+ try{const data=await api('notifications');eventItems=data.items;
+ const badge=byId('eventBadge');badge.hidden=!data.unread;badge.textContent=data.unread>99?'99+':data.unread;
+ const list=byId('eventList');list.replaceChildren();
+ for(const e of eventItems){const row=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('p'),at=document.createElement('small');row.className='eventRow'+(e.unread?' unread':'');title.textContent=e.title;body.textContent=e.body;at.textContent=e.at+' UTC';row.append(title,body,at);if(e.source==='support'){const link=document.createElement('a');link.href='/support';link.textContent='Открыть поддержку';row.append(link)}list.append(row)}
+ if(!eventItems.length)list.textContent='Уведомлений пока нет.';
+ }catch{byId('eventList').textContent='Не удалось загрузить уведомления.'}finally{eventBusy=false}
+}
+byId('readEvents').onclick=async()=>{const b=byId('readEvents');b.disabled=true;try{const marks={events:0,support:0,news:0};for(const e of eventItems)marks[e.source]=Math.max(marks[e.source],e.id);await api('notifications/seen',marks);await loadEvents()}catch{byId('eventList').textContent='Не удалось отметить уведомления.'}finally{b.disabled=false}};
 async function loadProfile(){
  try{
  const p=await api('profile');
@@ -300,7 +313,7 @@ async function refresh(){
  busy=true;
  try{
   if(!recordedOpen){await api('acquisition/open',{});recordedOpen=true}
-  if(adminPage){await showAdmin()}else{const data=await api('dashboard');render(data);byId('panel').hidden=false}
+  if(adminPage){await showAdmin()}else{const data=await api('dashboard');render(data);byId('panel').hidden=false;if(Date.now()-lastEventFetch>15000)loadEvents()}
   byId('notice').textContent='';
  }catch(error){
   hideOutcome();
