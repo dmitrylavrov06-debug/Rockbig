@@ -129,3 +129,95 @@ def campaign_postback(event: str, sub1: str, key: str, amount: Decimal | None = 
     if not partner.conversion(sub1, event, amount if deposit else None, 'USD' if deposit else None, transaction_id):
         raise HTTPException(404, 'Unknown click')
     return {'ok': True}
+
+
+# Support Mini App: same Telegram authentication, separate conversation storage.
+from contextlib import contextmanager
+@contextmanager
+def support_db():
+    c=sqlite3.connect(DB,timeout=10)
+    c.row_factory=sqlite3.Row
+    try:
+        c.execute("CREATE TABLE IF NOT EXISTS support_chat(id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, closed INTEGER DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP)")
+        c.execute("CREATE TABLE IF NOT EXISTS support_message(id INTEGER PRIMARY KEY, chat INTEGER NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)")
+        c.execute("CREATE INDEX IF NOT EXISTS support_message_chat ON support_message(chat,id)")
+        yield c
+        c.commit()
+    finally:
+        c.close()
+
+@app.get('/support',response_class=HTMLResponse)
+@app.get('/support/admin',response_class=HTMLResponse)
+def support_page():
+    return HTMLResponse(SUPPORT_HTML,headers={'Cache-Control':'no-store'})
+
+@app.get('/api/support/chats')
+def support_chats(x_telegram:str=Header('')):
+    uid=auth(x_telegram)
+    with support_db() as c:
+        rows=c.execute("SELECT s.*, (SELECT body FROM support_message WHERE chat=s.id ORDER BY id DESC LIMIT 1) last FROM support_chat s WHERE (? OR uid=?) ORDER BY closed,id DESC LIMIT 100",(uid==ADMIN,uid)).fetchall()
+        return {'admin':uid==ADMIN,'chats':[dict(r) for r in rows]}
+
+class SupportText(BaseModel):
+    body:str
+
+@app.post('/api/support/chats')
+def support_create(body:SupportText,x_telegram:str=Header('')):
+    uid=auth(x_telegram)
+    value=body.body.strip()
+    if not 1<=len(value)<=1200: raise HTTPException(422)
+    with support_db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        if c.execute("SELECT count(*) FROM support_chat WHERE uid=? AND created>=datetime('now','-1 hour')",(uid,)).fetchone()[0]>=5: raise HTTPException(429)
+        ticket=c.execute('INSERT INTO support_chat(uid) VALUES(?)',(uid,)).lastrowid
+        c.execute("INSERT INTO support_message(chat,sender,body) VALUES(?,'user',?)",(ticket,value))
+    return {'id':ticket}
+
+def support_allowed(c,ticket,uid):
+    row=c.execute('SELECT * FROM support_chat WHERE id=?',(ticket,)).fetchone()
+    if not row or (uid!=ADMIN and row['uid']!=uid): raise HTTPException(404)
+    return row
+
+@app.get('/api/support/chats/{ticket}')
+def support_read(ticket:int,x_telegram:str=Header('')):
+    uid=auth(x_telegram)
+    with support_db() as c:
+        row=support_allowed(c,ticket,uid)
+        messages=c.execute('SELECT * FROM (SELECT * FROM support_message WHERE chat=? ORDER BY id DESC LIMIT 200) ORDER BY id',(ticket,)).fetchall()
+        return {'closed':bool(row['closed']),'messages':[dict(m) for m in messages]}
+
+@app.post('/api/support/chats/{ticket}')
+def support_send(ticket:int,body:SupportText,x_telegram:str=Header('')):
+    uid=auth(x_telegram)
+    value=body.body.strip()
+    if not 1<=len(value)<=1200: raise HTTPException(422)
+    with support_db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        if support_allowed(c,ticket,uid)['closed']: raise HTTPException(409)
+        sender='admin' if uid==ADMIN else 'user'
+        if c.execute("SELECT count(*) FROM support_message WHERE chat=? AND sender=? AND created>=datetime('now','-1 minute')",(ticket,sender)).fetchone()[0]>=20: raise HTTPException(429)
+        c.execute('INSERT INTO support_message(chat,sender,body) VALUES(?,?,?)',(ticket,sender,value))
+    return {'ok':True}
+
+@app.post('/api/support/chats/{ticket}/close')
+def support_close(ticket:int,x_telegram:str=Header('')):
+    uid=auth(x_telegram)
+    with support_db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        support_allowed(c,ticket,uid)
+        c.execute('UPDATE support_chat SET closed=1 WHERE id=?',(ticket,))
+    return {'ok':True}
+
+SUPPORT_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
+*{box-sizing:border-box}body{margin:0;background:#101114;color:#eee;font:16px system-ui}main{max-width:650px;margin:auto;padding:16px}h1{color:#e6ba55;font-size:22px;margin:0}small{color:#aaa}header{padding:12px 0 22px}button,textarea{font:inherit;border-radius:12px;padding:12px;border:1px solid #52452c}button{background:#d1a94f;color:#15110a;font-weight:700;cursor:pointer}button:disabled{opacity:.5}textarea{width:100%;background:#202126;color:white;resize:vertical}article{background:#202126;border-radius:14px;padding:15px;margin:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}.mine{background:#44371e;margin-left:35px}.other{margin-right:35px}#list button{display:block;width:100%;text-align:left;margin:8px 0;background:#202126;color:#eee}#error{color:#ffb1a8;white-space:pre-wrap}#messages{min-height:100px}nav{display:flex;gap:8px;margin:12px 0}nav button{flex:1}form button{width:100%;margin-top:8px} [hidden]{display:none!important}
+</style></head><body><main><header><h1>GOLDEN KEF</h1><small id="subtitle">Центр поддержки</small></header><div id="error" role="alert"></div><section id="inbox"><h2>Обращения</h2><div id="list"></div><button id="new">Новое обращение</button></section><section id="dialog" hidden><nav><button id="back">← Назад</button><button id="close">Закрыть</button></nav><h2 id="title"></h2><div id="messages"></div><form id="form"><textarea id="body" maxlength="1200" required placeholder="Напишите сообщение. Не отправляйте пароли и данные карт."></textarea><button id="send">Отправить</button></form></section></main><script>
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);let admin=false,ticket=null,view=0,busy=false;
+async function api(path,body){const opt={headers:{'X-Telegram':tg?.initData||''}};if(body!==undefined){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}const r=await fetch('/api/support/'+path,opt);if(!r.ok)throw Error(r.status===401?'Откройте поддержку из Telegram.':r.status===429?'Слишком много сообщений. Попробуйте позже.':'Ошибка запроса: '+r.status);return r.json()}
+function err(e){$('error').textContent=e.message}
+async function inbox(){const v=++view;ticket=null;$('dialog').hidden=true;$('inbox').hidden=false;const d=await api('chats');if(v!==view)return;admin=d.admin;$('subtitle').textContent=admin?'Панель администратора':'Центр поддержки';$('new').hidden=admin;$('list').replaceChildren();for(const c of d.chats){const b=document.createElement('button');b.textContent='#'+c.id+' · '+(c.closed?'Закрыто':'Открыто')+(admin?' · ID '+c.uid:'')+' — '+(c.last||'').slice(0,100);b.onclick=()=>open(c.id).catch(err);$('list').append(b)}}
+async function refresh(){if(ticket===null)return;const id=ticket,v=view;const d=await api('chats/'+id);if(v!==view||id!==ticket)return;$('form').hidden=d.closed;$('close').hidden=d.closed;const nodes=d.messages.map(m=>{const a=document.createElement('article');a.className=m.sender===(admin?'admin':'user')?'mine':'other';const s=document.createElement('small');s.textContent=(m.sender==='admin'?'Поддержка':'Пользователь')+' · '+m.created+' UTC';a.append(s,document.createElement('br'),document.createTextNode(m.body));return a});$('messages').replaceChildren(...nodes)}
+async function open(id){++view;ticket=id;$('inbox').hidden=true;$('dialog').hidden=false;$('title').textContent=id===null?'Новое обращение':'Обращение №'+id;$('messages').replaceChildren();$('form').hidden=false;$('close').hidden=id===null;$('body').value='';await refresh()}
+$('new').onclick=()=>open(null).catch(err);$('back').onclick=()=>inbox().catch(err);$('close').onclick=async()=>{try{if(ticket!==null&&confirm('Закрыть обращение?')){await api('chats/'+ticket+'/close',{});await refresh()}}catch(e){err(e)}};
+$('form').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('send').disabled=true;try{const body=$('body').value.trim();if(!body)return;if(ticket===null){const d=await api('chats',{body});await open(d.id)}else{await api('chats/'+ticket,{body});$('body').value='';await refresh()}$('error').textContent=''}catch(e){err(e)}finally{busy=false;$('send').disabled=false}};
+inbox().catch(err);setInterval(()=>{if(!document.hidden&&!busy){if(ticket!==null)refresh().catch(err);else if(!$('inbox').hidden)inbox().catch(err)}},4000);
+</script></body></html>"""
