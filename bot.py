@@ -68,7 +68,7 @@ async def main():
  @dp.message(F.text == "🎧 Поддержка")
  async def support_button(m:Message):
   if m.chat.type == "private":
-   await m.answer(prompt,reply_markup=ForceReply())
+   await m.answer("🎧 Центр поддержки",reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть поддержку",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/support"))]]))
  @dp.message(F.reply_to_message.text == prompt, F.text)
  async def support_reply(m:Message):
   if m.chat.type != "private" or not m.from_user or m.reply_to_message.from_user.id != bot.id:
