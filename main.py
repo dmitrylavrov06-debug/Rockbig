@@ -133,6 +133,28 @@ def campaign_postback(event: str, sub1: str, key: str, amount: Decimal | None = 
 
 # Support Mini App: same Telegram authentication, separate conversation storage.
 from contextlib import contextmanager
+
+def support_auth(raw):
+    try:
+        return auth(raw)
+    except HTTPException as exc:
+        if exc.status_code != 401:
+            raise
+    token=os.environ.get('ANALYTICS_BOT_TOKEN','')
+    try:
+        if not token: raise ValueError()
+        d=dict(parse_qsl(raw,strict_parsing=True))
+        sig=d.pop('hash')
+        msg='\n'.join(f'{k}={v}' for k,v in sorted(d.items()))
+        key=hmac.digest(b'WebAppData',token.encode(),'sha256')
+        if not hmac.compare_digest(sig,hmac.new(key,msg.encode(),hashlib.sha256).hexdigest()): raise ValueError()
+        if not 0<=time.time()-int(d['auth_date'])<86400: raise ValueError()
+        uid=int(json.loads(d['user'])['id'])
+        if uid!=ADMIN: raise ValueError()
+        return uid
+    except (ValueError,KeyError,TypeError):
+        raise HTTPException(401,'Invalid Telegram authorization')
+
 @contextmanager
 def support_db():
     c=sqlite3.connect(DB,timeout=10)
@@ -156,7 +178,7 @@ def support_page():
 
 @app.get('/api/support/chats')
 def support_chats(x_telegram:str=Header('')):
-    uid=auth(x_telegram)
+    uid=support_auth(x_telegram)
     with support_db() as c:
         rows=c.execute("""SELECT s.*, (SELECT body FROM support_message WHERE chat=s.id ORDER BY id DESC LIMIT 1) last,
             (SELECT count(*) FROM support_message m WHERE m.chat=s.id AND m.sender<>? AND m.id>coalesce(v.last_id,0)) unread
@@ -186,7 +208,7 @@ def support_image_data(body):
 
 @app.get('/api/support/images/{mid}')
 def support_image(mid:int,x_telegram:str=Header('')):
-    uid=auth(x_telegram)
+    uid=support_auth(x_telegram)
     with support_db() as c:
         row=c.execute('SELECT m.chat,i.data FROM support_image i JOIN support_message m ON m.id=i.message WHERE i.message=?',(mid,)).fetchone()
         if not row: raise HTTPException(404)
@@ -196,7 +218,7 @@ def support_image(mid:int,x_telegram:str=Header('')):
 
 @app.post('/api/support/chats')
 def support_create(body:SupportText,x_telegram:str=Header('')):
-    uid=auth(x_telegram)
+    uid=support_auth(x_telegram)
     image=support_image_data(body)
     value=body.body.strip()
     if len(value)>1200 or (not value and image is None): raise HTTPException(422)
@@ -217,7 +239,7 @@ def support_allowed(c,ticket,uid):
 
 @app.get('/api/support/chats/{ticket}')
 def support_read(ticket:int,x_telegram:str=Header('')):
-    uid=auth(x_telegram)
+    uid=support_auth(x_telegram)
     with support_db() as c:
         row=support_allowed(c,ticket,uid)
         messages=c.execute('SELECT m.*, EXISTS(SELECT 1 FROM support_image WHERE message=m.id) image FROM (SELECT * FROM support_message WHERE chat=? ORDER BY id DESC LIMIT 200) m ORDER BY id',(ticket,)).fetchall()
@@ -228,7 +250,7 @@ class SupportSeen(BaseModel):
 
 @app.post('/api/support/chats/{ticket}/seen')
 def support_seen(ticket:int,body:SupportSeen,x_telegram:str=Header('')):
-    uid=auth(x_telegram)
+    uid=support_auth(x_telegram)
     with support_db() as c:
         support_allowed(c,ticket,uid)
         last=c.execute('SELECT coalesce(max(id),0) FROM support_message WHERE chat=? AND id<=?',(ticket,body.last_id)).fetchone()[0]
@@ -237,7 +259,7 @@ def support_seen(ticket:int,body:SupportSeen,x_telegram:str=Header('')):
 
 @app.post('/api/support/chats/{ticket}')
 def support_send(ticket:int,body:SupportText,x_telegram:str=Header('')):
-    uid=auth(x_telegram)
+    uid=support_auth(x_telegram)
     image=support_image_data(body)
     value=body.body.strip()
     if len(value)>1200 or (not value and image is None): raise HTTPException(422)
@@ -254,7 +276,7 @@ def support_send(ticket:int,body:SupportText,x_telegram:str=Header('')):
 
 @app.post('/api/support/chats/{ticket}/close')
 def support_close(ticket:int,x_telegram:str=Header('')):
-    uid=auth(x_telegram)
+    uid=support_auth(x_telegram)
     with support_db() as c:
         c.execute('BEGIN IMMEDIATE')
         support_allowed(c,ticket,uid)
