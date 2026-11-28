@@ -55,6 +55,9 @@ def dashboard(x_telegram: str = Header('')):
         result['signal'] = None
         result['average'] = {k: v for k, v in view['average'].items() if k != 'rare'}
         if result['simulation']:
+            history = result['simulation'].get('history', [])
+            if history and view['rounds'] and history[0]['round_id'] == view['rounds'][0][0]:
+                result['signal_outcome'] = {'id': history[0]['round_id'], 'net': history[0]['net']}
             result['simulation'] = dict(result['simulation'], pending=None, history=[])
     result['partner_url'] = partner.status()[0]
     return result
