@@ -85,6 +85,14 @@ def initialize():
             CREATE TABLE IF NOT EXISTS first_deposit_receipts(
                 uid INTEGER PRIMARY KEY, click_id TEXT NOT NULL, amount TEXT, currency TEXT
             );
+            CREATE TABLE IF NOT EXISTS retired_clicks(id TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS registration_resets(
+                uid INTEGER PRIMARY KEY, token TEXT NOT NULL, click_id TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS previous_first_deposits(
+                click_id TEXT PRIMARY KEY, uid INTEGER NOT NULL, amount TEXT, currency TEXT
+            );
+            CREATE INDEX IF NOT EXISTS previous_first_uid ON previous_first_deposits(uid);
             CREATE TABLE IF NOT EXISTS telegram_profiles(
                 uid INTEGER PRIMARY KEY, display_name TEXT NOT NULL, username TEXT NOT NULL
             );
@@ -150,8 +158,10 @@ def progress(conn, uid):
     first = conn.execute("SELECT amount FROM first_deposit_receipts WHERE uid=? AND currency='USD'", (uid,)).fetchone()
     repeats, = conn.execute("SELECT SUM(cents) FROM repeat_deposits WHERE uid=?", (uid,)).fetchone()
     total = Decimal(first[0]) if first and first[0] is not None else Decimal(0)
-    total += Decimal(repeats or 0) / 100
-    return bool(registered), total, bool(first and first[0] is not None or repeats is not None)
+    previous = conn.execute("SELECT amount FROM previous_first_deposits WHERE uid=? AND currency='USD' AND amount IS NOT NULL", (uid,))
+    archived = [Decimal(amount) for amount, in previous]
+    total += sum(archived) + Decimal(repeats or 0) / 100
+    return bool(registered), total, bool(first and first[0] is not None or repeats is not None or archived)
 
 
 def access_progress(conn, uid):
@@ -180,7 +190,7 @@ def stage(uid):
     return {"registered": registered, "text": stage_text(registered, total, paid)}
 
 
-def invitation(uid):
+def invitation(uid, *, include_click=False):
     url, _ = status()
     if not valid_url(url):
         return None
@@ -192,7 +202,8 @@ def invitation(uid):
         registered, total, paid = access_progress(conn, uid)
         click_id = secrets.token_hex(16)
         conn.execute("INSERT INTO acquisition_clicks VALUES (?,?)", (click_id, uid))
-        return stage_text(registered, total, paid), ("💳 Открыть мой аккаунт" if registered else "🚀 Зарегистрироваться"), tracked_url(url, click_id)
+        offer = stage_text(registered, total, paid), ("💳 Открыть мой аккаунт" if registered else "🚀 Зарегистрироваться"), tracked_url(url, click_id)
+        return (*offer, click_id) if include_click else offer
 
 
 def conversion(click_id, event, amount=None, currency=None, transaction_id=None):
@@ -202,6 +213,8 @@ def conversion(click_id, event, amount=None, currency=None, transaction_id=None)
         if row is None:
             return False
         uid = row[0]
+        if conn.execute("SELECT 1 FROM retired_clicks WHERE id=?", (click_id,)).fetchone():
+            return True
         registered, old_total, was_paid = access_progress(conn, uid)
         if event == "registration":
             if registered:
@@ -394,3 +407,54 @@ def profile_name(uid):
     with closing(sqlite3.connect(DB)) as conn:
         row = conn.execute("SELECT display_name,username FROM telegram_profiles WHERE uid=?", (uid,)).fetchone()
         return profile_label(*row) if row else ""
+
+
+def can_restart_registration(conn, uid, click_id):
+    linked = conn.execute("""SELECT 1 FROM acquisition_clicks c JOIN users u ON u.id=c.uid
+        WHERE c.id=? AND c.uid=? AND u.active=0 AND NOT EXISTS
+        (SELECT 1 FROM retired_clicks r WHERE r.id=c.id)""", (click_id, uid)).fetchone()
+    if not linked:
+        return False
+    registered, total, paid = access_progress(conn, uid)
+    return registered and paid and total < 20
+
+
+def recovery_available(uid, click_id):
+    with closing(sqlite3.connect(DB)) as conn:
+        return can_restart_registration(conn, uid, click_id)
+
+
+def request_registration_reset(uid, click_id):
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not can_restart_registration(conn, uid, click_id):
+            return None
+        token = secrets.token_hex(12)
+        conn.execute("INSERT OR REPLACE INTO registration_resets VALUES (?,?,?)", (uid, token, click_id))
+        return token
+
+
+def resolve_registration_reset(uid, token, confirm):
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT click_id FROM registration_resets WHERE uid=? AND token=?", (uid, token)).fetchone()
+        if not row:
+            return False
+        conn.execute("DELETE FROM registration_resets WHERE uid=?", (uid,))
+        if not confirm:
+            return True
+        if not can_restart_registration(conn, uid, row[0]):
+            return False
+        url_row = conn.execute("SELECT v FROM settings WHERE k='partner_url'").fetchone()
+        if not url_row or not valid_url(url_row[0]):
+            return False
+        conn.execute("INSERT OR IGNORE INTO retired_clicks SELECT id FROM acquisition_clicks WHERE uid=?", (uid,))
+        conn.execute("""INSERT INTO previous_first_deposits(click_id,uid,amount,currency)
+                        SELECT click_id,uid,amount,currency FROM first_deposit_receipts WHERE uid=?""", (uid,))
+        conn.execute("DELETE FROM first_deposit_receipts WHERE uid=?", (uid,))
+        conn.execute("UPDATE acquisition SET registered=0,deposited=0 WHERE uid=?", (uid,))
+        conn.execute("""DELETE FROM partner_notices WHERE uid=? AND action IN
+                        (SELECT id FROM acquisition_clicks WHERE uid=?)""", (uid, uid))
+        click_id = secrets.token_hex(16)
+        conn.execute("INSERT INTO acquisition_clicks VALUES (?,?)", (click_id, uid))
+        return tracked_url(url_row[0], click_id)

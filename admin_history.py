@@ -411,10 +411,12 @@ def app_button(label):
 async def send_invitation(message):
     partner.remember_profile(message.from_user.id, message.from_user.full_name, message.from_user.username)
     uid = message.from_user.id
-    offer = partner.invitation(uid)
+    offer = partner.invitation(uid, include_click=True)
     if offer:
-        text, label, url = offer
-        rows = [[InlineKeyboardButton(text=label, url=url)], [app_button("Посмотреть приложение")]]
+        text, label, url, click_id = offer
+        rows = [[InlineKeyboardButton(text=label, url=url)]]
+        add_recovery_button(rows, uid, click_id)
+        rows.append([app_button("Посмотреть приложение")])
     else:
         account = partner.find_account(str(uid))
         if not account or not account[1]:
@@ -425,6 +427,47 @@ async def send_invitation(message):
         rows.append([InlineKeyboardButton(text="Статистика раундов", callback_data="panel:home")])
     await message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     return True
+
+
+def add_recovery_button(rows, uid, click_id):
+    if partner.recovery_available(uid, click_id):
+        rows.append([InlineKeyboardButton(text="Потерял аккаунт", callback_data="recover:ask:" + click_id)])
+
+
+@router.callback_query(F.data.startswith("recover:"))
+async def recover_account(callback):
+    if not callback.message or callback.message.chat.type != "private" or callback.message.chat.id != callback.from_user.id:
+        await callback.answer("Открой личный чат с ботом.", show_alert=True)
+        return
+    uid = callback.from_user.id
+    _, action, value = callback.data.split(":", 2)
+    if action == "ask":
+        token = partner.request_registration_reset(uid, value)
+        if not token:
+            await callback.answer("Этот шаг уже неактуален. Открой /start.", show_alert=True)
+            return
+        await callback.answer()
+        rows = [[InlineKeyboardButton(text="Вернуться к регистрации", callback_data="recover:yes:" + token)],
+                [InlineKeyboardButton(text="Оставить текущий аккаунт", callback_data="recover:no:" + token)]]
+        await callback.message.answer("Вернуться к регистрации? Бот выдаст новую ссылку. "
+                                      "Уже учтённая сумма сохранится. Дальнейшие пополнения со старой ссылки учитываться не будут.",
+                                      reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+        return
+    if action not in ("yes", "no"):
+        await callback.answer()
+        return
+    result = partner.resolve_registration_reset(uid, value, action == "yes")
+    if not result:
+        await callback.answer("Этот запрос уже неактуален. Открой /start.", show_alert=True)
+        return
+    await callback.answer()
+    if action == "no":
+        await callback.message.edit_text("Текущий аккаунт сохранён. Можно продолжить пополнение по прежней ссылке.")
+    else:
+        rows = [[InlineKeyboardButton(text="🚀 Зарегистрироваться", url=result)]]
+        await callback.message.edit_text("Новая ссылка готова. Зарегистрируйся по кнопке ниже. "
+                                         "Когда партнёр подтвердит регистрацию, я напишу сюда.",
+                                         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 def notice_keyboard(action, uid):
@@ -438,7 +481,10 @@ def notice_keyboard(action, uid):
         button = InlineKeyboardButton(text="💳 Открыть мой аккаунт", url=partner.tracked_url(url, action))
     else:
         return None
-    return InlineKeyboardMarkup(inline_keyboard=[[button]])
+    rows = [[button]]
+    if action != "signals":
+        add_recovery_button(rows, uid, action)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 async def send_partner_notices(bot):
