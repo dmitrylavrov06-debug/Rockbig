@@ -45,6 +45,9 @@ if [ -f telegram_panel.py ]; then
   install -m 644 "$src/telegram_panel.py" telegram_panel.py
 fi
 if systemctl restart luckyjet-bot.service && sleep 3 && systemctl is-active --quiet luckyjet-bot.service; then
+  install -m 644 "$src/analytics_bot.py" /opt/luckyjet/analytics_bot.py
+  install -m 755 "$src/scripts/install-analytics.sh" /opt/luckyjet/install-analytics.sh
+  if systemctl is-active --quiet luckyjet-analytics.service; then systemctl restart luckyjet-analytics.service; fi
   echo "Открой /admin и задай партнёрскую ссылку."
 else
   if [ -f "$backup.panel" ]; then cp -p "$backup.panel" telegram_panel.py; fi

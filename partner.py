@@ -76,6 +76,11 @@ def tracked_url(expected, click_id):
 def initialize():
     with closing(sqlite3.connect(DB)) as conn, conn:
         conn.executescript("""
+            CREATE TABLE IF NOT EXISTS user_events(
+                id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, kind TEXT NOT NULL,
+                amount TEXT, currency TEXT, at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS user_events_uid ON user_events(uid,id);
             CREATE TABLE IF NOT EXISTS acquisition_sources(tag TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS acquisition(
                 uid INTEGER PRIMARY KEY, tag TEXT NOT NULL, started INTEGER DEFAULT 0,
@@ -139,11 +144,18 @@ def create_source(tag):
         conn.execute("INSERT OR IGNORE INTO acquisition_sources VALUES (?)", (tag,))
 
 
+def record_event(conn, uid, kind, amount=None, currency=None):
+    conn.execute("INSERT INTO user_events(uid,kind,amount,currency) VALUES (?,?,?,?)",
+                 (uid, kind, str(amount) if amount is not None else None, currency))
+
+
 def visit(uid, *, start_tag=None):
     with closing(sqlite3.connect(DB)) as conn, conn:
         known = conn.execute("SELECT tag FROM acquisition_sources WHERE tag=?", (start_tag,)).fetchone()
         conn.execute("INSERT OR IGNORE INTO acquisition(uid,tag) VALUES (?,?)",
                      (uid, known[0] if known else "direct"))
+        if start_tag is not None:
+            record_event(conn, uid, "start")
         field = "opened" if start_tag is None else "started"
         conn.execute(f"UPDATE acquisition SET {field}=1 WHERE uid=? AND {field}=0", (uid,))
 
@@ -260,6 +272,8 @@ def conversion(click_id, event, amount=None, currency=None, transaction_id=None)
                             ON CONFLICT(uid) DO UPDATE SET amount=excluded.amount,currency=excluded.currency""",
                          (uid, click_id, str(amount) if amount is not None else None, code))
             conn.execute("UPDATE acquisition SET deposited=1 WHERE uid=?", (uid,))
+        if event != "first_deposit" or receipt is None or amount is not None:
+            record_event(conn, uid, event, amount, currency)
         registered, total, paid = access_progress(conn, uid)
         if not registered:
             return True
@@ -339,6 +353,7 @@ def add_credit(uid, cents, token, admin_id):
                                 ON CONFLICT(token) DO NOTHING""", (token, uid, cents, admin_id))
         balance = credit_balance(conn, uid)
         if added.rowcount:
+            record_event(conn, uid, "credit", Decimal(cents)/100, "USD")
             conn.execute("INSERT INTO partner_notices(uid,message) VALUES (?,?)",
                          (uid, f"На внутренний баланс бота начислено {usd(cents)}. Баланс: {usd(balance)}."))
         return balance
@@ -401,6 +416,7 @@ def debit_balance(uid, cents, token, admin_id):
             target = max(target, previous[0] if previous else 2000)
         conn.execute("INSERT INTO admin_debits(token,uid,cents,admin_id,deposit_target) VALUES (?,?,?,?,?)",
                      (token, uid, cents, admin_id, max(0,target)))
+        record_event(conn, uid, "debit", Decimal(cents)/100, "USD")
         text = f"С внутреннего баланса бота списано {usd(cents)}. Остаток: {usd(remaining)}."
         if remaining < 2000:
             conn.execute("UPDATE users SET active=0 WHERE id=?", (uid,))
@@ -482,6 +498,7 @@ def resolve_registration_reset(uid, token, confirm):
         conn.execute("""INSERT INTO previous_first_deposits(click_id,uid,amount,currency)
                         SELECT click_id,uid,amount,currency FROM first_deposit_receipts WHERE uid=?""", (uid,))
         conn.execute("DELETE FROM first_deposit_receipts WHERE uid=?", (uid,))
+        record_event(conn, uid, "reset")
         conn.execute("UPDATE acquisition SET registered=0,deposited=0 WHERE uid=?", (uid,))
         conn.execute("""DELETE FROM partner_notices WHERE uid=? AND action IN
                         (SELECT id FROM acquisition_clicks WHERE uid=?)""", (uid, uid))
