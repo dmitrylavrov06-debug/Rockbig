@@ -412,7 +412,7 @@ def banner(stage):
     return FSInputFile(Path(__file__).resolve().parent / "assets" / "onboarding" / f"{stage}.jpg")
 
 
-async def send_invitation(message):
+async def send_invitation(message, persistent_menu=None):
     partner.remember_profile(message.from_user.id, message.from_user.full_name, message.from_user.username)
     uid = message.from_user.id
     offer = partner.invitation(uid, include_click=True)
@@ -425,8 +425,11 @@ async def send_invitation(message):
     else:
         account = partner.find_account(str(uid))
         if not account or not account[1]:
+            text = "GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры."
+            if persistent_menu is not None:
+                await message.answer(text, reply_markup=persistent_menu)
             await message.answer_photo(banner("welcome"),
-                                       caption="GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.",
+                                       caption=text if persistent_menu is None else None,
                                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[app_button("Открыть приложение")]]))
             return True
         stage = "access"
@@ -434,7 +437,9 @@ async def send_invitation(message):
         rows = [[app_button("🚀 Открыть сигналы")]]
     if find_spec("telegram_panel") is not None:
         rows.append([InlineKeyboardButton(text="Статистика раундов", callback_data="panel:home")])
-    await message.answer_photo(banner(stage), caption=text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    if persistent_menu is not None:
+        await message.answer(text, reply_markup=persistent_menu)
+    await message.answer_photo(banner(stage), caption=text if persistent_menu is None else None, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     return True
 
 
