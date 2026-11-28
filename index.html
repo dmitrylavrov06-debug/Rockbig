@@ -44,6 +44,7 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 .outcome [role=status] small{color:#fff1cd;font-size:clamp(15px,4vw,18px);font-weight:700}
 .outcome small,.outcome strong{display:block}.outcome strong{margin:8px 0 16px;color:#ffdc80;text-shadow:0 2px 0 #80591c,0 0 22px #ffb32035;font-size:clamp(36px,10vw,56px);line-height:1.1;font-variant-numeric:tabular-nums}.outcome .dismiss{position:absolute;right:5px;top:5px;background:#16120ee0;color:#ffe9ad;border:1px solid #97773f;border-radius:50%;width:44px;height:44px}.outcome button[type=submit]{width:100%;min-height:48px;color:#211700;background:linear-gradient(110deg,#ffdc80,#efb747);font-weight:800}.outcome .access-terms{margin-top:8px}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+#terms{white-space:pre-line}
 </style></head>
 <body><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
@@ -192,14 +193,14 @@ function render(data){
  byId('unlock').hidden=!locked;
  byId('unlock').disabled=!data.partner_url;
  const onboarding=data.onboarding;
- const action=onboarding?.registered?'Пополнить баланс ↗':'Зарегистрироваться ↗';
+ const action=onboarding?.registered?'Открыть мой аккаунт ↗':'Зарегистрироваться ↗';
  for(const id of ['unlock','recordsAccess','outcomeAccess']){
   byId(id).textContent=data.partner_url?action:'Ссылка пока недоступна';
  }
  partnerForm.querySelector('button').textContent=locked?action:'Открыть игру ↗';
- const instructions=onboarding?.text||'Зарегистрируйся по ссылке и дождись подтверждения в боте.';
+ const instructions=onboarding?.text||'Начни с регистрации по своей ссылке. Подтверждение придёт в Telegram.';
  byId('terms').textContent=instructions;
- byId('outcome').querySelector('.access-terms').textContent=instructions;
+ byId('outcome').querySelector('.access-terms').textContent=instructions.split('\n\n')[0];
  byId('terms').hidden=!locked;
  byId('recordsAccess').hidden=!locked||!data.partner_url;
  partnerForm.hidden=!data.partner_url;

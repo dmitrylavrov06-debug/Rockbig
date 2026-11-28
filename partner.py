@@ -102,6 +102,9 @@ def initialize():
             CREATE TABLE IF NOT EXISTS acquisition_clicks(id TEXT PRIMARY KEY, uid INTEGER NOT NULL);
             INSERT OR IGNORE INTO acquisition_sources VALUES ('direct');
         """)
+        conn.execute("BEGIN IMMEDIATE")
+        if "action" not in {column[1] for column in conn.execute("PRAGMA table_info(partner_notices)")}:
+            conn.execute("ALTER TABLE partner_notices ADD COLUMN action TEXT")
         # Apply this campaign once so later edits from /admin survive reinstallations.
         seeded = conn.execute("INSERT OR IGNORE INTO settings(k,v) VALUES ('campaign_la44_initialized','1')")
         if seeded.rowcount:
@@ -145,11 +148,12 @@ def progress(conn, uid):
 
 def stage_text(registered, total, paid):
     if not registered:
-        return "Зарегистрируйся по ссылке. Бот пришлёт подтверждение в этот чат."
+        return "🚀 Добро пожаловать в GOLDEN KEF!\n\nУ каждого раунда Lucky Jet своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.\n\nНачни с регистрации по своей ссылке. Когда партнёр подтвердит аккаунт, ты получишь сообщение в Telegram."
     if not paid:
-        return "Регистрация подтверждена. Теперь пополни баланс в своём аккаунте."
+        return "✅ Регистрация подтверждена!\n\nТвой игровой аккаунт связан с ботом. Следующий шаг — пополнение. Открой свой аккаунт по кнопке ниже. Я сообщу, когда платёж будет учтён."
     if total < 20:
-        return f"Зачтено {total:.2f} $. Для доступа нужно 20 $ в сумме. Осталось {20-total:.2f} $."
+        return (f"💳 Пополнение учтено: {total:.2f} $ из 20 $.\n\nДо открытия сигналов осталось {20-total:.2f} $. "
+                "Пополнения складываются. Когда общая сумма достигнет 20 $, кнопка сигналов придёт в Telegram.")
     return "Пополнения подтверждены."
 
 
@@ -171,7 +175,7 @@ def invitation(uid):
         registered, total, paid = progress(conn, uid)
         click_id = secrets.token_hex(16)
         conn.execute("INSERT INTO acquisition_clicks VALUES (?,?)", (click_id, uid))
-        return stage_text(registered, total, paid), ("Пополнить баланс" if registered else "Зарегистрироваться"), tracked_url(url, click_id)
+        return stage_text(registered, total, paid), ("💳 Открыть мой аккаунт" if registered else "🚀 Зарегистрироваться"), tracked_url(url, click_id)
 
 
 def conversion(click_id, event, amount=None, currency=None, transaction_id=None):
@@ -209,22 +213,22 @@ def conversion(click_id, event, amount=None, currency=None, transaction_id=None)
         registered, total, paid = progress(conn, uid)
         if not registered:
             return True
-        def notify(message):
-            conn.execute("INSERT INTO partner_notices(uid,message) VALUES (?,?)", (uid, message))
+        def notify(message, action=None):
+            conn.execute("INSERT INTO partner_notices(uid,message,action) VALUES (?,?,?)", (uid, message, action))
         if event == "registration":
-            notify("Регистрация подтверждена." if paid else stage_text(True, total, False))
+            notify("✅ Регистрация подтверждена!" if paid else stage_text(True, total, False), None if paid else click_id)
         if total >= 20 and (event == "registration" or old_total < 20):
             changed = conn.execute("UPDATE users SET active=1 WHERE id=? AND active=0", (uid,))
             if changed.rowcount:
-                notify("Пополнения подтверждены. Полный доступ к боту открыт.")
+                notify("🔓 Сигналы открыты!\n\nНажми кнопку — откроется экран Lucky Jet с текущим сигналом модели и историей раундов. Следи за тем, как меняются коэффициенты. Исход раунда заранее неизвестен.", "signals")
         elif paid and total < 20 and (event == "registration" or not was_paid or total != old_total):
-            notify(stage_text(True, total, True))
+            notify(stage_text(True, total, True), click_id)
         return True
 
 
 def next_notice():
     with closing(sqlite3.connect(DB)) as conn:
-        return conn.execute("""SELECT id,uid,message FROM partner_notices n
+        return conn.execute("""SELECT id,uid,message,action FROM partner_notices n
             WHERE retry_at<=strftime('%s','now') AND NOT EXISTS
             (SELECT 1 FROM partner_notices prev WHERE prev.uid=n.uid AND prev.id<n.id)
             ORDER BY id LIMIT 1""").fetchone()

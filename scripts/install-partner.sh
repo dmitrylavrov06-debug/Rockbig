@@ -30,6 +30,12 @@ if "await send_invitation(m)" not in src:
     indent = lines[i][:len(lines[i])-len(lines[i].lstrip())]
     lines.insert(i+1, indent+"from admin_history import send_invitation\n"+indent+"await send_invitation(m)\n")
     src = "".join(lines)
+lines = src.splitlines(True)
+for i, line in enumerate(lines):
+    if line.strip() == "await send_invitation(m)":
+        indent = line[:len(line)-len(line.lstrip())]
+        lines[i] = indent+"if await send_invitation(m):\n"+indent+"    return\n"
+src = "".join(lines)
 compile(src, str(path), "exec")
 path.write_text(src)
 PATCH

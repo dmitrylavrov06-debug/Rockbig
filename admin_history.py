@@ -5,13 +5,14 @@ import os
 import re
 import secrets
 import time
+from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 import partner
 
@@ -278,12 +279,40 @@ async def monitor(bot):
         await asyncio.sleep(30)
 
 
+def app_button(label):
+    return InlineKeyboardButton(text=label, web_app=WebAppInfo(url="https://" + os.environ["DOMAIN"]))
+
+
 async def send_invitation(message):
-    offer = partner.invitation(message.from_user.id)
+    uid = message.from_user.id
+    offer = partner.invitation(uid)
     if offer:
         text, label, url = offer
-        markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=label, url=url)]])
-        await message.answer(text, reply_markup=markup)
+        rows = [[InlineKeyboardButton(text=label, url=url)], [app_button("Посмотреть приложение")]]
+    else:
+        account = partner.find_account(str(uid))
+        if not account or not account[1]:
+            return False
+        text = "👋 С возвращением в GOLDEN KEF! Доступ открыт. Сигнал модели и последние раунды уже на одном экране."
+        rows = [[app_button("🚀 Открыть сигналы")]]
+    if find_spec("telegram_panel") is not None:
+        rows.append([InlineKeyboardButton(text="Статистика раундов", callback_data="panel:home")])
+    await message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    return True
+
+
+def notice_keyboard(action, uid):
+    if action == "signals":
+        button = app_button("🚀 Открыть сигналы")
+    elif action:
+        url, _ = partner.status()
+        account = partner.find_account(str(uid))
+        if not partner.valid_url(url) or not account or account[1]:
+            return None
+        button = InlineKeyboardButton(text="💳 Открыть мой аккаунт", url=partner.tracked_url(url, action))
+    else:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
 async def send_partner_notices(bot):
@@ -293,9 +322,9 @@ async def send_partner_notices(bot):
             if not notice:
                 await asyncio.sleep(2)
                 continue
-            notice_id, uid, text = notice
+            notice_id, uid, text, action = notice
             try:
-                await bot.send_message(uid, text)
+                await bot.send_message(uid, text, reply_markup=notice_keyboard(action, uid))
             except TelegramForbiddenError:
                 partner.finish_notice(notice_id)
             except TelegramRetryAfter as error:
