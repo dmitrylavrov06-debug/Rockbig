@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 from pathlib import Path
+from decimal import Decimal
 import sqlite3
 import re
 import secrets
@@ -57,15 +58,19 @@ def count_click(uid, expected):
         conn.execute("INSERT OR IGNORE INTO acquisition(uid,tag) VALUES (?,'direct')", (uid,))
         conn.execute("UPDATE acquisition SET opened=1,clicked=1 WHERE uid=?", (uid,))
         conn.execute("INSERT INTO acquisition_clicks VALUES (?,?)", (click_id,uid))
-        if "{click_id}" in expected:
-            return expected.replace("{click_id}", click_id)
-        parts = urlsplit(expected)
-        if parts.hostname == "r1wapac.com":
-            params = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "sub1"]
-            params.append(("sub1", click_id))
-            return urlunsplit(parts._replace(query=urlencode(params)))
-        base, fragment, anchor = expected.partition("#")
-        return base + ("&" if "?" in base else "?") + "subid=" + click_id + fragment + anchor
+        return tracked_url(expected, click_id)
+
+
+def tracked_url(expected, click_id):
+    if "{click_id}" in expected:
+        return expected.replace("{click_id}", click_id)
+    parts = urlsplit(expected)
+    if parts.hostname == "r1wapac.com":
+        params = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "sub1"]
+        params.append(("sub1", click_id))
+        return urlunsplit(parts._replace(query=urlencode(params)))
+    base, fragment, anchor = expected.partition("#")
+    return base + ("&" if "?" in base else "?") + "subid=" + click_id + fragment + anchor
 
 
 def initialize():
@@ -79,6 +84,14 @@ def initialize():
             );
             CREATE TABLE IF NOT EXISTS first_deposit_receipts(
                 uid INTEGER PRIMARY KEY, click_id TEXT NOT NULL, amount TEXT, currency TEXT
+            );
+            CREATE TABLE IF NOT EXISTS repeat_deposits(
+                transaction_id TEXT PRIMARY KEY, uid INTEGER NOT NULL, cents INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS repeat_deposits_uid ON repeat_deposits(uid);
+            CREATE TABLE IF NOT EXISTS partner_notices(
+                id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, message TEXT NOT NULL,
+                retry_at INTEGER DEFAULT 0
             );
             CREATE INDEX IF NOT EXISTS acquisition_tag ON acquisition(tag);
             CREATE TABLE IF NOT EXISTS acquisition_clicks(id TEXT PRIMARY KEY, uid INTEGER NOT NULL);
@@ -116,15 +129,67 @@ def report(page, size=10):
         """, (size+1, page*size)).fetchall()
 
 
-def conversion(click_id, event, amount=None, currency=None):
-    field = {"registration":"registered", "first_deposit":"deposited"}[event]
+def progress(conn, uid):
+    registered, = conn.execute("SELECT registered FROM acquisition WHERE uid=?", (uid,)).fetchone() or (0,)
+    first = conn.execute("SELECT amount FROM first_deposit_receipts WHERE uid=? AND currency='USD'", (uid,)).fetchone()
+    repeats, = conn.execute("SELECT SUM(cents) FROM repeat_deposits WHERE uid=?", (uid,)).fetchone()
+    total = Decimal(first[0]) if first and first[0] is not None else Decimal(0)
+    total += Decimal(repeats or 0) / 100
+    return bool(registered), total, bool(first and first[0] is not None or repeats is not None)
+
+
+def stage_text(registered, total, paid):
+    if not registered:
+        return "Зарегистрируйся по ссылке. Бот пришлёт подтверждение в этот чат."
+    if not paid:
+        return "Регистрация подтверждена. Теперь пополни баланс в своём аккаунте."
+    if total < 20:
+        return f"Зачтено {total:.2f} $. Для доступа нужно 20 $ в сумме. Осталось {20-total:.2f} $."
+    return "Пополнения подтверждены."
+
+
+def stage(uid):
+    with closing(sqlite3.connect(DB)) as conn:
+        registered, total, paid = progress(conn, uid)
+    return {"registered": registered, "text": stage_text(registered, total, paid)}
+
+
+def invitation(uid):
+    url, _ = status()
+    if not valid_url(url):
+        return None
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        conn.execute("INSERT OR IGNORE INTO users(id) VALUES (?)", (uid,))
+        active, = conn.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()
+        if active:
+            return None
+        registered, total, paid = progress(conn, uid)
+        click_id = secrets.token_hex(16)
+        conn.execute("INSERT INTO acquisition_clicks VALUES (?,?)", (click_id, uid))
+        return stage_text(registered, total, paid), ("Пополнить баланс" if registered else "Зарегистрироваться"), tracked_url(url, click_id)
+
+
+def conversion(click_id, event, amount=None, currency=None, transaction_id=None):
     with closing(sqlite3.connect(DB)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT uid FROM acquisition_clicks WHERE id=?", (click_id,)).fetchone()
         if row is None:
             return False
         uid = row[0]
-        if event == "first_deposit":
+        registered, old_total, was_paid = progress(conn, uid)
+        if event == "registration":
+            if registered:
+                return True
+            conn.execute("UPDATE acquisition SET registered=1,clicked=1 WHERE uid=?", (uid,))
+        elif event == "repeat_deposit":
+            cents = amount * 100
+            if currency != "USD" or not transaction_id or cents != cents.to_integral_value():
+                raise ValueError("Invalid repeat deposit")
+            inserted = conn.execute("INSERT OR IGNORE INTO repeat_deposits VALUES (?,?,?)",
+                                    (transaction_id, uid, int(cents)))
+            if not inserted.rowcount:
+                return True
+        else:
             receipt = conn.execute("SELECT click_id,amount FROM first_deposit_receipts WHERE uid=?", (uid,)).fetchone()
             recorded = conn.execute("SELECT deposited FROM acquisition WHERE uid=?", (uid,)).fetchone()
             if receipt is None and recorded and recorded[0]:
@@ -135,8 +200,34 @@ def conversion(click_id, event, amount=None, currency=None):
             conn.execute("""INSERT INTO first_deposit_receipts VALUES (?,?,?,?)
                             ON CONFLICT(uid) DO UPDATE SET amount=excluded.amount,currency=excluded.currency""",
                          (uid, click_id, str(amount) if amount is not None else None, code))
-            if code == "USD" and amount is not None and amount >= 20:
-                conn.execute("UPDATE users SET active=1 WHERE id=?", (uid,))
-        conn.execute(f"UPDATE acquisition SET {field}=1 WHERE uid=?", (uid,))
+            conn.execute("UPDATE acquisition SET deposited=1 WHERE uid=?", (uid,))
+        registered, total, paid = progress(conn, uid)
+        if not registered:
+            return True
+        def notify(message):
+            conn.execute("INSERT INTO partner_notices(uid,message) VALUES (?,?)", (uid, message))
+        if event == "registration":
+            notify("Регистрация подтверждена." if paid else stage_text(True, total, False))
+        if total >= 20 and (event == "registration" or old_total < 20):
+            changed = conn.execute("UPDATE users SET active=1 WHERE id=? AND active=0", (uid,))
+            if changed.rowcount:
+                notify("Пополнения подтверждены. Полный доступ к боту открыт.")
+        elif paid and total < 20 and (event == "registration" or not was_paid or total != old_total):
+            notify(stage_text(True, total, True))
         return True
 
+
+def next_notice():
+    with closing(sqlite3.connect(DB)) as conn:
+        return conn.execute("""SELECT id,uid,message FROM partner_notices n
+            WHERE retry_at<=strftime('%s','now') AND NOT EXISTS
+            (SELECT 1 FROM partner_notices prev WHERE prev.uid=n.uid AND prev.id<n.id)
+            ORDER BY id LIMIT 1""").fetchone()
+
+
+def finish_notice(notice_id, retry=0):
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        if retry:
+            conn.execute("UPDATE partner_notices SET retry_at=strftime('%s','now')+? WHERE id=?", (retry, notice_id))
+        else:
+            conn.execute("DELETE FROM partner_notices WHERE id=?", (notice_id,))

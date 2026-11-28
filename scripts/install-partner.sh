@@ -23,12 +23,25 @@ if "partner.visit(m.from_user.id" not in src:
                  '    partner.visit(m.from_user.id, start_tag=(m.text or "").partition(" ")[2].strip())\n')
     updated = "".join(lines)
     compile(updated, str(path), "exec")
-    path.write_text(updated)
+    src = updated
+if "await send_invitation(m)" not in src:
+    lines = src.splitlines(True)
+    i, = [i for i, line in enumerate(lines) if "partner.visit(m.from_user.id" in line]
+    indent = lines[i][:len(lines[i])-len(lines[i].lstrip())]
+    lines.insert(i+1, indent+"from admin_history import send_invitation\n"+indent+"await send_invitation(m)\n")
+    src = "".join(lines)
+compile(src, str(path), "exec")
+path.write_text(src)
 PATCH
 install -m 644 "$src/admin_history.py" admin_history.py
+if [ -f telegram_panel.py ]; then
+  cp -p telegram_panel.py "$backup.panel"
+  install -m 644 "$src/telegram_panel.py" telegram_panel.py
+fi
 if systemctl restart luckyjet-bot.service && sleep 3 && systemctl is-active --quiet luckyjet-bot.service; then
   echo "Открой /admin и задай партнёрскую ссылку."
 else
+  if [ -f "$backup.panel" ]; then cp -p "$backup.panel" telegram_panel.py; fi
   cp -p "$backup.bot" bot.py
   cp -p "$backup" admin_history.py
   systemctl restart luckyjet-bot.service

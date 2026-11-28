@@ -44,6 +44,8 @@ async def main():
   import partner
   if m.chat.type == "private":
    partner.visit(m.from_user.id, start_tag=(m.text or "").partition(" ")[2].strip())
+   from admin_history import send_invitation
+   await send_invitation(m)
   await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
  from admin_history import install
  install(dp, bot)

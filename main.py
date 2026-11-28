@@ -60,6 +60,8 @@ def dashboard(x_telegram: str = Header('')):
                 result['signal_outcome'] = {'id': history[0]['round_id'], 'net': history[0]['net']}
             result['simulation'] = dict(result['simulation'], pending=None, history=[])
     result['partner_url'] = partner.status()[0]
+    if not profile['active']:
+        result['onboarding'] = partner.stage(profile['id'])
     return result
 
 
@@ -110,15 +112,18 @@ def partner_event(body: PartnerEvent, authorization: str = Header('')):
 
 
 @app.get('/api/partner/postback/{event}', include_in_schema=False)
-def campaign_postback(event: str, sub1: str, key: str, amount: Decimal | None = None):
-    if event not in ('registration', 'first_deposit'):
+def campaign_postback(event: str, sub1: str, key: str, amount: Decimal | None = None, transaction_id: str = ''):
+    if event not in ('registration', 'first_deposit', 'repeat_deposit'):
         raise HTTPException(404)
     if not hmac.compare_digest(key.encode(), partner.postback_token(event).encode()):
         raise HTTPException(403)
-    deposit = event == 'first_deposit'
+    deposit = event != 'registration'
     if deposit and (amount is None or not amount.is_finite() or amount < 0):
         raise HTTPException(422, 'Expected a nonnegative USD amount')
-    if not partner.conversion(sub1, event, amount if deposit else None, 'USD' if deposit else None):
+    if event == 'repeat_deposit':
+        if (not transaction_id.strip() or len(transaction_id) > 256 or '{' in transaction_id
+                or amount > 1_000_000_000 or amount != amount.quantize(Decimal('0.01'))):
+            raise HTTPException(422, 'Expected transaction ID and USD amount in cents')
+    if not partner.conversion(sub1, event, amount if deposit else None, 'USD' if deposit else None, transaction_id):
         raise HTTPException(404, 'Unknown click')
     return {'ok': True}
-

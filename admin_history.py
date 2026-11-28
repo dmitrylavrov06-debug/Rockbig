@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -72,10 +73,13 @@ async def show_postbacks(message):
     if not admin_message(message):
         return
     base = "https://" + os.environ["DOMAIN"] + "/api/partner/postback/"
-    for event, label in (("registration", "Регистрация"), ("first_deposit", "Первый депозит")):
+    for event, label in (("registration", "Регистрация"), ("first_deposit", "Первый депозит"),
+                         ("repeat_deposit", "Повторный депозит")):
         url = base + event + "?key=" + partner.postback_token(event) + "&sub1={sub1}"
-        if event == "first_deposit":
+        if event != "registration":
             url += "&amount={amount}"
+        if event == "repeat_deposit":
+            url += "&transaction_id={transaction_id}"
         await message.answer(label + "\n" + url, disable_web_page_preview=True)
 
 
@@ -205,11 +209,45 @@ async def monitor(bot):
         await asyncio.sleep(30)
 
 
+async def send_invitation(message):
+    offer = partner.invitation(message.from_user.id)
+    if offer:
+        text, label, url = offer
+        markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=label, url=url)]])
+        await message.answer(text, reply_markup=markup)
+
+
+async def send_partner_notices(bot):
+    while True:
+        try:
+            notice = partner.next_notice()
+            if not notice:
+                await asyncio.sleep(2)
+                continue
+            notice_id, uid, text = notice
+            try:
+                await bot.send_message(uid, text)
+            except TelegramForbiddenError:
+                partner.finish_notice(notice_id)
+            except TelegramRetryAfter as error:
+                partner.finish_notice(notice_id, max(1, error.retry_after))
+                await asyncio.sleep(max(1, error.retry_after))
+            except Exception:
+                logging.exception("Ошибка отправки уведомления о регистрации или пополнении")
+                partner.finish_notice(notice_id, 60)
+            else:
+                partner.finish_notice(notice_id)
+        except Exception:
+            logging.exception("Ошибка обработки уведомлений")
+            await asyncio.sleep(5)
+
+
 def install(dp, bot):
     dp.include_router(router)
-    task = asyncio.create_task(monitor(bot))
-    tasks.add(task)
-    task.add_done_callback(tasks.discard)
+    for worker in (monitor, send_partner_notices):
+        task = asyncio.create_task(worker(bot))
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
 
 @router.callback_query(F.data.startswith("src:"))
 async def sources(callback):
@@ -247,4 +285,3 @@ async def new_source(message):
     username = (await message.bot.get_me()).username
     pending.clear()
     await message.answer(f"https://t.me/{username}?start={tag}", disable_web_page_preview=True)
-
