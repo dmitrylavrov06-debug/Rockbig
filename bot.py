@@ -1,10 +1,15 @@
 import asyncio,os
-from aiogram import Bot,Dispatcher
+from aiogram import Bot,Dispatcher,F
 from aiogram.filters import CommandStart
-from aiogram.types import Message,InlineKeyboardMarkup,InlineKeyboardButton,WebAppInfo
+from aiogram.types import Message,InlineKeyboardMarkup,InlineKeyboardButton,WebAppInfo,ReplyKeyboardMarkup,KeyboardButton,ForceReply
 async def main():
  bot=Bot(os.environ['BOT_TOKEN']); dp=Dispatcher()
  from aiogram.filters import Command
+ menu=ReplyKeyboardMarkup(keyboard=[
+  [KeyboardButton(text="🚀 Открыть приложение",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]),style="success")],
+  [KeyboardButton(text="🎧 Поддержка",style="primary"),KeyboardButton(text="🏠 Главное меню")]
+ ],resize_keyboard=True,is_persistent=True)
+ prompt="🎧 Напишите текст обращения ответом на это сообщение. Не отправляйте пароли, коды или данные карт."
  from contextlib import closing
  from pathlib import Path
  import json
@@ -44,13 +49,34 @@ async def main():
   import partner
   if m.chat.type == "private":
    partner.visit(m.from_user.id, start_tag=(m.text or "").partition(" ")[2].strip())
-   await m.answer('Связаться с поддержкой: /support')
+   await m.answer('GOLDEN KEF · Главное меню',reply_markup=menu)
    from admin_history import send_invitation
    if await send_invitation(m):
     return
   await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
  import support
  from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
+ @dp.message(F.text == "🏠 Главное меню")
+ async def home(m:Message):
+  if m.chat.type != "private":
+   return
+  await m.answer("GOLDEN KEF · Главное меню",reply_markup=menu)
+  from admin_history import send_invitation
+  await send_invitation(m)
+ @dp.message(F.text == "🎧 Поддержка")
+ async def support_button(m:Message):
+  if m.chat.type == "private":
+   await m.answer(prompt,reply_markup=ForceReply())
+ @dp.message(F.reply_to_message.text == prompt, F.text)
+ async def support_reply(m:Message):
+  if m.chat.type != "private" or not m.from_user or m.reply_to_message.from_user.id != bot.id:
+   return
+  body=m.text.strip()
+  if not body or len(body)>1200:
+   await m.answer("Введите от 1 до 1200 символов.",reply_markup=menu)
+   return
+  ticket=await asyncio.to_thread(support.submit,m.from_user.id,body)
+  await m.answer(f"Обращение №{ticket} принято. Ответ придёт сюда." if ticket else "Лимит обращений: 5 в час. Попробуйте позже.",reply_markup=menu)
  @dp.message(Command("support"))
  async def helpdesk(m:Message):
   if m.chat.type != "private" or not m.from_user:
