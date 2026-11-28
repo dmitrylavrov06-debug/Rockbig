@@ -9,6 +9,31 @@ import partner
 app=FastAPI()
 TOKEN=os.environ['BOT_TOKEN']; ADMIN=int(os.environ['ADMIN_ID'])
 DB='/opt/luckyjet/data.db'
+
+# Aggregate rejected authorization requests without storing credentials or IPs.
+@app.middleware("http")
+async def security_watch(request:Request,call_next):
+    response=await call_next(request)
+    path=request.url.path
+    if response.status_code in (401,403) and path.startswith('/api/'):
+        category=('partner' if path.startswith('/api/partner/') else
+                  'admin' if path.startswith('/api/admin/') or path in ('/api/users','/api/access') else 'telegram')
+        try:
+            from starlette.concurrency import run_in_threadpool
+            await run_in_threadpool(security_record,category)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning('Security counter unavailable')
+    return response
+
+def security_record(category):
+    from contextlib import closing
+    bucket=int(time.time())//300
+    with closing(sqlite3.connect(DB,timeout=1)) as c,c:
+        c.execute('CREATE TABLE IF NOT EXISTS security_buckets(category TEXT,bucket INTEGER,hits INTEGER NOT NULL DEFAULT 0,notified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(category,bucket))')
+        c.execute('INSERT INTO security_buckets(category,bucket,hits) VALUES(?,?,1) ON CONFLICT(category,bucket) DO UPDATE SET hits=hits+1',(category,bucket))
+        c.execute('DELETE FROM security_buckets WHERE bucket<?',(bucket-2016,))
+
 def db():
  c=sqlite3.connect(DB); c.execute('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, active INTEGER DEFAULT 0)'); c.execute('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)'); return c
 def auth(raw):
