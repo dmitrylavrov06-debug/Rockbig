@@ -80,3 +80,21 @@ def actions(ticket):
         rows.append([{"text":"Ответить","callback_data":f"/reply_{ticket}"},{"text":"Закрыть","callback_data":f"/close_{ticket}"}])
     rows.append([{"text":"Профиль","callback_data":f"/user_{uid}"},{"text":"История","callback_data":f"/tickets_{uid}"}])
     return {"inline_keyboard":rows}
+
+def web_pending(sender):
+    with db() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS support_notice(message INTEGER PRIMARY KEY, status INTEGER DEFAULT 0)")
+        exists=c.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('support_chat','support_message')").fetchone()[0]
+        if exists!=2:
+            return []
+        return c.execute("""SELECT m.id,m.chat,s.uid FROM support_notice n
+            JOIN support_message m ON m.id=n.message JOIN support_chat s ON s.id=m.chat
+            WHERE n.status=0 AND m.sender=? ORDER BY m.id LIMIT 10""",(sender,)).fetchall()
+
+def web_claim(mid):
+    with db() as c:
+        return c.execute("UPDATE support_notice SET status=2 WHERE message=? AND status=0",(mid,)).rowcount==1
+
+def web_mark(mid,status):
+    with db() as c:
+        c.execute("UPDATE support_notice SET status=? WHERE message=?",(status,mid))
