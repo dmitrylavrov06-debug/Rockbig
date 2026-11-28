@@ -323,3 +323,44 @@ $('new').onclick=()=>open(null).catch(err);$('back').onclick=()=>inbox().catch(e
 $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('send').disabled=true;try{const body=$('body').value.trim();const image=await photoData($('photo').files[0]);if(!body&&!image)return;if(ticket===null){const d=await api('chats',{body,image});await open(d.id)}else{await api('chats/'+ticket,{body,image});$('body').value='';await refresh()}$('error').textContent=''}catch(e){err(e)}finally{busy=false;$('send').disabled=false}};
 inbox().then(()=>{const id=Number(new URLSearchParams(location.search).get('ticket'));if(Number.isSafeInteger(id)&&id>0)return open(id)}).catch(err);setInterval(()=>{if(!document.hidden&&!busy){if(ticket!==null)refresh().catch(err);else if(!$('inbox').hidden)inbox().catch(err)}},4000);
 </script></body></html>"""
+
+# Unified administrative Mini App
+@app.get('/admin',response_class=HTMLResponse)
+def admin_page():
+    return HTMLResponse(ADMIN_HTML,headers={'Cache-Control':'no-store'})
+
+@app.get('/api/admin/report')
+def admin_report(section:str='stats',q:str='',x_telegram:str=Header('')):
+    if support_auth(x_telegram)!=ADMIN: raise HTTPException(403)
+    import analytics_bot as analytics
+    import server_health
+    from contextlib import closing
+    if section=='server':
+        return {'report':server_health.report()}
+    with closing(analytics.database()) as c:
+        if section=='stats': return {'report':analytics.summary(c)}
+        if section=='events': return {'report':analytics.journal(c)}
+        if section=='users':
+            query=q.strip()[:100].lstrip('@').casefold()
+            rows=c.execute("""SELECT ids.id,coalesce(u.active,0) active,p.display_name,p.username,a.tag
+                FROM (SELECT id FROM users UNION SELECT uid FROM acquisition) ids
+                LEFT JOIN users u ON u.id=ids.id LEFT JOIN telegram_profiles p ON p.uid=ids.id
+                LEFT JOIN acquisition a ON a.uid=ids.id ORDER BY ids.id DESC""")
+            result=[]
+            for row in rows:
+                if query and not any(query in str(row[k] or '').casefold() for k in ('id','display_name','username')): continue
+                result.append(dict(row))
+                if len(result)>=100: break
+            return {'users':result}
+        if section=='client' and q.isdecimal() and len(q)<=18:
+            return {'report':analytics.journal(c,int(q))}
+    raise HTTPException(422)
+
+ADMIN_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
+*{box-sizing:border-box}body{background:#101114;color:#eee;font:16px system-ui;margin:0}main{max-width:700px;margin:auto;padding:18px}h1{color:#e6ba55;margin-bottom:4px}small{color:#aaa}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0}button,input,a{font:inherit;padding:12px;border-radius:12px;border:1px solid #63502c}button,a{background:#25221b;color:#e6ba55;cursor:pointer;text-decoration:none;text-align:center}button.selected{background:#d1a94f;color:#101114}input{width:100%;background:#202126;color:white}article{background:#202126;padding:16px;border-radius:14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#error{color:#ff9999}#content button{width:100%;text-align:left;margin:5px 0} [hidden]{display:none!important}
+</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button id="reload">↻ Обновить</button></nav><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);let section='stats',client='',seq=0,timer;
+async function load(){const v=++seq;$('error').textContent='';try{const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q),{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
+function show(s){section=s;$('search').hidden=s!=='users';document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('selected',b.dataset.section===s));load()}
+document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));$('reload').onclick=load;$('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(load,300)};show('stats');
+</script></body></html>"""
