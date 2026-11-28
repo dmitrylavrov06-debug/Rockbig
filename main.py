@@ -63,6 +63,65 @@ def user_profile(x_telegram:str=Header('')):
         events=[{'kind':kind,'amount':amount,'currency':currency,'at':at} for kind,amount,currency,at in c.execute("SELECT kind,amount,currency,at FROM user_events WHERE uid=? AND kind IN ('first_deposit','repeat_deposit','reset') ORDER BY id DESC LIMIT 30",(uid,))]
     return {'id':uid,'active':bool(active),'registered':registered,'current_usd':str(total),'events':events}
 
+def notification_tables(c):
+    c.execute("CREATE TABLE IF NOT EXISTS notification_seen(uid INTEGER PRIMARY KEY,events INTEGER DEFAULT 0,support INTEGER DEFAULT 0,news INTEGER DEFAULT 0)")
+    c.execute("CREATE TABLE IF NOT EXISTS notification_news(id INTEGER PRIMARY KEY,uid INTEGER,title TEXT NOT NULL,body TEXT NOT NULL,at TEXT DEFAULT CURRENT_TIMESTAMP)")
+
+def notification_feed(c,uid):
+    notification_tables(c)
+    seen=c.execute("SELECT events,support,news FROM notification_seen WHERE uid=?",(uid,)).fetchone() or (0,0,0)
+    rows=[]
+    for i,kind,amount,currency,at in c.execute("SELECT id,kind,amount,currency,at FROM user_events WHERE uid=? AND kind IN ('registration','first_deposit','repeat_deposit','reset') ORDER BY id DESC LIMIT 100",(uid,)):
+        title={'registration':'Регистрация подтверждена','first_deposit':'Пополнение подтверждено','repeat_deposit':'Пополнение подтверждено','reset':'Аккаунт изменён'}[kind]
+        rows.append(dict(source='events',id=i,title=title,body=(str(amount)+' '+str(currency)) if amount is not None else '',at=at,unread=i>seen[0]))
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='support_message'").fetchone():
+        for i,at in c.execute("SELECT m.id,m.created FROM support_message m JOIN support_chat s ON s.id=m.chat WHERE s.uid=? AND m.sender='admin' ORDER BY m.id DESC LIMIT 100",(uid,)):
+            rows.append(dict(source='support',id=i,title='Ответ поддержки',body='Открой чат поддержки для просмотра.',at=at,unread=i>seen[1]))
+    for i,title,body,at in c.execute("SELECT id,title,body,at FROM notification_news WHERE uid IS NULL OR uid=? ORDER BY id DESC LIMIT 100",(uid,)):
+        rows.append(dict(source='news',id=i,title=title,body=body,at=at,unread=i>seen[2]))
+    rows.sort(key=lambda r:(r['at'],r['id']),reverse=True)
+    return rows[:100]
+
+@app.get('/api/notifications')
+def notifications(x_telegram:str=Header('')):
+    from contextlib import closing
+    uid=auth(x_telegram)
+    with closing(db()) as c,c:
+        rows=notification_feed(c,uid)
+    return {'items':rows,'unread':sum(r['unread'] for r in rows)}
+
+class NotificationSeen(BaseModel):
+    events:int=0
+    support:int=0
+    news:int=0
+
+@app.post('/api/notifications/seen')
+def notifications_seen(body:NotificationSeen,x_telegram:str=Header('')):
+    from contextlib import closing
+    uid=auth(x_telegram)
+    with closing(db()) as c,c:
+        rows=notification_feed(c,uid)
+        marks=[min(max(0,getattr(body,k)),max((r['id'] for r in rows if r['source']==k),default=0)) for k in ('events','support','news')]
+        c.execute("INSERT INTO notification_seen(uid,events,support,news) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET events=max(events,excluded.events),support=max(support,excluded.support),news=max(news,excluded.news)",(uid,*marks))
+    return {'ok':True}
+
+class NewsMessage(BaseModel):
+    uid:int|None=None
+    title:str
+    body:str
+
+@app.post('/api/admin/news')
+def admin_news(body:NewsMessage,x_telegram:str=Header('')):
+    if support_auth(x_telegram)!=ADMIN: raise HTTPException(403)
+    title,content=body.title.strip(),body.body.strip()
+    if not 1<=len(title)<=100 or not 1<=len(content)<=1500: raise HTTPException(422)
+    from contextlib import closing
+    with closing(db()) as c,c:
+        notification_tables(c)
+        if body.uid is not None and not c.execute("SELECT 1 FROM users WHERE id=?",(body.uid,)).fetchone(): raise HTTPException(404)
+        c.execute("INSERT INTO notification_news(uid,title,body) VALUES(?,?,?)",(body.uid,title,content))
+    return {'ok':True}
+
 @app.get('/api/users')
 def users(x_telegram:str=Header('')):
  if auth(x_telegram)!=ADMIN: raise HTTPException(403)
