@@ -144,7 +144,7 @@ def update(db, previous):
         total += cents
         rows = [[rid, cents / 100], *rows[:9]]
     today = datetime.now(KYIV).date().isoformat()
-    if (previous and previous.get("highs", {}).get("day")==today and cursor == previous["cursor"] and previous.get("method") == METHOD
+    if (previous and "best_win" in previous.get("highs", {}) and previous["highs"]["day"]==today and cursor == previous["cursor"] and previous.get("method") == METHOD
             and "last100" in previous["average"] and "model_profit_cents" in previous.get("simulation", {})):
         return previous
     pick = weighted_signal(rows, total // count) if rows else None
@@ -169,6 +169,21 @@ def update(db, previous):
         if entry and not entry["trade"] and entry["id"] in trades:
             trade = trades[entry["id"]]
             highs[period] = dict(entry, trade={k: trade[k] for k in ("stake","target","net")})
+    old_highs = (previous or {}).get("highs", {})
+    best = old_highs.get("best_win") if old_highs.get("day") == today else None
+    # Include trades still available during upgrade, including attached record trades.
+    for record in (old_highs.get("today"), old_highs.get("all")):
+        if record and record.get("trade"):
+            trades.setdefault(record["id"], record["trade"])
+    for rid, trade in trades.items():
+        if trade["net"] <= (best["net"] if best else 0):
+            continue
+        row = db.execute("SELECT observed_at FROM rounds WHERE round_id=? AND source='luckyjet_real'",
+                         (rid,)).fetchone()
+        if row and datetime.fromisoformat(row[0]).astimezone(KYIV).date().isoformat() == today:
+            best = dict(round_id=rid, observed=row[0], stake=trade["stake"],
+                        target=trade["target"], net=trade["net"])
+    highs["best_win"] = best
     return dict(highs=highs, simulation=simulation, method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
                 signal=None if pick is None else pick / 100, rounds=rows,
                 average=dict(count=count, mean=total / (100 * count) if count else None, latest=latest,

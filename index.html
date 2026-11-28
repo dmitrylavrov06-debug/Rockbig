@@ -60,7 +60,8 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 <section class="card"><h2>История циклов</h2><div id="cycleLog"></div></section>
 <section class="card"><h2>Последние ставки</h2><small id="simCount"></small><div id="trades"></div></section>
 </div>
-<div id="records" hidden><section class="card"><h2>Рекорд дня · Киев</h2><div id="dayRecord"></div></section>
+<div id="records" hidden><section class="card"><h2>Рекорд дня</h2><div id="dayRecord"></div></section>
+<section class="card"><h2>Крупнейший выигрыш за день</h2><div id="bestWin"></div></section>
 <section class="card"><h2>Рекорд за всё время</h2><div id="allRecord"></div></section></div></div>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
 </main>
@@ -118,7 +119,7 @@ function renderRecord(container, record){
  if(!record){box.textContent='Пока нет записанных раундов.';return}
  const value=document.createElement('p'), time=document.createElement('small'), result=document.createElement('p');
  value.className='sim-balance';value.textContent=coefficient(record.value);
- time.textContent=new Date(record.observed).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'})+' · Киев';
+ time.textContent=new Date(record.observed).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'});
  const t=record.trade;
  if(t){
   const paid=t.stake+t.net;
@@ -127,7 +128,17 @@ function renderRecord(container, record){
  }else{result.textContent='Сохранённой ставки робота на этот раунд нет.'}
  box.replaceChildren(value,time,result);
 }
+function renderBestWin(win){
+ const box=byId('bestWin');
+ if(!win){box.textContent='Сегодня пока нет записанных прибыльных ставок.';return}
+ const amount=document.createElement('p'), detail=document.createElement('p'), time=document.createElement('small');
+ amount.className='sim-balance';amount.textContent='+'+money(win.net);
+ detail.textContent='Чистая прибыль · ставка '+money(win.stake)+' · выход '+coefficient(win.target/100)+' · выплата '+money(win.stake+win.net);
+ time.textContent=new Date(win.observed).toLocaleTimeString('ru-RU',{timeZone:'Europe/Kyiv'})+' · раунд …'+win.round_id.slice(-6);
+ box.replaceChildren(amount,detail,time);
+}
 function render(data){
+ renderBestWin(data.highs?.best_win);
  renderRecord("dayRecord",data.highs?.today);renderRecord("allRecord",data.highs?.all);
  renderSimulation(data.simulation);
  const partnerForm=byId('partner');
