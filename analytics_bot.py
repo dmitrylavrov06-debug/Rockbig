@@ -178,6 +178,8 @@ def run():
     with closing(sqlite3.connect(state_path)) as state:
         state.execute("CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY, offset INTEGER, live INTEGER)")
         state.execute("INSERT OR IGNORE INTO settings VALUES (1,0,NULL)")
+        state.execute("CREATE TABLE IF NOT EXISTS support_state(id INTEGER PRIMARY KEY, ticket INTEGER)")
+        state.execute("INSERT OR IGNORE INTO support_state VALUES(1,NULL)")
         state.commit()
         while True:
             try:
@@ -187,7 +189,22 @@ def run():
                     msg = update.get("message",{})
                     if msg.get("chat",{}).get("type")=="private" and msg["chat"]["id"]==admin and msg.get("from",{}).get("id")==admin:
                         command = msg.get("text","").strip()
-                        technical = support.report(command)
+                        selected = state.execute("SELECT ticket FROM support_state WHERE id=1").fetchone()[0]
+                        match = re.fullmatch(r"/reply_(\d{1,18})",command)
+                        if match:
+                            state.execute("UPDATE support_state SET ticket=? WHERE id=1",(int(match[1]),))
+                            technical = "Напиши текст ответа. Для отмены: /cancel"
+                        elif command == "/cancel":
+                            state.execute("UPDATE support_state SET ticket=NULL WHERE id=1")
+                            technical = "Ответ отменён."
+                        elif selected is not None and command and not command.startswith("/") and command not in [b for row in MENU["keyboard"] for b in row]:
+                            technical = support.report(f"/reply_{selected} {command}") or "Ответ должен содержать до 1200 символов."
+                            if len(command)<=1200:
+                                state.execute("UPDATE support_state SET ticket=NULL WHERE id=1")
+                        else:
+                            if selected is not None:
+                                state.execute("UPDATE support_state SET ticket=NULL WHERE id=1")
+                            technical = support.report(command)
                         if technical is None:
                             technical = admin_technical.report(command)
                         if technical is not None:
@@ -207,8 +224,12 @@ def run():
                     state.execute("UPDATE settings SET offset=?,live=? WHERE id=1",(update["update_id"]+1,live))
                     state.commit()
                 for ticket,uid,body in support.pending("notice"):
-                    api(token,"sendMessage",chat_id=admin,text=f"🎧 Новое обращение №{ticket} · /user_{uid}\n\n{body}\n\n/ticket_{ticket}")
                     support.mark(ticket,"notice")
+                    try:
+                        api(token,"sendMessage",chat_id=admin,text=f"🎧 Новое обращение №{ticket} · /user_{uid}\n\n{body}\n\n/ticket_{ticket}\n/reply_{ticket}")
+                    except HTTPError:
+                        support.mark(ticket,"notice",0)
+                        raise
                 if live is not None:
                     with closing(database()) as c:
                         rows = c.execute(EVENTS+"WHERE e.id>? ORDER BY e.id LIMIT ?",(live,PAGE)).fetchall()
