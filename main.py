@@ -53,6 +53,16 @@ def me(x_telegram: str=Header('')):
  uid=auth(x_telegram)
  with db() as c: active=c.execute('SELECT active FROM users WHERE id=?',(uid,)).fetchone()[0]
  return {'id':uid,'active':bool(active),'admin':uid==ADMIN}
+@app.get('/api/profile')
+def user_profile(x_telegram:str=Header('')):
+    uid=auth(x_telegram)
+    from contextlib import closing
+    with closing(db()) as c:
+        active=c.execute('SELECT active FROM users WHERE id=?',(uid,)).fetchone()[0]
+        registered,total,_=partner.current_deposits(c,uid,partner.reset_record(c,uid))
+        events=[{'kind':kind,'amount':amount,'currency':currency,'at':at} for kind,amount,currency,at in c.execute("SELECT kind,amount,currency,at FROM user_events WHERE uid=? AND kind IN ('first_deposit','repeat_deposit','reset') ORDER BY id DESC LIMIT 30",(uid,))]
+    return {'id':uid,'active':bool(active),'registered':registered,'current_usd':str(total),'events':events}
+
 @app.get('/api/users')
 def users(x_telegram:str=Header('')):
  if auth(x_telegram)!=ADMIN: raise HTTPException(403)
