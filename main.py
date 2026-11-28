@@ -142,6 +142,7 @@ def support_db():
         c.execute("CREATE TABLE IF NOT EXISTS support_message(id INTEGER PRIMARY KEY, chat INTEGER NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)")
         c.execute("CREATE INDEX IF NOT EXISTS support_message_chat ON support_message(chat,id)")
         c.execute("CREATE TABLE IF NOT EXISTS support_notice(message INTEGER PRIMARY KEY, status INTEGER DEFAULT 0)")
+        c.execute("CREATE TABLE IF NOT EXISTS support_image(message INTEGER PRIMARY KEY, data BLOB NOT NULL)")
         yield c
         c.commit()
     finally:
@@ -159,19 +160,49 @@ def support_chats(x_telegram:str=Header('')):
         rows=c.execute("SELECT s.*, (SELECT body FROM support_message WHERE chat=s.id ORDER BY id DESC LIMIT 1) last FROM support_chat s WHERE (? OR uid=?) ORDER BY closed,id DESC LIMIT 100",(uid==ADMIN,uid)).fetchall()
         return {'admin':uid==ADMIN,'chats':[dict(r) for r in rows]}
 
+import base64, binascii
+from fastapi.responses import Response
+
 class SupportText(BaseModel):
     body:str
+    image:str | None = None
+
+def support_image_data(body):
+    if body.image is None:
+        return None
+    if len(body.image)>700000:
+        raise HTTPException(413,'Image too large')
+    try:
+        data=base64.b64decode(body.image,validate=True)
+    except (ValueError,binascii.Error):
+        raise HTTPException(422,'Invalid image')
+    if len(data)>500000 or not data.startswith(bytes.fromhex('ffd8ff')) or not data.endswith(bytes.fromhex('ffd9')):
+        raise HTTPException(422,'Expected JPEG')
+    return data
+
+@app.get('/api/support/images/{mid}')
+def support_image(mid:int,x_telegram:str=Header('')):
+    uid=auth(x_telegram)
+    with support_db() as c:
+        row=c.execute('SELECT m.chat,i.data FROM support_image i JOIN support_message m ON m.id=i.message WHERE i.message=?',(mid,)).fetchone()
+        if not row: raise HTTPException(404)
+        support_allowed(c,row['chat'],uid)
+        return Response(row['data'],media_type='image/jpeg',headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
+
 
 @app.post('/api/support/chats')
 def support_create(body:SupportText,x_telegram:str=Header('')):
     uid=auth(x_telegram)
+    image=support_image_data(body)
     value=body.body.strip()
-    if not 1<=len(value)<=1200: raise HTTPException(422)
+    if len(value)>1200 or (not value and image is None): raise HTTPException(422)
+    if not value: value='📷 Изображение'
     with support_db() as c:
         c.execute('BEGIN IMMEDIATE')
         if c.execute("SELECT count(*) FROM support_chat WHERE uid=? AND created>=datetime('now','-1 hour')",(uid,)).fetchone()[0]>=5: raise HTTPException(429)
         ticket=c.execute('INSERT INTO support_chat(uid) VALUES(?)',(uid,)).lastrowid
         mid=c.execute("INSERT INTO support_message(chat,sender,body) VALUES(?,'user',?)",(ticket,value)).lastrowid
+        if image is not None: c.execute("INSERT INTO support_image(message,data) VALUES(?,?)",(mid,image))
         c.execute("INSERT INTO support_notice(message) VALUES(?)",(mid,))
     return {'id':ticket}
 
@@ -185,20 +216,23 @@ def support_read(ticket:int,x_telegram:str=Header('')):
     uid=auth(x_telegram)
     with support_db() as c:
         row=support_allowed(c,ticket,uid)
-        messages=c.execute('SELECT * FROM (SELECT * FROM support_message WHERE chat=? ORDER BY id DESC LIMIT 200) ORDER BY id',(ticket,)).fetchall()
+        messages=c.execute('SELECT m.*, EXISTS(SELECT 1 FROM support_image WHERE message=m.id) image FROM (SELECT * FROM support_message WHERE chat=? ORDER BY id DESC LIMIT 200) m ORDER BY id',(ticket,)).fetchall()
         return {'closed':bool(row['closed']),'messages':[dict(m) for m in messages]}
 
 @app.post('/api/support/chats/{ticket}')
 def support_send(ticket:int,body:SupportText,x_telegram:str=Header('')):
     uid=auth(x_telegram)
+    image=support_image_data(body)
     value=body.body.strip()
-    if not 1<=len(value)<=1200: raise HTTPException(422)
+    if len(value)>1200 or (not value and image is None): raise HTTPException(422)
+    if not value: value='📷 Изображение'
     with support_db() as c:
         c.execute('BEGIN IMMEDIATE')
         if support_allowed(c,ticket,uid)['closed']: raise HTTPException(409)
         sender='admin' if uid==ADMIN else 'user'
         if c.execute("SELECT count(*) FROM support_message WHERE chat=? AND sender=? AND created>=datetime('now','-1 minute')",(ticket,sender)).fetchone()[0]>=20: raise HTTPException(429)
         mid=c.execute('INSERT INTO support_message(chat,sender,body) VALUES(?,?,?)',(ticket,sender,value)).lastrowid
+        if image is not None: c.execute('INSERT INTO support_image(message,data) VALUES(?,?)',(mid,image))
         c.execute('INSERT INTO support_notice(message) VALUES(?)',(mid,))
     return {'ok':True}
 
@@ -213,14 +247,18 @@ def support_close(ticket:int,x_telegram:str=Header('')):
 
 SUPPORT_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
 *{box-sizing:border-box}body{margin:0;background:#101114;color:#eee;font:16px system-ui}main{max-width:650px;margin:auto;padding:16px}h1{color:#e6ba55;font-size:22px;margin:0}small{color:#aaa}header{padding:12px 0 22px}button,textarea{font:inherit;border-radius:12px;padding:12px;border:1px solid #52452c}button{background:#d1a94f;color:#15110a;font-weight:700;cursor:pointer}button:disabled{opacity:.5}textarea{width:100%;background:#202126;color:white;resize:vertical}article{background:#202126;border-radius:14px;padding:15px;margin:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}.mine{background:#44371e;margin-left:35px}.other{margin-right:35px}#list button{display:block;width:100%;text-align:left;margin:8px 0;background:#202126;color:#eee}#error{color:#ffb1a8;white-space:pre-wrap}#messages{min-height:100px}nav{display:flex;gap:8px;margin:12px 0}nav button{flex:1}form button{width:100%;margin-top:8px} [hidden]{display:none!important}
-</style></head><body><main><header><h1>GOLDEN KEF</h1><small id="subtitle">Центр поддержки</small></header><div id="error" role="alert"></div><section id="inbox"><h2>Обращения</h2><div id="list"></div><button id="new">Новое обращение</button></section><section id="dialog" hidden><nav><button id="back">← Назад</button><button id="close">Закрыть</button></nav><h2 id="title"></h2><div id="messages"></div><form id="form"><textarea id="body" maxlength="1200" required placeholder="Напишите сообщение. Не отправляйте пароли и данные карт."></textarea><button id="send">Отправить</button></form></section></main><script>
+</style></head><body><main><header><h1>GOLDEN KEF</h1><small id="subtitle">Центр поддержки</small></header><div id="error" role="alert"></div><section id="inbox"><h2>Обращения</h2><div id="list"></div><button id="new">Новое обращение</button></section><section id="dialog" hidden><nav><button id="back">← Назад</button><button id="close">Закрыть</button></nav><h2 id="title"></h2><div id="messages"></div><form id="form"><textarea id="body" maxlength="1200" placeholder="Напишите сообщение. Не отправляйте пароли и данные карт."></textarea><label style="display:block;padding:10px;color:#e6ba55">📎 Фото или скриншот <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" style="max-width:100%"></label><button id="send">Отправить</button></form></section></main><script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);let admin=false,ticket=null,view=0,busy=false;
 async function api(path,body){const opt={headers:{'X-Telegram':tg?.initData||''}};if(body!==undefined){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}const r=await fetch('/api/support/'+path,opt);if(!r.ok)throw Error(r.status===401?'Откройте поддержку из Telegram.':r.status===429?'Слишком много сообщений. Попробуйте позже.':'Ошибка запроса: '+r.status);return r.json()}
+const pictures=new Map();let rendered='';
+async function photoData(file){if(!file)return null;if(file.size>15000000)throw Error('Фото больше 15 МБ');const img=await createImageBitmap(file);try{const canvas=document.createElement('canvas');const scale=Math.min(1,1280/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const data=canvas.toDataURL('image/jpeg',0.72).split(',')[1];if(data.length>666000)throw Error('Фото слишком большое после сжатия');return data}finally{img.close()}}
+async function loadPhoto(mid,img){try{const r=await fetch('/api/support/images/'+mid,{headers:{'X-Telegram':tg?.initData||''}});if(!r.ok)throw Error();const url=URL.createObjectURL(await r.blob());if(!img.isConnected){URL.revokeObjectURL(url);return}pictures.set(img,url);img.src=url}catch{img.alt='Не удалось загрузить фото'}}
+function clearPhotos(){for(const url of pictures.values())URL.revokeObjectURL(url);pictures.clear();rendered=''}
 function err(e){$('error').textContent=e.message}
 async function inbox(){const v=++view;ticket=null;$('dialog').hidden=true;$('inbox').hidden=false;const d=await api('chats');if(v!==view)return;admin=d.admin;$('subtitle').textContent=admin?'Панель администратора':'Центр поддержки';$('new').hidden=admin;$('list').replaceChildren();for(const c of d.chats){const b=document.createElement('button');b.textContent='#'+c.id+' · '+(c.closed?'Закрыто':'Открыто')+(admin?' · ID '+c.uid:'')+' — '+(c.last||'').slice(0,100);b.onclick=()=>open(c.id).catch(err);$('list').append(b)}}
-async function refresh(){if(ticket===null)return;const id=ticket,v=view;const d=await api('chats/'+id);if(v!==view||id!==ticket)return;$('form').hidden=d.closed;$('close').hidden=d.closed;const nodes=d.messages.map(m=>{const a=document.createElement('article');a.className=m.sender===(admin?'admin':'user')?'mine':'other';const s=document.createElement('small');s.textContent=(m.sender==='admin'?'Поддержка':'Пользователь')+' · '+m.created+' UTC';a.append(s,document.createElement('br'),document.createTextNode(m.body));return a});$('messages').replaceChildren(...nodes)}
-async function open(id){++view;ticket=id;$('inbox').hidden=true;$('dialog').hidden=false;$('title').textContent=id===null?'Новое обращение':'Обращение №'+id;$('messages').replaceChildren();$('form').hidden=false;$('close').hidden=id===null;$('body').value='';await refresh()}
+async function refresh(){if(ticket===null)return;const id=ticket,v=view;const d=await api('chats/'+id);if(v!==view||id!==ticket)return;$('form').hidden=d.closed;$('close').hidden=d.closed;const signature=id+':'+d.messages.map(m=>m.id).join(',');if(signature===rendered)return;clearPhotos();rendered=signature;const nodes=d.messages.map(m=>{const a=document.createElement('article');a.className=m.sender===(admin?'admin':'user')?'mine':'other';const s=document.createElement('small');s.textContent=(m.sender==='admin'?'Поддержка':'Пользователь')+' · '+m.created+' UTC';a.append(s,document.createElement('br'),document.createTextNode(m.body));if(m.image){const img=document.createElement('img');img.alt='Фото';img.style='display:block;max-width:100%;border-radius:10px;margin-top:8px';a.append(img);loadPhoto(m.id,img)}return a});$('messages').replaceChildren(...nodes)}
+async function open(id){++view;clearPhotos();ticket=id;$('inbox').hidden=true;$('dialog').hidden=false;$('title').textContent=id===null?'Новое обращение':'Обращение №'+id;$('messages').replaceChildren();$('form').hidden=false;$('close').hidden=id===null;$('body').value='';$('photo').value='';await refresh()}
 $('new').onclick=()=>open(null).catch(err);$('back').onclick=()=>inbox().catch(err);$('close').onclick=async()=>{try{if(ticket!==null&&confirm('Закрыть обращение?')){await api('chats/'+ticket+'/close',{});await refresh()}}catch(e){err(e)}};
-$('form').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('send').disabled=true;try{const body=$('body').value.trim();if(!body)return;if(ticket===null){const d=await api('chats',{body});await open(d.id)}else{await api('chats/'+ticket,{body});$('body').value='';await refresh()}$('error').textContent=''}catch(e){err(e)}finally{busy=false;$('send').disabled=false}};
+$('form').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('send').disabled=true;try{const body=$('body').value.trim();const image=await photoData($('photo').files[0]);if(!body&&!image)return;if(ticket===null){const d=await api('chats',{body,image});await open(d.id)}else{await api('chats/'+ticket,{body,image});$('body').value='';await refresh()}$('error').textContent=''}catch(e){err(e)}finally{busy=false;$('send').disabled=false}};
 inbox().catch(err);setInterval(()=>{if(!document.hidden&&!busy){if(ticket!==null)refresh().catch(err);else if(!$('inbox').hidden)inbox().catch(err)}},4000);
 </script></body></html>"""
