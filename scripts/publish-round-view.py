@@ -6,6 +6,7 @@ import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 DB = "file:/home/jetcollector/history.db?mode=rw"
 OUT = Path("/var/lib/luckyjet-history/round-view.json")
@@ -107,6 +108,27 @@ def simulate(previous, added, rows, pick, latest, now):
     return sim
 
 
+KYIV = ZoneInfo("Europe/Kyiv")
+
+
+def update_highs(db, previous, cursor, today):
+    old = (previous or {}).get("highs") or {}
+    highs = dict(day=today, today=old.get("today") if old.get("day")==today else None,
+                 all=old.get("all"))
+    after = previous["cursor"] if old else 0
+    for rid, value, observed in db.execute("""
+        SELECT round_id, multiplier, observed_at FROM rounds
+        WHERE source='luckyjet_real' AND rowid>? AND rowid<=? ORDER BY rowid
+    """, (after, cursor)):
+        entry = dict(id=rid, value=value, observed=observed, trade=None)
+        if not highs["all"] or value > highs["all"]["value"]:
+            highs["all"] = entry
+        if datetime.fromisoformat(observed).astimezone(KYIV).date().isoformat() == today:
+            if not highs["today"] or value > highs["today"]["value"]:
+                highs["today"] = entry
+    return highs
+
+
 def update(db, previous):
     cursor = previous["cursor"] if previous else 0
     count = previous["average"]["count"] if previous else 0
@@ -121,7 +143,8 @@ def update(db, previous):
         count += 1
         total += cents
         rows = [[rid, cents / 100], *rows[:9]]
-    if (previous and cursor == previous["cursor"] and previous.get("method") == METHOD
+    today = datetime.now(KYIV).date().isoformat()
+    if (previous and previous.get("highs", {}).get("day")==today and cursor == previous["cursor"] and previous.get("method") == METHOD
             and "last100" in previous["average"] and "model_profit_cents" in previous.get("simulation", {})):
         return previous
     pick = weighted_signal(rows, total // count) if rows else None
@@ -134,7 +157,19 @@ def update(db, previous):
 
     simulation = simulate(previous, count - (previous["average"]["count"] if previous else 0),
                           rows, pick, latest, time.time())
-    return dict(simulation=simulation, method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
+    highs = update_highs(db, previous, cursor, today)
+    old_sim = (previous or {}).get("simulation") or {}
+    trades = {item["round_id"]: item for item in [*old_sim.get("history", []), *simulation["history"]]}
+    # A fourth lost cycle clears the visible trade history during settlement.
+    if rows and simulation["settled"] > old_sim.get("settled", 0) and rows[0][0] not in trades:
+        plan = old_sim["pending"]
+        trades[rows[0][0]] = dict(stake=plan["stake"], target=plan["target"], net=-plan["stake"])
+    for period in ("today", "all"):
+        entry = highs[period]
+        if entry and not entry["trade"] and entry["id"] in trades:
+            trade = trades[entry["id"]]
+            highs[period] = dict(entry, trade={k: trade[k] for k in ("stake","target","net")})
+    return dict(highs=highs, simulation=simulation, method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
                 signal=None if pick is None else pick / 100, rounds=rows,
                 average=dict(count=count, mean=total / (100 * count) if count else None, latest=latest,
                              last100=recent_mean(100), last10=recent_mean(10)))

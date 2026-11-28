@@ -39,7 +39,7 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
-<nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true">Сигнал</button><button id="simTab" aria-pressed="false">Баланс Робота</button></nav>
+<nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true">Сигнал</button><button id="simTab" aria-pressed="false">Баланс Робота</button><button id="recordsTab" aria-pressed="false">Рекорды</button></nav>
 <div id="live">
 <section class="card hero"><div class="portrait" aria-hidden="true"></div>
 <h1>Сигнал на следующий раунд</h1><p class="number" id="point">—</p><p class="note" id="hint"></p></section>
@@ -59,7 +59,9 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 <section class="card"><h2>Ставка</h2><p id="simPlan"></p><small>Старт — 1% баланса. После убытка ставка удваивается, после выхода по цели — снова 1%. Предел — $200 или доступный остаток.</small></section>
 <section class="card"><h2>История циклов</h2><div id="cycleLog"></div></section>
 <section class="card"><h2>Последние ставки</h2><small id="simCount"></small><div id="trades"></div></section>
-</div></div>
+</div>
+<div id="records" hidden><section class="card"><h2>Рекорд дня · Киев</h2><div id="dayRecord"></div></section>
+<section class="card"><h2>Рекорд за всё время</h2><div id="allRecord"></div></section></div></div>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
 </main>
 <script>
@@ -75,12 +77,14 @@ async function api(path,body){
  if(!response.ok){const error=new Error();error.status=response.status;throw error}
  return response.json();
 }
-function chooseTab(sim){
- byId(sim?'simGameLink':'liveGameLink').append(byId('partner'));
- byId('live').hidden=sim;byId('sim').hidden=!sim;
- byId('liveTab').setAttribute('aria-pressed',String(!sim));byId('simTab').setAttribute('aria-pressed',String(sim));
+function chooseTab(page){
+ for(const key of ['live','sim','records']){
+  byId(key).hidden=key!==page;
+  byId(key+'Tab').setAttribute('aria-pressed',String(key===page));
+ }
+ if(page!=='records')byId(page+'GameLink').append(byId('partner'));
 }
-byId('liveTab').onclick=()=>chooseTab(false);byId('simTab').onclick=()=>chooseTab(true);
+for(const page of ['live','sim','records'])byId(page+'Tab').onclick=()=>chooseTab(page);
 const money=cents=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'USD'}).format(cents/100);
 function renderSimulation(sim){
  const net=sim?sim.balance-100000:0;
@@ -109,7 +113,22 @@ function renderSimulation(sim){
  }));
  if(sim&&!sim.history.length)trades.textContent='Первый результат появится после нового раунда.';
 }
+function renderRecord(container, record){
+ const box=byId(container);
+ if(!record){box.textContent='Пока нет записанных раундов.';return}
+ const value=document.createElement('p'), time=document.createElement('small'), result=document.createElement('p');
+ value.className='sim-balance';value.textContent=coefficient(record.value);
+ time.textContent=new Date(record.observed).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'})+' · Киев';
+ const t=record.trade;
+ if(t){
+  const paid=t.stake+t.net;
+  result.textContent=(paid?'Выход робота: '+coefficient(t.target/100):'Цель '+coefficient(t.target/100)+' не достигнута')+
+    ' · Ставка '+money(t.stake)+' · Выплата '+money(paid)+' · Чистый итог '+(t.net>0?'+':'')+money(t.net);
+ }else{result.textContent='Сохранённой ставки робота на этот раунд нет.'}
+ box.replaceChildren(value,time,result);
+}
 function render(data){
+ renderRecord("dayRecord",data.highs?.today);renderRecord("allRecord",data.highs?.all);
  renderSimulation(data.simulation);
  const partnerForm=byId('partner');
  partnerForm.hidden=!data.partner_url;
