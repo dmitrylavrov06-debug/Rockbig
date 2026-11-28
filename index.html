@@ -153,7 +153,7 @@ function render(data){
  const rows=data.rounds||[], avg=data.average, id=rows[0]?.[0];
  byId('point').textContent=Number.isFinite(data.signal)?coefficient(data.signal):'—';
  const stale=Date.now()-Date.parse(avg?.latest)>900000;
- byId('hint').textContent=!id?'Ждём первый записанный раунд.':stale?'Нет новых раундов более 15 минут. Показан последний расчёт.':'';
+ byId('hint').textContent=!id?'Ждём первый записанный раунд.':stale?'Нет новых раундов более 15 минут. Показан последний расчёт.':avg?.rare?'Высокая цель · достигнута в '+avg.rare.hits+' из '+avg.rare.sample+' прошлых раундов. Выбирается по расписанию.':'';
  byId('mean').textContent=avg?.count?coefficient(avg.mean):'—';
  byId('mean100').textContent=Number.isFinite(avg?.last100)?coefficient(avg.last100):'—';
  byId('mean10').textContent=Number.isFinite(avg?.last10)?coefficient(avg.last10):'—';
