@@ -121,6 +121,11 @@ def initialize():
         conn.execute("BEGIN IMMEDIATE")
         if "action" not in {column[1] for column in conn.execute("PRAGMA table_info(partner_notices)")}:
             conn.execute("ALTER TABLE partner_notices ADD COLUMN action TEXT")
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='access_resets'").fetchone():
+            conn.execute("""CREATE TABLE access_resets(uid INTEGER PRIMARY KEY, repeat_cutoff INTEGER,
+                            debit_cutoff INTEGER, credit_cutoff INTEGER, bonus_cents INTEGER)""")
+            # Earlier confirmation prompts promised to retain the qualifying amount.
+            conn.execute("DELETE FROM registration_resets")
         # Apply this campaign once so later edits from /admin survive reinstallations.
         seeded = conn.execute("INSERT OR IGNORE INTO settings(k,v) VALUES ('campaign_la44_initialized','1')")
         if seeded.rowcount:
@@ -164,10 +169,25 @@ def progress(conn, uid):
     return bool(registered), total, bool(first and first[0] is not None or repeats is not None or archived)
 
 
+def reset_record(conn, uid):
+    return conn.execute("SELECT repeat_cutoff,debit_cutoff,credit_cutoff,bonus_cents FROM access_resets WHERE uid=?",
+                        (uid,)).fetchone()
+
+
+def current_deposits(conn, uid, reset):
+    registered, total, paid = progress(conn, uid)
+    if reset is None:
+        return registered, total, paid
+    first = conn.execute("SELECT amount FROM first_deposit_receipts WHERE uid=? AND currency='USD'", (uid,)).fetchone()
+    repeats, = conn.execute("SELECT SUM(cents) FROM repeat_deposits WHERE uid=? AND rowid>?", (uid, reset[0])).fetchone()
+    return registered, (Decimal(first[0]) if first and first[0] is not None else Decimal(0)) + Decimal(repeats or 0)/100, bool(first or repeats is not None)
+
+
 def access_progress(conn, uid):
-    registered, deposits, paid = progress(conn, uid)
-    row = conn.execute("SELECT deposit_target FROM admin_debits WHERE uid=? ORDER BY rowid DESC LIMIT 1",
-                       (uid,)).fetchone()
+    reset = reset_record(conn, uid)
+    registered, deposits, paid = current_deposits(conn, uid, reset)
+    row = conn.execute("SELECT deposit_target FROM admin_debits WHERE uid=? AND rowid>? ORDER BY rowid DESC LIMIT 1",
+                       (uid, reset[1] if reset else 0)).fetchone()
     if row:
         return registered, max(Decimal(0), 20 + deposits - Decimal(row[0]) / 100), True
     return registered, deposits, paid
@@ -273,11 +293,14 @@ def finish_notice(notice_id, retry=0):
 
 
 def credit_balance(conn, uid):
-    _, deposits, _ = progress(conn, uid)
+    reset = reset_record(conn, uid)
+    _, deposits, _ = current_deposits(conn, uid, reset)
+    _, debit_cutoff, credit_cutoff, bonus = reset or (0, 0, 0, 0)
     credits, debits = conn.execute("""SELECT
-        (SELECT COALESCE(SUM(cents),0) FROM admin_credits WHERE uid=?),
-        (SELECT COALESCE(SUM(cents),0) FROM admin_debits WHERE uid=?)""", (uid, uid)).fetchone()
-    return int(deposits * 100) + credits - debits
+        (SELECT COALESCE(SUM(cents),0) FROM admin_credits WHERE uid=? AND rowid>?),
+        (SELECT COALESCE(SUM(cents),0) FROM admin_debits WHERE uid=? AND rowid>?)""",
+        (uid, credit_cutoff, uid, debit_cutoff)).fetchone()
+    return int(deposits * 100) + bonus + credits - debits
 
 
 
@@ -369,9 +392,10 @@ def debit_balance(uid, cents, token, admin_id):
         if not row or cents > balance:
             raise ValueError(f"Недостаточно средств. Текущий баланс: {usd(balance)}.")
         remaining = balance - cents
-        _, deposits, _ = progress(conn, uid)
-        previous = conn.execute("SELECT deposit_target FROM admin_debits WHERE uid=? ORDER BY rowid DESC LIMIT 1",
-                                (uid,)).fetchone()
+        reset = reset_record(conn, uid)
+        _, deposits, _ = current_deposits(conn, uid, reset)
+        previous = conn.execute("SELECT deposit_target FROM admin_debits WHERE uid=? AND rowid>? ORDER BY rowid DESC LIMIT 1",
+                                (uid, reset[1] if reset else 0)).fetchone()
         target = int(deposits * 100) + 2000 - remaining
         if not row[0]:
             target = max(target, previous[0] if previous else 2000)
@@ -448,6 +472,12 @@ def resolve_registration_reset(uid, token, confirm):
         url_row = conn.execute("SELECT v FROM settings WHERE k='partner_url'").fetchone()
         if not url_row or not valid_url(url_row[0]):
             return False
+        _, deposits, _ = current_deposits(conn, uid, reset_record(conn, uid))
+        bonus = max(0, credit_balance(conn, uid) - int(deposits * 100))
+        conn.execute("""INSERT OR REPLACE INTO access_resets SELECT ?,
+            (SELECT COALESCE(MAX(rowid),0) FROM repeat_deposits),
+            (SELECT COALESCE(MAX(rowid),0) FROM admin_debits),
+            (SELECT COALESCE(MAX(rowid),0) FROM admin_credits),?""", (uid, bonus))
         conn.execute("INSERT OR IGNORE INTO retired_clicks SELECT id FROM acquisition_clicks WHERE uid=?", (uid,))
         conn.execute("""INSERT INTO previous_first_deposits(click_id,uid,amount,currency)
                         SELECT click_id,uid,amount,currency FROM first_deposit_receipts WHERE uid=?""", (uid,))

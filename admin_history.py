@@ -450,7 +450,7 @@ async def recover_account(callback):
         rows = [[InlineKeyboardButton(text="Вернуться к регистрации", callback_data="recover:yes:" + token)],
                 [InlineKeyboardButton(text="Оставить текущий аккаунт", callback_data="recover:no:" + token)]]
         await callback.message.answer("Вернуться к регистрации? Бот выдаст новую ссылку. "
-                                      "Уже учтённая сумма сохранится. Дальнейшие пополнения со старой ссылки учитываться не будут.",
+                                      "После подтверждения сумма, учтённая для доступа, обнулится. На новом аккаунте отсчёт начнётся с 0 $. Пополнения по старой ссылке больше не будут засчитываться.",
                                       reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
         return
     if action not in ("yes", "no"):
