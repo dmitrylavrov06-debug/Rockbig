@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 test -r /etc/luckyjet-analytics.env
 install -d -m 0755 /opt/luckyjet-monitor
 install -m 0644 monitor-history.py /opt/luckyjet-monitor/monitor-history.py
+install -m 0644 ../server_health.py /opt/luckyjet-monitor/server_health.py
 cat >/etc/systemd/system/luckyjet-monitor.service <<'EOF'
 [Unit]
 Description=Lucky Jet history freshness monitor
