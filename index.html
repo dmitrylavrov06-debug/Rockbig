@@ -72,8 +72,9 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
  .tabs{background:#151125;box-shadow:0 8px 25px #0009}.profileHero{padding:16px}.orbitAvatar{width:76px;height:76px;margin-bottom:12px}.hero .portrait:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 12% 30%,#d8c6ff 1px,transparent 3px),radial-gradient(circle at 85% 20%,#fff 1px,transparent 3px),radial-gradient(circle at 76% 58%,#c9aaff 1px,transparent 3px);animation:glow 4s ease-in-out infinite}.chartFilters{display:flex;gap:8px;margin:14px 0 8px}.chartFilters button{flex:1;padding:6px}.chartFilters button[aria-pressed=true]{background:#443064;border-color:#b79aff;color:#ffe4a0}#roundChart{display:block;width:100%;height:auto;overflow:visible}#rounds li[data-band=low]{color:#c8b9e9}#rounds li[data-band=mid]{color:#a9d9ff}#rounds li[data-band=high]{color:#ffe4a0}main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 .tabs button{position:relative;font-size:clamp(10px,2.8vw,14px)}#eventBadge{position:absolute;top:2px;right:5px;background:#bd4169;color:white;border-radius:20px;padding:1px 5px;font-size:10px}.eventRow{padding:13px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.eventRow.unread{border-left:3px solid #b79aff;background:#2d2345}.eventRow strong{color:var(--text)}.eventRow p{white-space:pre-wrap}.eventRow a{display:block;color:#d9c4ff}
 .prefRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.prefRow strong,.prefRow small{display:block}.prefRow strong{font-size:14px}.prefRow input{appearance:none;flex:none;width:44px;height:26px;border-radius:20px;background:#494158;border:1px solid #74618c;position:relative;cursor:pointer}.prefRow input:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#f1eaff}.prefRow input:checked{background:#7955b9}.prefRow input:checked:before{left:21px}.prefRow input:focus-visible{outline:2px solid #c5afff}#prefReset{width:100%;margin-top:14px}.quietMotion *, .quietMotion *:before,.quietMotion *:after{animation:none!important;transition:none!important}.quietMotion:before{animation:none!important}.quietBadge #eventBadge{display:none!important}
+#launchScreen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 35%,#352052,transparent 60%),#090914;text-align:center;padding:24px}#launchScreen:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,#fff9 1px,transparent 1.5px);background-size:71px 89px;opacity:.35}.launchOrbit{width:112px;height:112px;display:grid;place-items:center;position:relative;border:1px dashed #b79aff80;border-radius:50%;box-shadow:0 0 35px #a478ff44;animation:launchSpin 12s linear infinite}.launchEdition{letter-spacing:.35em;color:#c5a6ff}.launchProgress{width:min(180px,70vw);height:4px;background:#342849;border-radius:8px;overflow:hidden}.launchProgress:after{content:"";display:block;width:40%;height:100%;background:linear-gradient(90deg,#b79aff,#ffe4a0);border-radius:8px;animation:launchMove 1.4s ease-in-out infinite alternate}@keyframes launchSpin{to{transform:rotate(360deg)}}@keyframes launchMove{to{transform:translateX(150%)}}#launchScreen p{font-size:13px;color:var(--dim)}
 </style></head>
-<body><main>
+<body><div id="launchScreen" role="status" aria-live="polite"><div class="launchOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" width="86" height="86"><circle cx="50" cy="50" r="31" fill="#30234e" stroke="#b79aff"/><ellipse cx="50" cy="50" rx="44" ry="15" transform="rotate(-30 50 50)" fill="none" stroke="#ffe4a0" stroke-width="2"/><circle cx="84" cy="28" r="4" fill="#ffe4a0"/></svg></div><div class="brand">GOLDEN <span>KEF</span></div><small class="launchEdition">LUCKY SPACE</small><p>Подключение к серверу…</p><div class="launchProgress" aria-hidden="true"></div></div><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
@@ -330,9 +331,15 @@ async function showAdmin(){
  byId('admin').hidden=false;
 }
 let recordedOpen=false;
+let launchFinished=false;
+function finishLaunch(){
+ if(launchFinished)return;
+ launchFinished=true;byId('launchScreen').hidden=true;
+}
+const launchTimeout=setTimeout(finishLaunch,8000);
 async function refresh(){
  if(busy)return;
- if(!tg?.initData){byId('notice').textContent='Открой приложение из личного чата Telegram.';return}
+ if(!tg?.initData){byId('notice').textContent='Открой приложение из личного чата Telegram.';clearTimeout(launchTimeout);finishLaunch();return}
  busy=true;
  try{
   if(!recordedOpen){await api('acquisition/open',{});recordedOpen=true}
@@ -342,7 +349,7 @@ async function refresh(){
   hideOutcome();
   byId('panel').hidden=true;byId('admin').hidden=true;
   byId('notice').textContent=error.status===403?'Доступ ожидает активации.':error.status===401?'Открой приложение заново из Telegram.':'Не удалось получить данные. Повторяем подключение…';
- }finally{busy=false}
+ }finally{busy=false;clearTimeout(launchTimeout);finishLaunch()}
 }
 refresh();setInterval(()=>{if(!document.hidden&&(!adminPage||byId('admin').hidden))refresh()},2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
