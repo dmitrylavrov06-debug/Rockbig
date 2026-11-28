@@ -7,7 +7,7 @@ async def main():
  from aiogram.filters import Command
  menu=ReplyKeyboardMarkup(keyboard=[
   [KeyboardButton(text="🚀 Открыть приложение",style="success")],
-  [KeyboardButton(text="🎧 Поддержка",style="primary"),KeyboardButton(text="🏠 Главное меню")]
+  [KeyboardButton(text="🎧 Поддержка",style="primary"),KeyboardButton(text="🏠 Главное меню",style="danger")]
  ],resize_keyboard=True,is_persistent=True)
  prompt="🎧 Напишите текст обращения ответом на это сообщение. Не отправляйте пароли, коды или данные карт."
  from contextlib import closing
@@ -64,7 +64,7 @@ async def main():
   if m.chat.type != "private":
    return
   from admin_history import send_invitation
-  await send_invitation(m, persistent_menu=menu)
+  await send_invitation(m)
  @dp.message(F.text == "🎧 Поддержка")
  async def support_button(m:Message):
   if m.chat.type == "private":
