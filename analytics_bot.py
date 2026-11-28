@@ -229,6 +229,17 @@ def run():
                         api(token,"sendMessage",chat_id=admin,text=answer,reply_markup=markup or MENU)
                     state.execute("UPDATE settings SET offset=?,live=? WHERE id=1",(update["update_id"]+1,live))
                     state.commit()
+                for mid,ticket,uid in support.web_pending("user"):
+                    if not support.web_claim(mid):
+                        continue
+                    try:
+                        api(token,"sendMessage",chat_id=admin,text=f"🎧 Новое сообщение в Mini App поддержки · №{ticket} · /user_{uid}\\nОткрой поддержку в основном боте.")
+                    except HTTPError as error:
+                        support.web_mark(mid,0 if error.code==429 else -1)
+                    except (URLError,TimeoutError,OSError):
+                        support.web_mark(mid,-2)
+                    else:
+                        support.web_mark(mid,1)
                 for ticket,uid,body in support.pending("notice"):
                     if not support.claim_notice(ticket):
                         continue
