@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only database freshness monitor; no automatic restarts."""
 import json
+import server_health
 import os
 import sqlite3
 import time
@@ -35,19 +36,24 @@ def notify(message):
 
 def main():
     try:
-        previous = json.loads(STATE.read_text()).get("status")
+        saved = json.loads(STATE.read_text())
+        previous = saved.get("status")
+        previous_health = saved.get("health", [])
     except (OSError, ValueError):
         previous = None
+        previous_health = []
     while True:
         status, detail = check()
-        if status != previous:
+        health = sorted(name for name,(ok,detail) in server_health.inspect().items() if not ok)
+        if status != previous or health != previous_health:
             label = {"ok": "🟢 Сбор данных доступен", "warning": "🟠 Задержка сбора", "critical": "🔴 Критическая ошибка сбора"}[status]
             try:
-                notify(label + "\n" + detail)
+                notify(label + "\n" + detail + "\n\n" + server_health.report())
                 temp = STATE.with_suffix(".tmp")
-                temp.write_text(json.dumps({"status": status}))
+                temp.write_text(json.dumps({"status": status, "health": health}))
                 temp.replace(STATE)
                 previous = status
+                previous_health = health
                 print(status, detail, flush=True)
             except Exception:
                 print("Notification or state write failed; will retry", flush=True)
