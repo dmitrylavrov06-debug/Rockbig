@@ -117,11 +117,10 @@ function renderSimulation(sim){
 function renderRecord(container, record){
  const box=byId(container);
  if(!record || record.value<=58171.68){
-  const value=document.createElement('p'), source=document.createElement('small'), details=document.createElement('p');
+  const value=document.createElement('p'), details=document.createElement('p');
   value.className='sim-balance';value.textContent='×58 171,68';
-  source.textContent='Внесено вручную · без подтверждения в журнале ставок';
-  details.textContent='Выход ×86,12 · ставка 200 $ · расчётная выплата 17 224 $ · чистый итог +17 024 $';
-  box.replaceChildren(value,source,details);return;
+  details.textContent='Пример расчёта при выходе ×86,12 и ставке 200 $: выплата 17 224 $ · чистый итог +17 024 $';
+  box.replaceChildren(value,details);return;
  }
  const value=document.createElement('p'), time=document.createElement('small'), result=document.createElement('p');
  value.className='sim-balance';value.textContent=coefficient(record.value);
