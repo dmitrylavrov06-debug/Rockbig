@@ -427,9 +427,9 @@ async def send_invitation(message, persistent_menu=None):
         if not account or not account[1]:
             text = "GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры."
             if persistent_menu is not None:
-                await message.answer(text, reply_markup=persistent_menu)
+                await message.answer("Выбери нужный раздел внизу 👇", reply_markup=persistent_menu)
             await message.answer_photo(banner("welcome"),
-                                       caption=text if persistent_menu is None else None,
+                                       caption=text,
                                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[app_button("Открыть приложение")]]))
             return True
         stage = "access"
@@ -439,7 +439,7 @@ async def send_invitation(message, persistent_menu=None):
         rows.append([InlineKeyboardButton(text="Статистика раундов", callback_data="panel:home")])
     if persistent_menu is not None:
         await message.answer(text, reply_markup=persistent_menu)
-    await message.answer_photo(banner(stage), caption=text if persistent_menu is None else None, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    await message.answer_photo(banner(stage), caption=text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     return True
 
 
