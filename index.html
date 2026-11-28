@@ -35,9 +35,9 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 .sim-balance{font-size:clamp(36px,10vw,62px);font-weight:850;letter-spacing:-.055em;color:#ffe196}
 .trade{border-top:1px solid var(--line);padding:10px 0}.trade strong,.trade small{display:block}.gain{color:#a0dfab}.loss{color:#ffad96}
 .signal-slot{position:relative;display:grid;place-items:center}.signal-slot.locked .number{filter:blur(10px);opacity:.52;user-select:none}
-#unlock{position:absolute;inset:auto;min-height:46px;padding:10px 20px;border:1px solid #ffe49b;border-radius:14px;background:linear-gradient(115deg,#ffbd41,#ffdf79,#ffa16d,#ffcf53);background-size:220% 100%;color:#231600;font-weight:800;box-shadow:0 4px 24px #ffab3650;animation:unlockGlow 4s ease-in-out infinite}
+#unlock{position:absolute;inset:auto}#recordsAccess{width:100%;margin-top:12px}#unlock,#recordsAccess{min-height:46px;padding:10px 20px;border:1px solid #ffe49b;border-radius:14px;background:linear-gradient(115deg,#ffbd41,#ffdf79,#ffa16d,#ffcf53);background-size:220% 100%;color:#231600;font-weight:800;box-shadow:0 4px 24px #ffab3650;animation:unlockGlow 4s ease-in-out infinite}
 @keyframes unlockGlow{50%{background-position:100% center;box-shadow:0 4px 28px #ffa43e85}}
-@media(prefers-reduced-motion:reduce){#unlock{animation:none}}
+@media(prefers-reduced-motion:reduce){#unlock,#recordsAccess{animation:none}}
 .masked-trades{position:relative}.masked-trades::before{content:"";display:block;height:74px;filter:blur(5px);background:repeating-linear-gradient(0deg,transparent 0 12px,#97896055 13px 17px,transparent 18px 27px);max-width:80%}.masked-trades::after{content:attr(aria-label);position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:#ffe49c}
 .outcome{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;width:min(calc(100vw - 24px),490px);max-height:80vh;overflow:auto;padding:30px 24px 22px;text-align:center;border:1px solid #bf9849;border-radius:24px;background:radial-gradient(ellipse at top,#47351b,#211c13 65%);box-shadow:0 12px 48px #000b;animation:toastIn .32s ease-out}
 .outcome small,.outcome strong{display:block}.outcome strong{margin:8px 0 16px;color:#ffdc80;font-size:clamp(36px,10vw,56px);line-height:1.1;font-variant-numeric:tabular-nums}.outcome .dismiss{position:absolute;right:2px;top:2px;background:none;border:0;width:44px;height:44px}.outcome button[type=submit]{width:100%;min-height:48px;color:#211700;background:linear-gradient(110deg,#ffdc80,#efb747);font-weight:800}.outcome .access-terms{margin-top:8px}
@@ -70,7 +70,7 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 </div>
 <div id="records" hidden>
 <section class="card"><h2>Крупнейший выигрыш за день</h2><div id="bestWin"></div></section>
-<section class="card"><h2>Рекорд за всё время</h2><div id="allRecord"></div></section></div></div>
+<section class="card"><h2>Рекорд за всё время</h2><div id="allRecord"></div></section><button id="recordsAccess" type="submit" form="partner" hidden>Получить доступ ↗</button></div></div>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
 <aside class="outcome" id="outcome" hidden><button type="button" class="dismiss" id="dismissOutcome" aria-label="Закрыть">×</button><div role="status"><small>Выигрыш по модельной ставке</small><strong id="outcomeText"></strong></div><button id="outcomeAccess" type="submit" form="partner">Получить доступ ↗</button><small class="access-terms">Первый депозит от 20 USD по ссылке</small></aside>
 </main>
@@ -158,21 +158,23 @@ function renderBestWin(win){
  time.textContent=new Date(win.observed).toLocaleTimeString('ru-RU',{timeZone:'Europe/Kyiv'})+' · раунд …'+win.round_id.slice(-6);
  box.replaceChildren(amount,detail,time);
 }
-let observedRound=null, outcomeTimer;
+let shownOutcome=null, outcomeTimer;
 function hideOutcome(){
  clearTimeout(outcomeTimer);byId('outcome').hidden=true;
 }
 byId('dismissOutcome').onclick=hideOutcome;
 byId('outcomeAccess').onclick=hideOutcome;
-document.addEventListener('visibilitychange',()=>{hideOutcome();observedRound=null});
+document.addEventListener('visibilitychange',()=>{hideOutcome()});
 function updateOutcome(data){
- const id=data.rounds?.[0]?.[0], prev=observedRound;
- observedRound=id;
- if(data.active!==false||!data.partner_url||document.hidden){hideOutcome();return}
- if(id===prev)return;
+ const id=data.rounds?.[0]?.[0], outcome=data.signal_outcome;
+ if(data.active!==false||document.hidden||!id||outcome?.id!==id||
+    !Number.isSafeInteger(outcome.net)||outcome.net<=0){hideOutcome();return}
+ const access=byId('outcomeAccess');
+ access.hidden=!data.partner_url;
+ byId('outcome').querySelector('.access-terms').hidden=!data.partner_url;
+ if(shownOutcome===id)return;
  hideOutcome();
- const outcome=data.signal_outcome;
- if(!prev||!id||outcome?.id!==id||!Number.isSafeInteger(outcome.net)||outcome.net<=0)return;
+ shownOutcome=id;
  byId('outcomeText').textContent='+'+money(outcome.net);
  byId('outcome').hidden=false;
  outcomeTimer=setTimeout(hideOutcome,6500);
@@ -189,6 +191,7 @@ function render(data){
  byId('unlock').disabled=!data.partner_url;
  byId('unlock').textContent=data.partner_url?'Получить доступ ↗':'Ссылка пока недоступна';
  byId('terms').hidden=!locked;
+ byId('recordsAccess').hidden=!locked||!data.partner_url;
  partnerForm.hidden=!data.partner_url;
  partnerForm.elements.url.value=data.partner_url||'';
  partnerForm.elements.telegram.value=tg.initData;
@@ -224,7 +227,7 @@ async function refresh(){
   if(adminPage){await showAdmin()}else{const data=await api('dashboard');render(data);byId('panel').hidden=false}
   byId('notice').textContent='';
  }catch(error){
-  hideOutcome();observedRound=null;
+  hideOutcome();
   byId('panel').hidden=true;byId('admin').hidden=true;
   byId('notice').textContent=error.status===403?'Доступ ожидает активации.':error.status===401?'Открой приложение заново из Telegram.':'Не удалось получить данные. Повторяем подключение…';
  }finally{busy=false}
