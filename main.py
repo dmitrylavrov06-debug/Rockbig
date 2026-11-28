@@ -4,6 +4,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from pydantic import BaseModel
 from pathlib import Path
+from decimal import Decimal
 import partner
 app=FastAPI()
 TOKEN=os.environ['BOT_TOKEN']; ADMIN=int(os.environ['ADMIN_ID'])
@@ -41,8 +42,6 @@ def access(body:Access,x_telegram:str=Header('')):
 @app.get('/api/dashboard')
 def dashboard(x_telegram: str = Header('')):
     profile = me(x_telegram)
-    if not profile['active']:
-        raise HTTPException(403, 'Activation required')
     directory = Path('/var/lib/luckyjet-history')
     try:
         view = json.loads((directory / 'round-view.json').read_text())
@@ -51,6 +50,12 @@ def dashboard(x_telegram: str = Header('')):
     result = {key: view[key] for key in ('rounds', 'average', 'signal')}
     result['highs'] = view.get('highs')
     result['simulation'] = view.get('simulation')
+    result['active'] = profile['active']
+    if not profile['active']:
+        result['signal'] = None
+        result['average'] = {k: v for k, v in view['average'].items() if k != 'rare'}
+        if result['simulation']:
+            result['simulation'] = dict(result['simulation'], pending=None)
     result['partner_url'] = partner.status()[0]
     return result
 
@@ -82,6 +87,8 @@ def acquisition_open(x_telegram: str = Header('')):
 class PartnerEvent(BaseModel):
     click_id: str
     event: str
+    amount: Decimal | None = None
+    currency: str | None = None
 
 
 @app.post('/api/partner/event')
@@ -91,6 +98,9 @@ def partner_event(body: PartnerEvent, authorization: str = Header('')):
         raise HTTPException(403)
     if body.event not in ('registration', 'first_deposit'):
         raise HTTPException(422, 'Unknown event')
-    if not partner.conversion(body.click_id, body.event):
+    if (body.amount is None) != (body.currency is None) or (body.amount is not None and
+            (not body.amount.is_finite() or body.amount < 0 or not body.currency.strip())):
+        raise HTTPException(422, 'Provide a nonnegative amount and currency together')
+    if not partner.conversion(body.click_id, body.event, body.amount, body.currency):
         raise HTTPException(404, 'Unknown click')
     return {'ok': True}

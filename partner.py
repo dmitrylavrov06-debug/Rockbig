@@ -36,7 +36,7 @@ def count_click(uid, expected):
     with closing(sqlite3.connect(DB)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT v FROM settings WHERE k='partner_url'").fetchone()
-        if not conn.execute("SELECT 1 FROM users WHERE id=? AND active=1", (uid,)).fetchone():
+        if not conn.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
             raise PermissionError
         if not row or row[0] != expected or not valid_url(row[0]):
             raise ValueError
@@ -60,6 +60,9 @@ def initialize():
                 uid INTEGER PRIMARY KEY, tag TEXT NOT NULL, started INTEGER DEFAULT 0,
                 opened INTEGER DEFAULT 0, clicked INTEGER DEFAULT 0,
                 registered INTEGER DEFAULT 0, deposited INTEGER DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS first_deposit_receipts(
+                uid INTEGER PRIMARY KEY, click_id TEXT NOT NULL, amount TEXT, currency TEXT
             );
             CREATE INDEX IF NOT EXISTS acquisition_tag ON acquisition(tag);
             CREATE TABLE IF NOT EXISTS acquisition_clicks(id TEXT PRIMARY KEY, uid INTEGER NOT NULL);
@@ -93,11 +96,26 @@ def report(page, size=10):
         """, (size+1, page*size)).fetchall()
 
 
-def conversion(click_id, event):
+def conversion(click_id, event, amount=None, currency=None):
     field = {"registration":"registered", "first_deposit":"deposited"}[event]
     with closing(sqlite3.connect(DB)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT uid FROM acquisition_clicks WHERE id=?", (click_id,)).fetchone()
         if row is None:
             return False
-        conn.execute(f"UPDATE acquisition SET {field}=1 WHERE uid=?", (row[0],))
+        uid = row[0]
+        if event == "first_deposit":
+            receipt = conn.execute("SELECT click_id,amount FROM first_deposit_receipts WHERE uid=?", (uid,)).fetchone()
+            recorded = conn.execute("SELECT deposited FROM acquisition WHERE uid=?", (uid,)).fetchone()
+            if receipt is None and recorded and recorded[0]:
+                return True  # Pre-upgrade event without verified attribution or amount.
+            if receipt and (receipt[0] != click_id or receipt[1] is not None):
+                return True
+            code = currency.strip().upper() if currency else None
+            conn.execute("""INSERT INTO first_deposit_receipts VALUES (?,?,?,?)
+                            ON CONFLICT(uid) DO UPDATE SET amount=excluded.amount,currency=excluded.currency""",
+                         (uid, click_id, str(amount) if amount is not None else None, code))
+            if code == "USD" and amount is not None and amount >= 20:
+                conn.execute("UPDATE users SET active=1 WHERE id=?", (uid,))
+        conn.execute(f"UPDATE acquisition SET {field}=1 WHERE uid=?", (uid,))
         return True
