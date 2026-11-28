@@ -149,13 +149,14 @@ def update(db, previous):
         rows = [[rid, cents / 100], *rows[:9]]
     today = datetime.now(KYIV).date().isoformat()
     if (previous and "best_win" in previous.get("highs", {}) and previous["highs"]["day"]==today and cursor == previous["cursor"] and previous.get("method") == METHOD
-            and "last100" in previous["average"] and "model_profit_cents" in previous.get("simulation", {})):
+            and "chart_rounds" in previous and "last100" in previous["average"] and "model_profit_cents" in previous.get("simulation", {})):
         return previous
     pick = weighted_signal(rows, total // count) if rows else None
-    recent = [cents for (cents,) in db.execute("""
-        SELECT CAST(ROUND(multiplier * 100) AS INTEGER) FROM rounds
+    chart_rows = [[rid, cents / 100] for rid,cents in db.execute("""
+        SELECT round_id, CAST(ROUND(multiplier * 100) AS INTEGER) FROM rounds
         WHERE source = 'luckyjet_real' AND rowid <= ? ORDER BY rowid DESC LIMIT 100
     """, (cursor,))]
+    recent = [round(value * 100) for _,value in chart_rows]
     def recent_mean(size):
         return sum(recent[:size]) / (100 * size) if len(recent) >= size else None
 
@@ -198,7 +199,7 @@ def update(db, previous):
                         target=trade["target"], net=trade["net"])
     highs["best_win"] = best
     return dict(highs=highs, simulation=simulation, method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
-                signal=None if pick is None else pick / 100, rounds=rows,
+                signal=None if pick is None else pick / 100, rounds=rows, chart_rounds=chart_rows,
                 average=dict(count=count, mean=total / (100 * count) if count else None, latest=latest,
                              last100=recent_mean(100), last10=recent_mean(10), rare=rare))
 
