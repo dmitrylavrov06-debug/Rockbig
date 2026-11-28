@@ -172,6 +172,18 @@ def api(token, method, **fields):
         return json.load(response)["result"]
 
 
+def security_alerts(token,admin):
+    now=int(time.time())//300
+    with closing(sqlite3.connect('/opt/luckyjet/data.db',timeout=2)) as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='security_buckets'").fetchone():
+            return
+        rows=c.execute("SELECT category,bucket,hits FROM security_buckets WHERE notified=0 AND bucket>=? AND hits>=CASE category WHEN 'telegram' THEN 30 ELSE 10 END ORDER BY bucket LIMIT 6",(now-12,)).fetchall()
+        for category,bucket,hits in rows:
+            label={'partner':'Партнёрский API','admin':'Административный API','telegram':'Telegram API'}.get(category,category)
+            api(token,"sendMessage",chat_id=admin,text=f"⚠️ Подозрительная активность\n{label}: {hits} отказов в доступе за пятиминутный интервал UTC {time.strftime('%H:%M',time.gmtime(bucket*300))}.\nВозможны ошибки авторизации или автоматические запросы. Блокировка не применялась.")
+            with c:
+                c.execute("UPDATE security_buckets SET notified=1 WHERE category=? AND bucket=?",(category,bucket))
+
 def run():
     token, admin = os.environ["ANALYTICS_BOT_TOKEN"],int(os.environ["ADMIN_ID"])
     state_path = Path(os.environ["STATE_DIRECTORY"])/"cursor.db"
@@ -247,6 +259,7 @@ def run():
                         api(token,"sendMessage",chat_id=admin,text=answer,reply_markup=markup or MENU)
                     state.execute("UPDATE settings SET offset=?,live=? WHERE id=1",(update["update_id"]+1,live))
                     state.commit()
+                security_alerts(token,admin)
                 for mid,ticket,uid in support.web_pending("user"):
                     if not support.web_claim(mid):
                         continue
