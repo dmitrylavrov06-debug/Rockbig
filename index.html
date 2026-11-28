@@ -141,9 +141,12 @@ const coefficient=value=>fmt.format(value)+'×';
 const adminPage=new URLSearchParams(location.search).get('admin')==='1';
 let latestId=null, busy=false;
 async function api(path,body){
- const response=await fetch('/api/'+path,{cache:'no-store',method:body?'POST':'GET',headers:{'X-Telegram':tg.initData,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+ const response=await fetch('/api/'+path,{signal:controller.signal,cache:'no-store',method:body?'POST':'GET',headers:{'X-Telegram':tg.initData,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
  if(!response.ok){const error=new Error();error.status=response.status;throw error}
- return response.json();
+ return await response.json();
+ }finally{clearTimeout(timeout)}
 }
 function chooseTab(page){
  for(const key of ['live','sim','records','events','profile']){
@@ -282,11 +285,13 @@ function drawRoundChart(){
  rows.forEach((r,i)=>{const dot=add('circle',{cx:x(i),cy:y(r[1]),r:rows.length>50?2:3,fill:'#ffe4a0'});const hit=add('circle',{cx:x(i),cy:y(r[1]),r:8,fill:'transparent',tabindex:0,role:'button','aria-label':coefficient(r[1])});const select=()=>{byId('chartDetail').textContent='Раунд …'+String(r[0]).slice(-6)+' · '+coefficient(r[1])};hit.addEventListener('click',select);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}})});
 }
 for(const b of document.querySelectorAll('[data-range]'))b.onclick=()=>{chartRange=Number(b.dataset.range);for(const t of document.querySelectorAll('[data-range]'))t.setAttribute('aria-pressed',String(t===b));drawRoundChart()};
+let lastSimKey='',lastHighKey='';
 function render(data){
  updateOutcome(data);
- renderBestWin(data.highs?.best_win);
- renderRecord("allRecord",data.highs?.all);
- renderSimulation(data.simulation,data.active===false);
+ const highKey=JSON.stringify(data.highs||null);
+ if(highKey!==lastHighKey){renderBestWin(data.highs?.best_win);renderRecord("allRecord",data.highs?.all);lastHighKey=highKey}
+ const simKey=JSON.stringify([data.simulation,data.active]);
+ if(simKey!==lastSimKey){renderSimulation(data.simulation,data.active===false);lastSimKey=simKey}
  const partnerForm=byId('partner');
  const locked=data.active===false;
  byId('signalSlot').classList.toggle('locked',locked);
@@ -337,20 +342,22 @@ function finishLaunch(){
  launchFinished=true;byId('launchScreen').hidden=true;
 }
 const launchTimeout=setTimeout(finishLaunch,8000);
+let nextPoll=0,failures=0;
 async function refresh(){
- if(busy)return;
+ if(busy||document.hidden)return;
  if(!tg?.initData){byId('notice').textContent='Открой приложение из личного чата Telegram.';clearTimeout(launchTimeout);finishLaunch();return}
  busy=true;
  try{
   if(!recordedOpen){await api('acquisition/open',{});recordedOpen=true}
   if(adminPage){await showAdmin()}else{const data=await api('dashboard');render(data);byId('panel').hidden=false;if(Date.now()-lastEventFetch>15000)loadEvents()}
-  byId('notice').textContent='';
+  byId('notice').textContent='';failures=0;
  }catch(error){
+  failures=Math.min(failures+1,5);
   hideOutcome();
   byId('panel').hidden=true;byId('admin').hidden=true;
   byId('notice').textContent=error.status===403?'Доступ ожидает активации.':error.status===401?'Открой приложение заново из Telegram.':'Не удалось получить данные. Повторяем подключение…';
- }finally{busy=false;clearTimeout(launchTimeout);finishLaunch()}
+ }finally{busy=false;clearTimeout(launchTimeout);finishLaunch();nextPoll=Date.now()+(failures?Math.min(30000,2000*2**failures):prefs.economy?6000:byId('live').hidden?5000:2000)}
 }
-refresh();setInterval(()=>{if(!document.hidden&&(!adminPage||byId('admin').hidden))refresh()},2000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+refresh();setInterval(()=>{if(!document.hidden&&Date.now()>=nextPoll&&(!adminPage||byId('admin').hidden))refresh()},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){nextPoll=0;refresh()}});
 </script></body></html>
