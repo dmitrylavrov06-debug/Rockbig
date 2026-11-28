@@ -17,13 +17,14 @@ from zoneinfo import ZoneInfo
 import partner
 import server_health
 import admin_technical
+import support
 
 KYIV = ZoneInfo("Europe/Kyiv")
 LABELS = {"start": "Перешёл в бота (/start)", "registration": "Зарегистрирован",
           "first_deposit": "Первый депозит", "repeat_deposit": "Повторный депозит",
           "credit": "Начисление админом", "debit": "Списание админом", "reset": "Смена аккаунта"}
 MENU = {"keyboard": [["📊 Статистика", "📋 Журнал"], ["👥 Пользователи", "🔎 Поиск"],
-                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер", "💻 Ресурсы"], ["💾 Копии", "🔄 Перезапуски"], ["⚠️ Ошибки"]], "resize_keyboard": True}
+                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер", "💻 Ресурсы"], ["💾 Копии", "🔄 Перезапуски"], ["⚠️ Ошибки", "🎧 Поддержка"]], "resize_keyboard": True}
 PAGE = 12
 
 
@@ -186,7 +187,9 @@ def run():
                     msg = update.get("message",{})
                     if msg.get("chat",{}).get("type")=="private" and msg["chat"]["id"]==admin and msg.get("from",{}).get("id")==admin:
                         command = msg.get("text","").strip()
-                        technical = admin_technical.report(command)
+                        technical = support.report(command)
+                        if technical is None:
+                            technical = admin_technical.report(command)
                         if technical is not None:
                             answer = technical
                         else:
@@ -203,6 +206,9 @@ def run():
                         api(token,"sendMessage",chat_id=admin,text=answer,reply_markup=MENU)
                     state.execute("UPDATE settings SET offset=?,live=? WHERE id=1",(update["update_id"]+1,live))
                     state.commit()
+                for ticket,uid,body in support.pending("notice"):
+                    api(token,"sendMessage",chat_id=admin,text=f"🎧 Новое обращение №{ticket} · /user_{uid}\n\n{body}\n\n/ticket_{ticket}")
+                    support.mark(ticket,"notice")
                 if live is not None:
                     with closing(database()) as c:
                         rows = c.execute(EVENTS+"WHERE e.id>? ORDER BY e.id LIMIT ?",(live,PAGE)).fetchall()
