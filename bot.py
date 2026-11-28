@@ -6,7 +6,7 @@ async def main():
  bot=Bot(os.environ['BOT_TOKEN']); dp=Dispatcher()
  from aiogram.filters import Command
  menu=ReplyKeyboardMarkup(keyboard=[
-  [KeyboardButton(text="🚀 Открыть приложение",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]),style="success")],
+  [KeyboardButton(text="🚀 Открыть приложение",style="success")],
   [KeyboardButton(text="🎧 Поддержка",style="primary"),KeyboardButton(text="🏠 Главное меню")]
  ],resize_keyboard=True,is_persistent=True)
  prompt="🎧 Напишите текст обращения ответом на это сообщение. Не отправляйте пароли, коды или данные карт."
@@ -55,6 +55,10 @@ async def main():
   await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
  import support
  from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
+ @dp.message(F.text == "🚀 Открыть приложение")
+ async def open_app(m:Message):
+  if m.chat.type == "private":
+   await m.answer("Открыть GOLDEN KEF",reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🚀 Открыть приложение",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]))]]))
  @dp.message(F.text == "🏠 Главное меню")
  async def home(m:Message):
   if m.chat.type != "private":
