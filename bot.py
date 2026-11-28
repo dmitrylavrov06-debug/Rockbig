@@ -49,9 +49,8 @@ async def main():
   import partner
   if m.chat.type == "private":
    partner.visit(m.from_user.id, start_tag=(m.text or "").partition(" ")[2].strip())
-   await m.answer('GOLDEN KEF · Главное меню',reply_markup=menu)
    from admin_history import send_invitation
-   if await send_invitation(m):
+   if await send_invitation(m, persistent_menu=menu):
     return
   await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
  import support
@@ -60,9 +59,8 @@ async def main():
  async def home(m:Message):
   if m.chat.type != "private":
    return
-  await m.answer("GOLDEN KEF · Главное меню",reply_markup=menu)
   from admin_history import send_invitation
-  await send_invitation(m)
+  await send_invitation(m, persistent_menu=menu)
  @dp.message(F.text == "🎧 Поддержка")
  async def support_button(m:Message):
   if m.chat.type == "private":
