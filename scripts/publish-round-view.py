@@ -14,7 +14,7 @@ OUT = Path("/var/lib/luckyjet-history/round-view.json")
 
 METHOD = "weighted_recent_v1"
 HIGH_TARGETS = (60, 100, 150, 200)
-HIGH_INTERVAL = 50
+HIGH_INTERVAL = 20
 
 
 def weighted_signal(rows, upper):
