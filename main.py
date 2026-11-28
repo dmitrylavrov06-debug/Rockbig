@@ -337,6 +337,7 @@ def admin_report(section:str='stats',q:str='',days:int=7,x_telegram:str=Header('
     from contextlib import closing
     if section=='server':
         return {'report':server_health.report()}
+    if section=='settings': return admin_settings()
     with closing(analytics.database()) as c:
         if section=='stats': return {'report':analytics.summary(c),'period':admin_period(c,days)}
         if section=='events': return {'report':analytics.journal(c)}
@@ -363,6 +364,44 @@ def admin_report(section:str='stats',q:str='',days:int=7,x_telegram:str=Header('
                 audit=[dict(r) for r in c.execute('SELECT admin_id,old_active,new_active,reason,created FROM admin_access_audit WHERE uid=? ORDER BY id DESC LIMIT 50',(uid,))]
             return {'report':analytics.journal(c,uid),'client':{'id':uid,'active':bool(row[0]) if row else False,'exists':row is not None,'total_usd':str(total),'current_usd':str(current),'registered':registered,'events':events,'audit':audit}}
     raise HTTPException(422)
+
+def admin_settings():
+    from contextlib import closing
+    with closing(sqlite3.connect(DB)) as c:
+        sources=[r[0] for r in c.execute('SELECT tag FROM acquisition_sources ORDER BY tag LIMIT 500')]
+        audit=[]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_settings_audit'").fetchone():
+            audit=[{'action':r[0],'created':r[1]} for r in c.execute('SELECT action,created FROM admin_settings_audit ORDER BY id DESC LIMIT 30')]
+    return {'settings':{'sources':sources,'audit':audit,'partner_configured':bool(partner.status()[0])}}
+
+class AdminSettingChange(BaseModel):
+    action:str
+    value:str
+
+@app.post('/api/admin/settings')
+def admin_setting_change(body:AdminSettingChange,x_telegram:str=Header('')):
+    actor=support_auth(x_telegram)
+    if actor!=ADMIN: raise HTTPException(403)
+    import re
+    from contextlib import closing
+    value=body.value.strip()
+    if body.action=='source':
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,60}',value): raise HTTPException(422)
+    elif body.action=='partner':
+        if not partner.valid_url(value): raise HTTPException(422)
+    else: raise HTTPException(422)
+    with closing(sqlite3.connect(DB,timeout=10)) as c,c:
+        c.execute('BEGIN IMMEDIATE')
+        c.execute('CREATE TABLE IF NOT EXISTS admin_settings_audit(id INTEGER PRIMARY KEY,admin_id INTEGER NOT NULL,action TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP)')
+        if body.action=='source':
+            result=c.execute('INSERT OR IGNORE INTO acquisition_sources(tag) VALUES(?)',(value,))
+            if not result.rowcount: return {'ok':True}
+            label='Создан источник: '+value
+        else:
+            c.execute("INSERT OR REPLACE INTO settings(k,v) VALUES('partner_url',?)",(value,))
+            label='Изменена реферальная ссылка'
+        c.execute('INSERT INTO admin_settings_audit(admin_id,action) VALUES(?,?)',(actor,label))
+    return {'ok':True}
 
 class AdminAccessChange(BaseModel):
     uid:int
@@ -429,10 +468,17 @@ def admin_period(c,days):
 
 ADMIN_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
 *{box-sizing:border-box}body{background:#101114;color:#eee;font:16px system-ui;margin:0}main{max-width:700px;margin:auto;padding:18px}h1{color:#e6ba55;margin-bottom:4px}small{color:#aaa}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0}button,input,a{font:inherit;padding:12px;border-radius:12px;border:1px solid #63502c}button,a{background:#25221b;color:#e6ba55;cursor:pointer;text-decoration:none;text-align:center}button.selected{background:#d1a94f;color:#101114}input{width:100%;background:#202126;color:white}article{background:#202126;padding:16px;border-radius:14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#error{color:#ff9999}#content button{width:100%;text-align:left;margin:5px 0} [hidden]{display:none!important}
-</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
+</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button data-section="settings">⚙️ Настройки</button><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);let section='stats',client='',seq=0,timer,days=7;
-async function load(){const v=++seq;$('error').textContent='';try{const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
+async function load(){const v=++seq;$('error').textContent='';try{const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.settings){renderSettings(d.settings);return}if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
 function show(s){section=s;$('period').hidden=s!=='stats';$('search').hidden=s!=='users';document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('selected',b.dataset.section===s));load()}
+function renderSettings(p){
+ const root=$('content'),a=document.createElement('article');a.textContent='Реферальная ссылка: '+(p.partner_configured?'настроена':'не настроена');root.append(a);
+ async function change(action,value){if(!value||!confirm('Подтвердить изменение настройки?'))return;try{const r=await fetch('/api/admin/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram':tg?.initData||''},body:JSON.stringify({action,value})});if(!r.ok)throw Error('Ошибка: '+r.status);if(section==='settings')await load()}catch(e){$('error').textContent=e.message}}
+ for(const [label,action,hint] of [['Изменить реферальную ссылку','partner','Полная HTTPS-ссылка'],['Создать источник трафика','source','Метка: латиница, цифры, _ или -']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>change(action,prompt(hint));root.append(b)}
+ const sources=document.createElement('article');sources.textContent='Источники трафика';for(const tag of p.sources){const line=document.createElement('p');line.textContent=tag;sources.append(line)}root.append(sources);
+ const audit=document.createElement('article');audit.textContent='Журнал изменений';for(const e of p.audit){const line=document.createElement('p');line.textContent=e.created+' UTC · '+e.action;audit.append(line)}root.append(audit);
+}
 function renderClient(p){
  const root=$('content'),a=document.createElement('article');
  const title=document.createElement('strong');title.textContent='Доступ и подтверждённые пополнения';a.append(title);
