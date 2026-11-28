@@ -24,7 +24,7 @@ LABELS = {"start": "Перешёл в бота (/start)", "registration": "За�
           "first_deposit": "Первый депозит", "repeat_deposit": "Повторный депозит",
           "credit": "Начисление админом", "debit": "Списание админом", "reset": "Смена аккаунта"}
 MENU = {"keyboard": [["📊 Статистика", "📋 Журнал"], ["👥 Пользователи", "🔎 Поиск"],
-                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер", "💻 Ресурсы"], ["💾 Копии", "🔄 Перезапуски"], ["⚠️ Ошибки", "🎧 Поддержка"]], "resize_keyboard": True}
+                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер", "💻 Ресурсы"], ["💾 Копии", "🔄 Перезапуски"], ["⚠️ Ошибки", "🎧 Поддержка"], ["💬 Чат поддержки"]], "resize_keyboard": True}
 PAGE = 12
 
 
@@ -193,6 +193,15 @@ def run():
                         msg = {"chat":{"type":"private","id":admin},"from":{"id":admin},"text":callback.get("data","")}
                     if msg.get("chat",{}).get("type")=="private" and msg["chat"]["id"]==admin and msg.get("from",{}).get("id")==admin:
                         command = msg.get("text","").strip()
+                        if command in ("💬 Чат поддержки","/support_app"):
+                            domain=os.environ.get("DOMAIN","")
+                            if domain:
+                                api(token,"sendMessage",chat_id=admin,text="GOLDEN KEF Support",reply_markup={"inline_keyboard":[[{"text":"Открыть панель поддержки","web_app":{"url":"https://"+domain+"/support/admin"}}]]})
+                            else:
+                                api(token,"sendMessage",chat_id=admin,text="DOMAIN не настроен.")
+                            state.execute("UPDATE settings SET offset=? WHERE id=1",(update["update_id"]+1,))
+                            state.commit()
+                            continue
                         selected = state.execute("SELECT ticket FROM support_state WHERE id=1").fetchone()[0]
                         match = re.fullmatch(r"/reply_(\d{1,18})",command)
                         if match:
@@ -233,7 +242,7 @@ def run():
                     if not support.web_claim(mid):
                         continue
                     try:
-                        api(token,"sendMessage",chat_id=admin,text=f"🎧 Новое сообщение в Mini App поддержки · №{ticket} · /user_{uid}\\nОткрой поддержку в основном боте.")
+                        api(token,"sendMessage",chat_id=admin,text=f"🎧 Новое сообщение в Mini App поддержки · №{ticket} · /user_{uid}",**({"reply_markup":{"inline_keyboard":[[{"text":"Открыть чат","web_app":{"url":"https://"+os.environ["DOMAIN"]+"/support/admin?ticket="+str(ticket)}}]]}} if os.environ.get("DOMAIN") else {}))
                     except HTTPError as error:
                         support.web_mark(mid,0 if error.code==429 else -1)
                     except (URLError,TimeoutError,OSError):
