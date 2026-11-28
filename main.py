@@ -85,6 +85,7 @@ def dashboard(x_telegram: str = Header('')):
     except (OSError, ValueError):
         raise HTTPException(503, 'Round feed unavailable')
     result = {key: view[key] for key in ('rounds', 'average', 'signal')}
+    result['chart_rounds'] = view.get('chart_rounds', view['rounds'])
     result['highs'] = view.get('highs')
     result['simulation'] = view.get('simulation')
     result['active'] = profile['active']
