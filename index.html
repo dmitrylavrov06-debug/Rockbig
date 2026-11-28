@@ -39,8 +39,8 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 @keyframes unlockGlow{50%{background-position:100% center;box-shadow:0 4px 28px #ffa43e85}}
 @media(prefers-reduced-motion:reduce){#unlock{animation:none}}
 .masked-trades{position:relative}.masked-trades::before{content:"";display:block;height:74px;filter:blur(5px);background:repeating-linear-gradient(0deg,transparent 0 12px,#97896055 13px 17px,transparent 18px 27px);max-width:80%}.masked-trades::after{content:attr(aria-label);position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:#ffe49c}
-.outcome{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;width:min(92vw,430px);padding:16px 44px 14px 18px;border:1px solid #8c7339;border-radius:18px;background:#211e16;box-shadow:0 6px 36px #0009;animation:toastIn .25s ease-out}
-.outcome small,.outcome strong{display:block}.outcome strong{margin:4px 0 8px}.outcome .dismiss{position:absolute;right:4px;top:4px;background:none;border:0;min-width:40px}.outcome button[type=submit]{color:#211700;background:#ffda74;font-weight:700}
+.outcome{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;width:min(calc(100vw - 24px),490px);max-height:80vh;overflow:auto;padding:30px 24px 22px;text-align:center;border:1px solid #bf9849;border-radius:24px;background:radial-gradient(ellipse at top,#47351b,#211c13 65%);box-shadow:0 12px 48px #000b;animation:toastIn .32s ease-out}
+.outcome small,.outcome strong{display:block}.outcome strong{margin:8px 0 16px;color:#ffdc80;font-size:clamp(36px,10vw,56px);line-height:1.1;font-variant-numeric:tabular-nums}.outcome .dismiss{position:absolute;right:2px;top:2px;background:none;border:0;width:44px;height:44px}.outcome button[type=submit]{width:100%;min-height:48px;color:#211700;background:linear-gradient(110deg,#ffdc80,#efb747);font-weight:800}.outcome .access-terms{margin-top:8px}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 </style></head>
 <body><main>
@@ -72,7 +72,7 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 <section class="card"><h2>Крупнейший выигрыш за день</h2><div id="bestWin"></div></section>
 <section class="card"><h2>Рекорд за всё время</h2><div id="allRecord"></div></section></div></div>
 <section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
-<aside class="outcome" id="outcome" hidden><button type="button" class="dismiss" id="dismissOutcome" aria-label="Закрыть">×</button><div role="status"><small>Итог сигнала · модельная ставка</small><strong id="outcomeText"></strong></div><button id="outcomeAccess" type="submit" form="partner">Получить доступ ↗</button></aside>
+<aside class="outcome" id="outcome" hidden><button type="button" class="dismiss" id="dismissOutcome" aria-label="Закрыть">×</button><div role="status"><small>Выигрыш по модельной ставке</small><strong id="outcomeText"></strong></div><button id="outcomeAccess" type="submit" form="partner">Получить доступ ↗</button><small class="access-terms">Первый депозит от 20 USD по ссылке</small></aside>
 </main>
 <script>
 const tg=window.Telegram?.WebApp;
@@ -172,9 +172,8 @@ function updateOutcome(data){
  if(id===prev)return;
  hideOutcome();
  const outcome=data.signal_outcome;
- if(!prev||!id||outcome?.id!==id||!Number.isSafeInteger(outcome.net))return;
- byId('outcomeText').textContent=outcome.net>0?'Ты мог бы заработать '+money(outcome.net)+' на этом сигнале.':
- outcome.net<0?'Ты мог бы потерять '+money(-outcome.net)+' на этом сигнале.':'Этот сигнал закрылся в ноль.';
+ if(!prev||!id||outcome?.id!==id||!Number.isSafeInteger(outcome.net)||outcome.net<=0)return;
+ byId('outcomeText').textContent='+'+money(outcome.net);
  byId('outcome').hidden=false;
  outcomeTimer=setTimeout(hideOutcome,6500);
 }
