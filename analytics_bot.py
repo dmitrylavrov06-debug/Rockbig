@@ -184,9 +184,13 @@ def run():
         while True:
             try:
                 offset, live = state.execute("SELECT offset,live FROM settings WHERE id=1").fetchone()
-                updates = api(token,"getUpdates",offset=offset,timeout=3,allowed_updates=["message"])
+                updates = api(token,"getUpdates",offset=offset,timeout=3,allowed_updates=["message","callback_query"])
                 for update in updates:
+                    callback = update.get("callback_query")
                     msg = update.get("message",{})
+                    if callback and callback.get("from",{}).get("id")==admin and callback.get("message",{}).get("chat",{}).get("id")==admin:
+                        api(token,"answerCallbackQuery",callback_query_id=callback["id"])
+                        msg = {"chat":{"type":"private","id":admin},"from":{"id":admin},"text":callback.get("data","")}
                     if msg.get("chat",{}).get("type")=="private" and msg["chat"]["id"]==admin and msg.get("from",{}).get("id")==admin:
                         command = msg.get("text","").strip()
                         selected = state.execute("SELECT ticket FROM support_state WHERE id=1").fetchone()[0]
@@ -220,13 +224,16 @@ def run():
                                     answer = "Эфир выключен. Журнал продолжает записываться."
                                 else:
                                     answer = report(c,command)
-                        api(token,"sendMessage",chat_id=admin,text=answer,reply_markup=MENU)
+                        detail = re.fullmatch(r"/ticket_(\d{1,18})",command)
+                        markup = support.actions(int(detail[1])) if detail else None
+                        api(token,"sendMessage",chat_id=admin,text=answer,reply_markup=markup or MENU)
                     state.execute("UPDATE settings SET offset=?,live=? WHERE id=1",(update["update_id"]+1,live))
                     state.commit()
                 for ticket,uid,body in support.pending("notice"):
-                    support.mark(ticket,"notice")
+                    if not support.claim_notice(ticket):
+                        continue
                     try:
-                        api(token,"sendMessage",chat_id=admin,text=f"🎧 Новое обращение №{ticket} · /user_{uid}\n\n{body}\n\n/ticket_{ticket}\n/reply_{ticket}")
+                        api(token,"sendMessage",chat_id=admin,text=f"🎧 Новое обращение №{ticket} · /user_{uid}\n\n{body}\n\n/ticket_{ticket}",reply_markup=support.actions(ticket))
                     except HTTPError:
                         support.mark(ticket,"notice",0)
                         raise
