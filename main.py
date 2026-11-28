@@ -141,6 +141,7 @@ def support_db():
         c.execute("CREATE TABLE IF NOT EXISTS support_chat(id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, closed INTEGER DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP)")
         c.execute("CREATE TABLE IF NOT EXISTS support_message(id INTEGER PRIMARY KEY, chat INTEGER NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)")
         c.execute("CREATE INDEX IF NOT EXISTS support_message_chat ON support_message(chat,id)")
+        c.execute("CREATE TABLE IF NOT EXISTS support_notice(message INTEGER PRIMARY KEY, status INTEGER DEFAULT 0)")
         yield c
         c.commit()
     finally:
@@ -170,7 +171,8 @@ def support_create(body:SupportText,x_telegram:str=Header('')):
         c.execute('BEGIN IMMEDIATE')
         if c.execute("SELECT count(*) FROM support_chat WHERE uid=? AND created>=datetime('now','-1 hour')",(uid,)).fetchone()[0]>=5: raise HTTPException(429)
         ticket=c.execute('INSERT INTO support_chat(uid) VALUES(?)',(uid,)).lastrowid
-        c.execute("INSERT INTO support_message(chat,sender,body) VALUES(?,'user',?)",(ticket,value))
+        mid=c.execute("INSERT INTO support_message(chat,sender,body) VALUES(?,'user',?)",(ticket,value)).lastrowid
+        c.execute("INSERT INTO support_notice(message) VALUES(?)",(mid,))
     return {'id':ticket}
 
 def support_allowed(c,ticket,uid):
@@ -196,7 +198,8 @@ def support_send(ticket:int,body:SupportText,x_telegram:str=Header('')):
         if support_allowed(c,ticket,uid)['closed']: raise HTTPException(409)
         sender='admin' if uid==ADMIN else 'user'
         if c.execute("SELECT count(*) FROM support_message WHERE chat=? AND sender=? AND created>=datetime('now','-1 minute')",(ticket,sender)).fetchone()[0]>=20: raise HTTPException(429)
-        c.execute('INSERT INTO support_message(chat,sender,body) VALUES(?,?,?)',(ticket,sender,value))
+        mid=c.execute('INSERT INTO support_message(chat,sender,body) VALUES(?,?,?)',(ticket,sender,value)).lastrowid
+        c.execute('INSERT INTO support_notice(message) VALUES(?)',(mid,))
     return {'ok':True}
 
 @app.post('/api/support/chats/{ticket}/close')
