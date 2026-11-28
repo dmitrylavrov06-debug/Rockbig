@@ -2,6 +2,7 @@
 from datetime import datetime
 import json
 import os
+import secrets
 import sqlite3
 import time
 from contextlib import closing
@@ -13,7 +14,8 @@ OUT = Path("/var/lib/luckyjet-history/round-view.json")
 
 
 METHOD = "weighted_recent_v1"
-HIGH_TARGETS = (60, 100, 150, 200)
+HIGH_MIN_CENTS = 6000
+HIGH_MAX_CENTS = 20000
 HIGH_INTERVAL = 20
 
 
@@ -158,13 +160,13 @@ def update(db, previous):
         return sum(recent[:size]) / (100 * size) if len(recent) >= size else None
 
     rare = None
-    if count >= 100 and count % HIGH_INTERVAL == 0:
+    if count and count % HIGH_INTERVAL == 0:
         # Keep an already published ordinary target on a mid-round deployment.
-        advanced = previous is not None and count > previous["average"]["count"]
+        advanced = previous is None or count > previous["average"]["count"]
         prior_rare = previous and previous["average"].get("rare")
         if advanced or prior_rare:
-            target = HIGH_TARGETS[((count - 100) // HIGH_INTERVAL) % len(HIGH_TARGETS)]
-            pick = target * 100
+            pick = (HIGH_MIN_CENTS + secrets.randbelow(HIGH_MAX_CENTS - HIGH_MIN_CENTS + 1)
+                    if advanced else previous["pick_cents"])
             rare = dict(hits=sum(v >= pick for v in recent), sample=len(recent))
     simulation = simulate(previous, count - (previous["average"]["count"] if previous else 0),
                           rows, pick, latest, time.time())
