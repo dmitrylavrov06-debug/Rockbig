@@ -7,7 +7,7 @@ exec 9>/run/lock/luckyjet-update.lock
 flock -n 9 || { echo "Another update is running"; exit 1; }
 git diff --quiet && git diff --cached --quiet || { echo "Local tracked changes; aborting"; exit 1; }
 git pull --ff-only
-python3 -m py_compile ./*.py scripts/monitor-history.py scripts/backup-databases.py scripts/publish-round-view.py
+bash scripts/preflight.sh
 sources=(bot.py admin_history.py partner.py support.py telegram_panel.py analytics_bot.py admin_technical.py server_health.py main.py index.html assets/golden-kef.webp assets/onboarding/welcome.jpg assets/onboarding/registration.jpg assets/onboarding/deposit.jpg assets/onboarding/access.jpg scripts/monitor-history.py server_health.py scripts/backup-databases.py scripts/publish-round-view.py)
 targets=(/opt/luckyjet/bot.py /opt/luckyjet/admin_history.py /opt/luckyjet/partner.py /opt/luckyjet/support.py /opt/luckyjet/telegram_panel.py /opt/luckyjet/analytics_bot.py /opt/luckyjet/admin_technical.py /opt/luckyjet/server_health.py /opt/luckyjet/main.py /opt/luckyjet/index.html /opt/luckyjet/assets/golden-kef.webp /opt/luckyjet/assets/onboarding/welcome.jpg /opt/luckyjet/assets/onboarding/registration.jpg /opt/luckyjet/assets/onboarding/deposit.jpg /opt/luckyjet/assets/onboarding/access.jpg /opt/luckyjet-monitor/monitor-history.py /opt/luckyjet-monitor/server_health.py /opt/luckyjet-monitor/backup-databases.py /opt/jet-monitor/publish-round-view.py)
 owners=(bot bot 'bot web analytics' 'bot analytics' bot analytics analytics analytics web web web bot bot bot bot monitor monitor '' round-view)
@@ -49,6 +49,9 @@ sleep 8
 for unit in "${!restart[@]}"; do systemctl is-active --quiet "$unit"; done
 if [[ -v 'restart[luckyjet-web.service]' ]]; then
   curl --max-time 10 -fsS http://127.0.0.1:8765/openapi.json | python3 -c 'import json,sys; assert "/api/dashboard" in json.load(sys.stdin)["paths"]'
+fi
+if [[ -v 'restart[luckyjet-web.service]' ]]; then
+  bash scripts/check-admin.sh
 fi
 trap - ERR
 echo "Update complete. Previous files: $backup"
