@@ -85,6 +85,11 @@ def initialize():
             CREATE TABLE IF NOT EXISTS first_deposit_receipts(
                 uid INTEGER PRIMARY KEY, click_id TEXT NOT NULL, amount TEXT, currency TEXT
             );
+            CREATE TABLE IF NOT EXISTS admin_credits(
+                token TEXT PRIMARY KEY, uid INTEGER NOT NULL, cents INTEGER NOT NULL CHECK(cents>0),
+                admin_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS admin_credits_uid ON admin_credits(uid);
             CREATE TABLE IF NOT EXISTS repeat_deposits(
                 transaction_id TEXT PRIMARY KEY, uid INTEGER NOT NULL, cents INTEGER NOT NULL
             );
@@ -231,3 +236,51 @@ def finish_notice(notice_id, retry=0):
             conn.execute("UPDATE partner_notices SET retry_at=strftime('%s','now')+? WHERE id=?", (retry, notice_id))
         else:
             conn.execute("DELETE FROM partner_notices WHERE id=?", (notice_id,))
+
+
+def credit_balance(conn, uid):
+    return conn.execute("SELECT COALESCE(SUM(cents),0) FROM admin_credits WHERE uid=?", (uid,)).fetchone()[0]
+
+
+def find_account(query):
+    query = query.strip()
+    if query.startswith("https://"):
+        try:
+            query = dict(parse_qsl(urlsplit(query).query)).get("sub1", "")
+        except ValueError:
+            return None
+    with closing(sqlite3.connect(DB)) as conn:
+        if re.fullmatch(r"[0-9a-fA-F]{32}", query):
+            row = conn.execute("SELECT uid FROM acquisition_clicks WHERE id=?", (query.lower(),)).fetchone()
+            if row is None:
+                return None
+            uid = row[0]
+        elif re.fullmatch(r"[1-9][0-9]{0,18}", query) and int(query) < 2**63:
+            uid = int(query)
+        else:
+            return None
+        account = conn.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()
+        if account is None:
+            return None
+        registered, deposits, _ = progress(conn, uid)
+        return uid, bool(account[0]), registered, deposits, credit_balance(conn, uid)
+
+
+def add_credit(uid, cents, token, admin_id):
+    if type(cents) is not int or not 0 < cents <= 99999999999:
+        raise ValueError("Invalid credit")
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not conn.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
+            raise ValueError("Unknown user")
+        added = conn.execute("""INSERT INTO admin_credits(token,uid,cents,admin_id) VALUES (?,?,?,?)
+                                ON CONFLICT(token) DO NOTHING""", (token, uid, cents, admin_id))
+        balance = credit_balance(conn, uid)
+        if added.rowcount:
+            conn.execute("INSERT INTO partner_notices(uid,message) VALUES (?,?)",
+                         (uid, f"На внутренний баланс бота начислено {usd(cents)}. Баланс: {usd(balance)}."))
+        return balance
+
+
+def usd(cents):
+    return f"{cents // 100},{cents % 100:02d} $"

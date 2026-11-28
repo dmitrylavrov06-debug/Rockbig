@@ -33,6 +33,7 @@ def keyboard(label, action):
 
 def menu():
     return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Найти пользователя", callback_data="wallet:search")],
         [InlineKeyboardButton(text="Заменить зеркало", callback_data="lj:replace")],
         [InlineKeyboardButton(text="Партнёрская ссылка", callback_data="lj:partner")],
         [InlineKeyboardButton(text="Воронка по источникам", callback_data="src:page:0")],
@@ -66,6 +67,74 @@ def validate_url(text):
     except ValueError:
         return None
     return host
+
+
+@router.message(Command("balance"))
+async def own_balance(message):
+    if message.chat.type == "private" and message.from_user:
+        account = partner.find_account(str(message.from_user.id))
+        await message.answer("Внутренний баланс бота: " + partner.usd(account[4] if account else 0))
+
+
+@router.callback_query(F.data.startswith("wallet:"))
+async def wallet_action(callback):
+    if callback.from_user.id != admin_id or callback.message.chat.type != "private":
+        await callback.answer("Только для администратора.", show_alert=True)
+        return
+    action = callback.data.split(":")
+    if action == ["wallet", "search"]:
+        pending.clear()
+        pending["account_search"] = True
+        await callback.answer()
+        await callback.message.answer("Введи Telegram ID, sub1 или ссылку с sub1. Отмена — /admin.")
+    elif len(action) == 3 and action[1] == "amount":
+        pending.clear()
+        pending["account_uid"] = int(action[2])
+        await callback.answer()
+        await callback.message.answer(f"Сколько USD начислить пользователю {action[2]}? Отмена — /admin.")
+    elif len(action) == 3 and action[1] == "confirm":
+        credit = pending.get("credit")
+        if not credit or credit[2] != action[2]:
+            await callback.answer("Подтверждение уже использовано или отменено.", show_alert=True)
+            return
+        uid, cents, token = credit
+        balance = partner.add_credit(uid, cents, token, admin_id)
+        pending.clear()
+        await callback.answer("Начислено")
+        await callback.message.answer(f"Telegram ID {uid} · Начислено {partner.usd(cents)}. "
+                                      f"Внутренний баланс: {partner.usd(balance)}.", reply_markup=menu())
+
+
+@router.message(lambda m: admin_message(m) and pending.get("account_search") and m.text and not m.text.startswith("/"))
+async def find_wallet(message):
+    account = partner.find_account(message.text)
+    if not account:
+        await message.answer("Пользователь не найден. Проверь Telegram ID или sub1 и попробуй ещё раз.")
+        return
+    pending.clear()
+    uid, active, registered, deposits, balance = account
+    await message.answer(f"Telegram ID: {uid}\nРегистрация: {'подтверждена' if registered else 'ожидается'}"
+                         f"\nДоступ: {'открыт' if active else 'закрыт'}\nПартнёрские депозиты: {deposits:.2f} $"
+                         f"\nВнутренний баланс: {partner.usd(balance)}",
+                         reply_markup=keyboard("Начислить баланс", f"wallet:amount:{uid}"))
+
+
+@router.message(lambda m: admin_message(m) and pending.get("account_uid") and m.text and not m.text.startswith("/"))
+async def prepare_credit(message):
+    amount = message.text.strip().replace(",", ".")
+    if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", amount):
+        await message.answer("Введи положительную сумму в USD с точностью до цента, например 12,50.")
+        return
+    dollars, _, fraction = amount.partition(".")
+    cents = int(dollars) * 100 + int(fraction.ljust(2, "0"))
+    if not cents:
+        await message.answer("Сумма должна быть больше нуля.")
+        return
+    uid = pending.pop("account_uid")
+    token = secrets.token_hex(12)
+    pending["credit"] = (uid, cents, token)
+    await message.answer(f"Начислить {partner.usd(cents)} на внутренний баланс Telegram ID {uid}? Отмена — /admin.",
+                         reply_markup=keyboard("Подтвердить начисление", "wallet:confirm:" + token))
 
 
 @router.message(Command("postbacks"))
