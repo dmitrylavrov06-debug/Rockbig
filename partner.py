@@ -454,25 +454,27 @@ def profile_name(uid):
         return profile_label(*row) if row else ""
 
 
-def can_restart_registration(conn, uid, click_id):
+def registration_reset_label(conn, uid, click_id):
     linked = conn.execute("""SELECT 1 FROM acquisition_clicks c JOIN users u ON u.id=c.uid
         WHERE c.id=? AND c.uid=? AND u.active=0 AND NOT EXISTS
         (SELECT 1 FROM retired_clicks r WHERE r.id=c.id)""", (click_id, uid)).fetchone()
     if not linked:
-        return False
+        return None
     registered, total, paid = access_progress(conn, uid)
-    return registered and paid and total < 20
+    if registered and total < 20:
+        return "Потерял аккаунт" if paid else "↩ Зарегистрировать новый аккаунт"
+    return None
 
 
-def recovery_available(uid, click_id):
+def recovery_button_label(uid, click_id):
     with closing(sqlite3.connect(DB)) as conn:
-        return can_restart_registration(conn, uid, click_id)
+        return registration_reset_label(conn, uid, click_id)
 
 
 def request_registration_reset(uid, click_id):
     with closing(sqlite3.connect(DB)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
-        if not can_restart_registration(conn, uid, click_id):
+        if not registration_reset_label(conn, uid, click_id):
             return None
         token = secrets.token_hex(12)
         conn.execute("INSERT OR REPLACE INTO registration_resets VALUES (?,?,?)", (uid, token, click_id))
@@ -488,7 +490,7 @@ def resolve_registration_reset(uid, token, confirm):
         conn.execute("DELETE FROM registration_resets WHERE uid=?", (uid,))
         if not confirm:
             return True
-        if not can_restart_registration(conn, uid, row[0]):
+        if not registration_reset_label(conn, uid, row[0]):
             return False
         url_row = conn.execute("SELECT v FROM settings WHERE k='partner_url'").fetchone()
         if not url_row or not valid_url(url_row[0]):

@@ -439,8 +439,9 @@ async def send_invitation(message):
 
 
 def add_recovery_button(rows, uid, click_id):
-    if partner.recovery_available(uid, click_id):
-        rows.append([InlineKeyboardButton(text="Потерял аккаунт", callback_data="recover:ask:" + click_id)])
+    label = partner.recovery_button_label(uid, click_id)
+    if label:
+        rows.append([InlineKeyboardButton(text=label, callback_data="recover:ask:" + click_id)])
 
 
 @router.callback_query(F.data.startswith("recover:"))
