@@ -42,7 +42,7 @@ li:first-child{color:#ffdf79;background:#423614;outline:1px solid #856b28}#notic
 <nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true">Сигнал</button><button id="simTab" aria-pressed="false">Баланс Робота</button><button id="recordsTab" aria-pressed="false">Рекорды</button></nav>
 <div id="live">
 <section class="card hero"><div class="portrait" aria-hidden="true"></div>
-<h1>Сигнал на следующий раунд</h1><p class="number" id="point">—</p><p class="note" id="hint"></p></section>
+<h1>Сигнал на следующий раунд</h1><p class="number" id="point">—</p></section>
 <div id="liveGameLink"><form id="partner" class="partner" method="post" action="/api/partner/open" target="_blank" rel="noopener noreferrer" hidden>
 <input type="hidden" name="telegram"><input type="hidden" name="url">
 <button type="submit">Открыть Игру ↗</button></form></div>
@@ -152,8 +152,6 @@ function render(data){
  partnerForm.elements.telegram.value=tg.initData;
  const rows=data.rounds||[], avg=data.average, id=rows[0]?.[0];
  byId('point').textContent=Number.isFinite(data.signal)?coefficient(data.signal):'—';
- const stale=Date.now()-Date.parse(avg?.latest)>900000;
- byId('hint').textContent=!id?'Ждём первый записанный раунд.':stale?'Нет новых раундов более 15 минут. Показан последний расчёт.':avg?.rare?'Высокая цель · достигнута в '+avg.rare.hits+' из '+avg.rare.sample+' прошлых раундов. Выбирается по расписанию.':'';
  byId('mean').textContent=avg?.count?coefficient(avg.mean):'—';
  byId('mean100').textContent=Number.isFinite(avg?.last100)?coefficient(avg.last100):'—';
  byId('mean10').textContent=Number.isFinite(avg?.last10)?coefficient(avg.last10):'—';
