@@ -44,11 +44,41 @@ async def main():
   import partner
   if m.chat.type == "private":
    partner.visit(m.from_user.id, start_tag=(m.text or "").partition(" ")[2].strip())
+   await m.answer('Связаться с поддержкой: /support')
    from admin_history import send_invitation
    if await send_invitation(m):
     return
   await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
+ import support
+ from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
+ @dp.message(Command("support"))
+ async def helpdesk(m:Message):
+  if m.chat.type != "private" or not m.from_user:
+   return
+  body=(m.text or "").partition(" ")[2].strip()
+  if not body or len(body)>1200:
+   await m.answer("🎧 Поддержка\nОтправьте /support и текст обращения (до 1200 символов). Не отправляйте пароли, коды или данные карт.")
+   return
+  ticket=await asyncio.to_thread(support.submit,m.from_user.id,body)
+  await m.answer(f"Обращение №{ticket} принято. Ответ придёт сюда." if ticket else "Лимит обращений: 5 в час. Попробуйте позже.")
+ async def deliver():
+  while True:
+   try:
+    for ticket,uid,body in await asyncio.to_thread(support.pending,"reply"):
+     try:
+      await bot.send_message(uid,f"🎧 Ответ поддержки · №{ticket}\n\n{body}")
+     except (TelegramForbiddenError,TelegramBadRequest):
+      await asyncio.to_thread(support.mark,ticket,"reply",-1)
+     else:
+      await asyncio.to_thread(support.mark,ticket,"reply")
+   except Exception as exc:
+    logging.warning("Support delivery error: %s",type(exc).__name__)
+   await asyncio.sleep(5)
  from admin_history import install
  install(dp, bot)
- await dp.start_polling(bot)
+ task=asyncio.create_task(deliver())
+ try:
+  await dp.start_polling(bot)
+ finally:
+  task.cancel()
 asyncio.run(main())
