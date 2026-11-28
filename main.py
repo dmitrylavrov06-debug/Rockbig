@@ -15,9 +15,11 @@ def auth(raw):
  try:
   d=dict(parse_qsl(raw,strict_parsing=True)); sig=d.pop('hash'); msg='\n'.join(f'{k}={v}' for k,v in sorted(d.items())); key=hmac.digest(b'WebAppData',TOKEN.encode(),'sha256'); 
   if not hmac.compare_digest(sig,hmac.new(key,msg.encode(),hashlib.sha256).hexdigest()) or not 0<=time.time()-int(d['auth_date'])<86400: raise ValueError('Invalid signature or timestamp')
-  uid=int(json.loads(d['user'])['id'])
+  profile=json.loads(d['user']); uid=int(profile['id'])
  except Exception: raise HTTPException(401,'Invalid Telegram authorization')
- with db() as c: c.execute('INSERT OR IGNORE INTO users(id) VALUES (?)',(uid,))
+ with db() as c:
+  c.execute('INSERT OR IGNORE INTO users(id) VALUES (?)',(uid,))
+  partner.save_profile(c,uid,' '.join(x for x in (profile.get('first_name'),profile.get('last_name')) if x),profile.get('username'))
  return uid
 @app.get('/',response_class=HTMLResponse)
 def home(): return Path('/opt/luckyjet/index.html').read_text()
@@ -29,7 +31,7 @@ def me(x_telegram: str=Header('')):
 @app.get('/api/users')
 def users(x_telegram:str=Header('')):
  if auth(x_telegram)!=ADMIN: raise HTTPException(403)
- with db() as c: return [{'id':i,'active':bool(a)} for i,a in c.execute('SELECT id,active FROM users ORDER BY id LIMIT 500')]
+ with db() as c: return [{'id':i,'active':bool(a),'name':partner.profile_label(n,u)} for i,a,n,u in c.execute('SELECT id,active,display_name,username FROM users LEFT JOIN telegram_profiles ON uid=id ORDER BY id LIMIT 500')]
 class Access(BaseModel):
  id:int
  active:bool

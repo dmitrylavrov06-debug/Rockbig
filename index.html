@@ -222,8 +222,9 @@ function render(data){
 async function showAdmin(){
  const users=await api('users');
  byId('users').replaceChildren(...users.map(u=>{
-  const row=document.createElement('div'), b=document.createElement('button');
-  row.className='between adminRow';row.append('ID '+u.id,b);b.textContent=u.active?'Отозвать доступ':'Активировать';
+  const row=document.createElement('details'), name=document.createElement('summary'), b=document.createElement('button');
+  name.textContent=u.name||'Имя недоступно';
+  row.className='adminRow';row.append(name,'Telegram ID: '+u.id+' ',b);b.textContent=u.active?'Отозвать доступ':'Активировать';
   b.onclick=async()=>{b.disabled=true;try{await api('access',{id:u.id,active:!u.active});await showAdmin()}catch{byId('notice').textContent='Не удалось изменить доступ.';b.disabled=false}};return row;
  }));
  byId('admin').hidden=false;

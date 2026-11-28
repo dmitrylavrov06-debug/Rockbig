@@ -85,6 +85,14 @@ def initialize():
             CREATE TABLE IF NOT EXISTS first_deposit_receipts(
                 uid INTEGER PRIMARY KEY, click_id TEXT NOT NULL, amount TEXT, currency TEXT
             );
+            CREATE TABLE IF NOT EXISTS telegram_profiles(
+                uid INTEGER PRIMARY KEY, display_name TEXT NOT NULL, username TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS admin_debits(
+                token TEXT PRIMARY KEY, uid INTEGER NOT NULL, cents INTEGER NOT NULL CHECK(cents>0),
+                admin_id INTEGER NOT NULL, deposit_target INTEGER NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS admin_debits_uid ON admin_debits(uid);
             CREATE TABLE IF NOT EXISTS admin_credits(
                 token TEXT PRIMARY KEY, uid INTEGER NOT NULL, cents INTEGER NOT NULL CHECK(cents>0),
                 admin_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -146,20 +154,29 @@ def progress(conn, uid):
     return bool(registered), total, bool(first and first[0] is not None or repeats is not None)
 
 
+def access_progress(conn, uid):
+    registered, deposits, paid = progress(conn, uid)
+    row = conn.execute("SELECT deposit_target FROM admin_debits WHERE uid=? ORDER BY rowid DESC LIMIT 1",
+                       (uid,)).fetchone()
+    if row:
+        return registered, max(Decimal(0), 20 + deposits - Decimal(row[0]) / 100), True
+    return registered, deposits, paid
+
+
 def stage_text(registered, total, paid):
     if not registered:
         return "🚀 Добро пожаловать в GOLDEN KEF!\n\nУ каждого раунда Lucky Jet своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.\n\nНачни с регистрации по своей ссылке. Когда партнёр подтвердит аккаунт, ты получишь сообщение в Telegram."
     if not paid:
         return "✅ Регистрация подтверждена!\n\nТвой игровой аккаунт связан с ботом. Следующий шаг — пополнение. Открой свой аккаунт по кнопке ниже. Я сообщу, когда платёж будет учтён."
     if total < 20:
-        return (f"💳 Пополнение учтено: {total:.2f} $ из 20 $.\n\nДо открытия сигналов осталось {20-total:.2f} $. "
+        return (f"💳 Для доступа учтено: {total:.2f} $ из 20 $.\n\nДо открытия сигналов осталось {20-total:.2f} $. "
                 "Пополнения складываются. Когда общая сумма достигнет 20 $, кнопка сигналов придёт в Telegram.")
     return "Пополнения подтверждены."
 
 
 def stage(uid):
     with closing(sqlite3.connect(DB)) as conn:
-        registered, total, paid = progress(conn, uid)
+        registered, total, paid = access_progress(conn, uid)
     return {"registered": registered, "text": stage_text(registered, total, paid)}
 
 
@@ -172,7 +189,7 @@ def invitation(uid):
         active, = conn.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()
         if active:
             return None
-        registered, total, paid = progress(conn, uid)
+        registered, total, paid = access_progress(conn, uid)
         click_id = secrets.token_hex(16)
         conn.execute("INSERT INTO acquisition_clicks VALUES (?,?)", (click_id, uid))
         return stage_text(registered, total, paid), ("💳 Открыть мой аккаунт" if registered else "🚀 Зарегистрироваться"), tracked_url(url, click_id)
@@ -185,7 +202,7 @@ def conversion(click_id, event, amount=None, currency=None, transaction_id=None)
         if row is None:
             return False
         uid = row[0]
-        registered, old_total, was_paid = progress(conn, uid)
+        registered, old_total, was_paid = access_progress(conn, uid)
         if event == "registration":
             if registered:
                 return True
@@ -210,7 +227,7 @@ def conversion(click_id, event, amount=None, currency=None, transaction_id=None)
                             ON CONFLICT(uid) DO UPDATE SET amount=excluded.amount,currency=excluded.currency""",
                          (uid, click_id, str(amount) if amount is not None else None, code))
             conn.execute("UPDATE acquisition SET deposited=1 WHERE uid=?", (uid,))
-        registered, total, paid = progress(conn, uid)
+        registered, total, paid = access_progress(conn, uid)
         if not registered:
             return True
         def notify(message, action=None):
@@ -243,7 +260,12 @@ def finish_notice(notice_id, retry=0):
 
 
 def credit_balance(conn, uid):
-    return conn.execute("SELECT COALESCE(SUM(cents),0) FROM admin_credits WHERE uid=?", (uid,)).fetchone()[0]
+    _, deposits, _ = progress(conn, uid)
+    credits, debits = conn.execute("""SELECT
+        (SELECT COALESCE(SUM(cents),0) FROM admin_credits WHERE uid=?),
+        (SELECT COALESCE(SUM(cents),0) FROM admin_debits WHERE uid=?)""", (uid, uid)).fetchone()
+    return int(deposits * 100) + credits - debits
+
 
 
 def find_account(query):
@@ -321,3 +343,54 @@ def queue_broadcast(recipients, text):
 def has_access(uid):
     with closing(sqlite3.connect(DB)) as conn:
         return conn.execute("SELECT 1 FROM users WHERE id=? AND active=1", (uid,)).fetchone() is not None
+
+def debit_balance(uid, cents, token, admin_id):
+    if type(cents) is not int or not 0 < cents <= 99999999999:
+        raise ValueError("Некорректная сумма.")
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        balance = credit_balance(conn, uid)
+        if conn.execute("SELECT 1 FROM admin_debits WHERE token=?", (token,)).fetchone():
+            return balance
+        row = conn.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()
+        if not row or cents > balance:
+            raise ValueError(f"Недостаточно средств. Текущий баланс: {usd(balance)}.")
+        remaining = balance - cents
+        _, deposits, _ = progress(conn, uid)
+        previous = conn.execute("SELECT deposit_target FROM admin_debits WHERE uid=? ORDER BY rowid DESC LIMIT 1",
+                                (uid,)).fetchone()
+        target = int(deposits * 100) + 2000 - remaining
+        if not row[0]:
+            target = max(target, previous[0] if previous else 2000)
+        conn.execute("INSERT INTO admin_debits(token,uid,cents,admin_id,deposit_target) VALUES (?,?,?,?,?)",
+                     (token, uid, cents, admin_id, max(0,target)))
+        text = f"С внутреннего баланса бота списано {usd(cents)}. Остаток: {usd(remaining)}."
+        if remaining < 2000:
+            conn.execute("UPDATE users SET active=0 WHERE id=?", (uid,))
+            conn.execute("DELETE FROM partner_notices WHERE uid=? AND action='signals'", (uid,))
+            shortfall = max(0, target - int(deposits * 100))
+            text += f" Для доступа к сигналам нужно пополнить игровой аккаунт ещё на {usd(shortfall)}."
+        conn.execute("INSERT INTO partner_notices(uid,message) VALUES (?,?)", (uid, text))
+        return remaining
+
+
+def save_profile(conn, uid, name, username):
+    conn.execute("""INSERT INTO telegram_profiles VALUES (?,?,?)
+                    ON CONFLICT(uid) DO UPDATE SET display_name=excluded.display_name,username=excluded.username
+                    WHERE display_name!=excluded.display_name OR username!=excluded.username""",
+                 (uid, (name or "").strip(), username or ""))
+
+
+def remember_profile(uid, name, username):
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        save_profile(conn, uid, name, username)
+
+
+def profile_label(name, username):
+    return " · ".join(x for x in (name, "@"+username if username else "") if x)
+
+
+def profile_name(uid):
+    with closing(sqlite3.connect(DB)) as conn:
+        row = conn.execute("SELECT display_name,username FROM telegram_profiles WHERE uid=?", (uid,)).fetchone()
+        return profile_label(*row) if row else ""

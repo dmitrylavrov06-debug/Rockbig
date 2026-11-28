@@ -90,21 +90,28 @@ async def wallet_action(callback):
         pending["account_search"] = True
         await callback.answer()
         await callback.message.answer("Введи Telegram ID, sub1 или ссылку с sub1. Отмена — /admin.")
-    elif len(action) == 3 and action[1] == "amount":
+    elif len(action) == 3 and action[1] in ("amount", "debit"):
         pending.clear()
         pending["account_uid"] = int(action[2])
+        pending["debit"] = action[1] == "debit"
         await callback.answer()
-        await callback.message.answer(f"Сколько USD начислить пользователю {action[2]}? Отмена — /admin.")
+        await callback.message.answer(f"Telegram ID {action[2]}. Сколько USD {'списать' if action[1]=='debit' else 'начислить'}? Отмена — /admin.")
     elif len(action) == 3 and action[1] == "confirm":
         credit = pending.get("credit")
         if not credit or credit[2] != action[2]:
             await callback.answer("Подтверждение уже использовано или отменено.", show_alert=True)
             return
-        uid, cents, token = credit
-        balance = partner.add_credit(uid, cents, token, admin_id)
+        uid, cents, token, debit = credit
+        try:
+            balance = (partner.debit_balance if debit else partner.add_credit)(uid, cents, token, admin_id)
+        except ValueError as error:
+            pending.clear()
+            await callback.answer(str(error), show_alert=True)
+            return
+        operation = "Списано" if debit else "Начислено"
         pending.clear()
-        await callback.answer("Начислено")
-        await callback.message.answer(f"Telegram ID {uid} · Начислено {partner.usd(cents)}. "
+        await callback.answer(operation)
+        await callback.message.answer(f"Telegram ID {uid} · {operation} {partner.usd(cents)}. "
                                       f"Внутренний баланс: {partner.usd(balance)}.", reply_markup=menu())
 
 
@@ -120,11 +127,13 @@ async def find_wallet(message):
 
 async def account_card(message, account):
     uid, active, registered, deposits, balance = account
-    await message.answer(f"Telegram ID: {uid}\nРегистрация: {'подтверждена' if registered else 'ожидается'}"
+    name = partner.profile_name(uid) or "Пользователь Telegram"
+    await message.answer(f"{name}\nTelegram ID: {uid}\nРегистрация: {'подтверждена' if registered else 'ожидается'}"
                          f"\nДоступ: {'открыт' if active else 'закрыт'}\nПартнёрские депозиты: {deposits:.2f} $"
                          f"\nВнутренний баланс: {partner.usd(balance)}",
                          reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                              [InlineKeyboardButton(text="Начислить баланс", callback_data=f"wallet:amount:{uid}")],
+                             [InlineKeyboardButton(text="Списать баланс", callback_data=f"wallet:debit:{uid}")],
                              [InlineKeyboardButton(text="Закрыть доступ" if active else "Открыть доступ",
                                                    callback_data=f"aud:access:{uid}:{int(not active)}")],
                              [InlineKeyboardButton(text="Активные пользователи", callback_data="aud:list:0")]
@@ -144,9 +153,21 @@ async def prepare_credit(message):
         return
     uid = pending.pop("account_uid")
     token = secrets.token_hex(12)
-    pending["credit"] = (uid, cents, token)
-    await message.answer(f"Начислить {partner.usd(cents)} на внутренний баланс Telegram ID {uid}? Отмена — /admin.",
-                         reply_markup=keyboard("Подтвердить начисление", "wallet:confirm:" + token))
+    debit = pending.pop("debit", False)
+    operation = "Списать" if debit else "Начислить"
+    details = ""
+    if debit:
+        account = partner.find_account(str(uid))
+        if not account or account[4] < cents:
+            await message.answer("Сумма превышает остаток. Открой карточку и выбери другую сумму.")
+            return
+        remaining = account[4] - cents
+        details = f" Остаток составит {partner.usd(remaining)}."
+        if remaining < 2000:
+            details += " Доступ к сигналам будет закрыт."
+    pending["credit"] = (uid, cents, token, debit)
+    await message.answer(f"{operation} {partner.usd(cents)}? Telegram ID {uid}.{details} Отмена — /admin.",
+                         reply_markup=keyboard("Подтвердить " + ("списание" if debit else "начисление"), "wallet:confirm:" + token))
 
 
 @router.callback_query(F.data.startswith("aud:"))
@@ -177,7 +198,22 @@ async def manage_audience(callback):
     pending.clear()
     if action == "list":
         total, page, ids = partner.active_page(int(parts[2]))
-        rows = [[InlineKeyboardButton(text=f"ID {uid}", callback_data=f"aud:card:{uid}")] for uid in ids]
+        await callback.answer()
+        rows = []
+        lookup = True
+        for uid in ids:
+            label = partner.profile_name(uid)
+            if not label and lookup:
+                try:
+                    chat = await callback.bot.get_chat(uid)
+                    name = " ".join(x for x in (chat.first_name, chat.last_name) if x)
+                    partner.remember_profile(uid, name, chat.username)
+                    label = partner.profile_label(name, chat.username)
+                except TelegramRetryAfter:
+                    lookup = False
+                except (TelegramForbiddenError, TelegramBadRequest):
+                    pass
+            rows.append([InlineKeyboardButton(text=label or "Имя недоступно", callback_data=f"aud:card:{uid}")])
         nav = []
         if page:
             nav.append(InlineKeyboardButton(text="← Назад", callback_data=f"aud:list:{page-1}"))
@@ -187,7 +223,6 @@ async def manage_audience(callback):
             rows.append(nav)
         if ids:
             rows.append([InlineKeyboardButton(text="Рассылка всем активным", callback_data="aud:compose")])
-        await callback.answer()
         await message.answer(f"Активные пользователи: {total}" + (f" · Страница {page+1} из {(total+9)//10}" if ids else ""),
                              reply_markup=InlineKeyboardMarkup(inline_keyboard=rows) if rows else menu())
     elif action == "card":
@@ -374,6 +409,7 @@ def app_button(label):
 
 
 async def send_invitation(message):
+    partner.remember_profile(message.from_user.id, message.from_user.full_name, message.from_user.username)
     uid = message.from_user.id
     offer = partner.invitation(uid)
     if offer:
