@@ -421,7 +421,6 @@ async def send_invitation(message, persistent_menu=None):
         stage = "welcome" if text == partner.stage_text(False, 0, False) else "deposit"
         rows = [[InlineKeyboardButton(text=label, url=url)]]
         add_recovery_button(rows, uid, click_id)
-        rows.append([app_button("Посмотреть приложение")])
     else:
         account = partner.find_account(str(uid))
         if not account or not account[1]:
@@ -435,8 +434,6 @@ async def send_invitation(message, persistent_menu=None):
         stage = "access"
         text = "👋 С возвращением в GOLDEN KEF! Доступ открыт. Сигнал модели и последние раунды уже на одном экране."
         rows = [[app_button("🚀 Открыть сигналы")]]
-    if find_spec("telegram_panel") is not None:
-        rows.append([InlineKeyboardButton(text="Статистика раундов", callback_data="panel:home")])
     if persistent_menu is not None:
         await message.answer("👇", reply_markup=persistent_menu)
     await message.answer_photo(banner(stage), caption=text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
