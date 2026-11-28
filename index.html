@@ -275,7 +275,7 @@ function render(data){
  byId('mean100').textContent=Number.isFinite(avg?.last100)?coefficient(avg.last100):'—';
  byId('mean10').textContent=Number.isFinite(avg?.last10)?coefficient(avg.last10):'—';
  byId('sample').textContent=avg?.count?'По всей истории · '+avg.count.toLocaleString('ru-RU')+' раундов':'Пока нет статистики';
- chartRows=rows;drawRoundChart();
+ chartRows=data.chart_rounds||rows;drawRoundChart();
  const list=byId('rounds');
  if(id!==latestId||list.children.length!==rows.length){
   list.replaceChildren(...rows.map(([,v])=>{const item=document.createElement('li');item.textContent=coefficient(v);item.dataset.band=v<2?'low':v<10?'mid':'high';return item}));
