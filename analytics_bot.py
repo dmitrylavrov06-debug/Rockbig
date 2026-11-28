@@ -16,13 +16,14 @@ from zoneinfo import ZoneInfo
 
 import partner
 import server_health
+import admin_technical
 
 KYIV = ZoneInfo("Europe/Kyiv")
 LABELS = {"start": "Перешёл в бота (/start)", "registration": "Зарегистрирован",
           "first_deposit": "Первый депозит", "repeat_deposit": "Повторный депозит",
           "credit": "Начисление админом", "debit": "Списание админом", "reset": "Смена аккаунта"}
 MENU = {"keyboard": [["📊 Статистика", "📋 Журнал"], ["👥 Пользователи", "🔎 Поиск"],
-                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер"]], "resize_keyboard": True}
+                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер", "💻 Ресурсы"], ["💾 Копии", "🔄 Перезапуски"], ["⚠️ Ошибки"]], "resize_keyboard": True}
 PAGE = 12
 
 
@@ -185,18 +186,20 @@ def run():
                     msg = update.get("message",{})
                     if msg.get("chat",{}).get("type")=="private" and msg["chat"]["id"]==admin and msg.get("from",{}).get("id")==admin:
                         command = msg.get("text","").strip()
-                        with closing(database()) as c:
-                            if command in ("🛡 Сервер","/server"):
-                                answer = server_health.report()
-                            elif command in ("📡 Эфир","/live"):
-                                if live is None:
-                                    live = c.execute("SELECT coalesce(max(id),0) FROM user_events").fetchone()[0]
-                                answer = "Эфир включён. Новые события придут в этот чат."
-                            elif command in ("📵 Выключить эфир","/quiet"):
-                                live = None
-                                answer = "Эфир выключен. Журнал продолжает записываться."
-                            else:
-                                answer = report(c,command)
+                        technical = admin_technical.report(command)
+                        if technical is not None:
+                            answer = technical
+                        else:
+                            with closing(database()) as c:
+                                if command in ("📡 Эфир","/live"):
+                                    if live is None:
+                                        live = c.execute("SELECT coalesce(max(id),0) FROM user_events").fetchone()[0]
+                                    answer = "Эфир включён. Новые события придут в этот чат."
+                                elif command in ("📵 Выключить эфир","/quiet"):
+                                    live = None
+                                    answer = "Эфир выключен. Журнал продолжает записываться."
+                                else:
+                                    answer = report(c,command)
                         api(token,"sendMessage",chat_id=admin,text=answer,reply_markup=MENU)
                     state.execute("UPDATE settings SET offset=?,live=? WHERE id=1",(update["update_id"]+1,live))
                     state.commit()
