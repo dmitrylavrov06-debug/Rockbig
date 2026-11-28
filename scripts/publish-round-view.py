@@ -13,6 +13,8 @@ OUT = Path("/var/lib/luckyjet-history/round-view.json")
 
 
 METHOD = "weighted_recent_v1"
+HIGH_TARGETS = (60, 100, 150, 200)
+HIGH_INTERVAL = 50
 
 
 def weighted_signal(rows, upper):
@@ -155,6 +157,15 @@ def update(db, previous):
     def recent_mean(size):
         return sum(recent[:size]) / (100 * size) if len(recent) >= size else None
 
+    rare = None
+    if count >= 100 and count % HIGH_INTERVAL == 0:
+        # Keep an already published ordinary target on a mid-round deployment.
+        advanced = previous is not None and count > previous["average"]["count"]
+        prior_rare = previous and previous["average"].get("rare")
+        if advanced or prior_rare:
+            target = HIGH_TARGETS[((count - 100) // HIGH_INTERVAL) % len(HIGH_TARGETS)]
+            pick = target * 100
+            rare = dict(hits=sum(v >= pick for v in recent), sample=len(recent))
     simulation = simulate(previous, count - (previous["average"]["count"] if previous else 0),
                           rows, pick, latest, time.time())
     highs = update_highs(db, previous, cursor, today)
@@ -187,7 +198,7 @@ def update(db, previous):
     return dict(highs=highs, simulation=simulation, method=METHOD, cursor=cursor, total_cents=total, pick_cents=pick,
                 signal=None if pick is None else pick / 100, rounds=rows,
                 average=dict(count=count, mean=total / (100 * count) if count else None, latest=latest,
-                             last100=recent_mean(100), last10=recent_mean(10)))
+                             last100=recent_mean(100), last10=recent_mean(10), rare=rare))
 
 
 def main():
