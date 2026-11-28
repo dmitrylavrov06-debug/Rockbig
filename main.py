@@ -107,3 +107,18 @@ def partner_event(body: PartnerEvent, authorization: str = Header('')):
     if not partner.conversion(body.click_id, body.event, body.amount, body.currency):
         raise HTTPException(404, 'Unknown click')
     return {'ok': True}
+
+
+@app.get('/api/partner/postback/{event}', include_in_schema=False)
+def campaign_postback(event: str, sub1: str, key: str, amount: Decimal | None = None):
+    if event not in ('registration', 'first_deposit'):
+        raise HTTPException(404)
+    if not hmac.compare_digest(key.encode(), partner.postback_token(event).encode()):
+        raise HTTPException(403)
+    deposit = event == 'first_deposit'
+    if deposit and (amount is None or not amount.is_finite() or amount < 0):
+        raise HTTPException(422, 'Expected a nonnegative USD amount')
+    if not partner.conversion(sub1, event, amount if deposit else None, 'USD' if deposit else None):
+        raise HTTPException(404, 'Unknown click')
+    return {'ok': True}
+

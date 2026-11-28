@@ -1,4 +1,7 @@
 """Shared partner settings for the bot and the Web App."""
+import hashlib
+import hmac
+from pathlib import Path
 import sqlite3
 import re
 import secrets
@@ -7,6 +10,13 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 DB = "/opt/luckyjet/data.db"
 LUCKY_JET_URL = "https://r1wapac.com/v3/lucky-jet-updated?p=la44"
+
+
+def postback_token(event):
+    key = Path("/var/lib/luckyjet-admin/postback.key").read_bytes().strip()
+    if not key:
+        raise ValueError("Missing postback key")
+    return hmac.new(key, ("la44:" + event).encode(), hashlib.sha256).hexdigest()
 
 
 def valid_url(url):
@@ -129,3 +139,4 @@ def conversion(click_id, event, amount=None, currency=None):
                 conn.execute("UPDATE users SET active=1 WHERE id=?", (uid,))
         conn.execute(f"UPDATE acquisition SET {field}=1 WHERE uid=?", (uid,))
         return True
+

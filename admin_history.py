@@ -67,6 +67,18 @@ def validate_url(text):
     return host
 
 
+@router.message(Command("postbacks"))
+async def show_postbacks(message):
+    if not admin_message(message):
+        return
+    base = "https://" + os.environ["DOMAIN"] + "/api/partner/postback/"
+    for event, label in (("registration", "Регистрация"), ("first_deposit", "Первый депозит")):
+        url = base + event + "?key=" + partner.postback_token(event) + "&sub1={sub1}"
+        if event == "first_deposit":
+            url += "&amount={amount}"
+        await message.answer(label + "\n" + url, disable_web_page_preview=True)
+
+
 @router.message(Command("admin"))
 async def admin_menu(message):
     if not admin_message(message):
@@ -235,3 +247,4 @@ async def new_source(message):
     username = (await message.bot.get_me()).username
     pending.clear()
     await message.answer(f"https://t.me/{username}?start={tag}", disable_web_page_preview=True)
+
