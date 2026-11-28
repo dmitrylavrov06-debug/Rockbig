@@ -15,13 +15,14 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 import partner
+import server_health
 
 KYIV = ZoneInfo("Europe/Kyiv")
 LABELS = {"start": "Перешёл в бота (/start)", "registration": "Зарегистрирован",
           "first_deposit": "Первый депозит", "repeat_deposit": "Повторный депозит",
           "credit": "Начисление админом", "debit": "Списание админом", "reset": "Смена аккаунта"}
 MENU = {"keyboard": [["📊 Статистика", "📋 Журнал"], ["👥 Пользователи", "🔎 Поиск"],
-                     ["📡 Эфир", "📵 Выключить эфир"]], "resize_keyboard": True}
+                     ["📡 Эфир", "📵 Выключить эфир"], ["🛡 Сервер"]], "resize_keyboard": True}
 PAGE = 12
 
 
@@ -185,7 +186,9 @@ def run():
                     if msg.get("chat",{}).get("type")=="private" and msg["chat"]["id"]==admin and msg.get("from",{}).get("id")==admin:
                         command = msg.get("text","").strip()
                         with closing(database()) as c:
-                            if command in ("📡 Эфир","/live"):
+                            if command in ("🛡 Сервер","/server"):
+                                answer = server_health.report()
+                            elif command in ("📡 Эфир","/live"):
                                 if live is None:
                                     live = c.execute("SELECT coalesce(max(id),0) FROM user_events").fetchone()[0]
                                 answer = "Эфир включён. Новые события придут в этот чат."
