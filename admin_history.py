@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
@@ -34,6 +34,8 @@ def keyboard(label, action):
 
 def menu():
     return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Активные пользователи", callback_data="aud:list:0")],
+        [InlineKeyboardButton(text="Рассылка активным", callback_data="aud:compose")],
         [InlineKeyboardButton(text="Найти пользователя", callback_data="wallet:search")],
         [InlineKeyboardButton(text="Заменить зеркало", callback_data="lj:replace")],
         [InlineKeyboardButton(text="Партнёрская ссылка", callback_data="lj:partner")],
@@ -113,11 +115,20 @@ async def find_wallet(message):
         await message.answer("Пользователь не найден. Проверь Telegram ID или sub1 и попробуй ещё раз.")
         return
     pending.clear()
+    await account_card(message, account)
+
+
+async def account_card(message, account):
     uid, active, registered, deposits, balance = account
     await message.answer(f"Telegram ID: {uid}\nРегистрация: {'подтверждена' if registered else 'ожидается'}"
                          f"\nДоступ: {'открыт' if active else 'закрыт'}\nПартнёрские депозиты: {deposits:.2f} $"
                          f"\nВнутренний баланс: {partner.usd(balance)}",
-                         reply_markup=keyboard("Начислить баланс", f"wallet:amount:{uid}"))
+                         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                             [InlineKeyboardButton(text="Начислить баланс", callback_data=f"wallet:amount:{uid}")],
+                             [InlineKeyboardButton(text="Закрыть доступ" if active else "Открыть доступ",
+                                                   callback_data=f"aud:access:{uid}:{int(not active)}")],
+                             [InlineKeyboardButton(text="Активные пользователи", callback_data="aud:list:0")]
+                         ]))
 
 
 @router.message(lambda m: admin_message(m) and pending.get("account_uid") and m.text and not m.text.startswith("/"))
@@ -136,6 +147,85 @@ async def prepare_credit(message):
     pending["credit"] = (uid, cents, token)
     await message.answer(f"Начислить {partner.usd(cents)} на внутренний баланс Telegram ID {uid}? Отмена — /admin.",
                          reply_markup=keyboard("Подтвердить начисление", "wallet:confirm:" + token))
+
+
+@router.callback_query(F.data.startswith("aud:"))
+async def manage_audience(callback):
+    if callback.from_user.id != admin_id or callback.message.chat.type != "private":
+        await callback.answer("Только для администратора.", show_alert=True)
+        return
+    parts = callback.data.split(":")
+    action = parts[1]
+    message = callback.message
+    if action == "confirm":
+        draft = pending.get("audience_confirm")
+        if not draft or draft[0] != parts[2]:
+            await callback.answer("Подтверждение уже использовано или отменено.", show_alert=True)
+            return
+        _, operation, args = draft
+        if operation == "broadcast":
+            count = partner.queue_broadcast(*args)
+            result = f"Рассылка поставлена в очередь. Получателей: {count}."
+        else:
+            uid, enabled = args
+            partner.set_access(uid, enabled)
+            result = f"Доступ для {uid} {'открыт' if enabled else 'закрыт'}."
+        pending.clear()
+        await callback.answer()
+        await message.answer(result, reply_markup=menu())
+        return
+    pending.clear()
+    if action == "list":
+        total, page, ids = partner.active_page(int(parts[2]))
+        rows = [[InlineKeyboardButton(text=f"ID {uid}", callback_data=f"aud:card:{uid}")] for uid in ids]
+        nav = []
+        if page:
+            nav.append(InlineKeyboardButton(text="← Назад", callback_data=f"aud:list:{page-1}"))
+        if (page+1)*10 < total:
+            nav.append(InlineKeyboardButton(text="Далее →", callback_data=f"aud:list:{page+1}"))
+        if nav:
+            rows.append(nav)
+        if ids:
+            rows.append([InlineKeyboardButton(text="Рассылка всем активным", callback_data="aud:compose")])
+        await callback.answer()
+        await message.answer(f"Активные пользователи: {total}" + (f" · Страница {page+1} из {(total+9)//10}" if ids else ""),
+                             reply_markup=InlineKeyboardMarkup(inline_keyboard=rows) if rows else menu())
+    elif action == "card":
+        account = partner.find_account(parts[2])
+        await callback.answer()
+        if account:
+            await account_card(message, account)
+        else:
+            await message.answer("Пользователь не найден.")
+    elif action == "access":
+        uid, enabled = int(parts[2]), bool(int(parts[3]))
+        token = secrets.token_hex(8)
+        pending["audience_confirm"] = (token, "access", (uid, enabled))
+        await callback.answer()
+        await message.answer(f"{'Открыть' if enabled else 'Закрыть'} доступ для Telegram ID {uid}? Отмена — /admin.",
+                             reply_markup=keyboard("Подтвердить", "aud:confirm:"+token))
+    elif action == "compose":
+        pending["broadcast_text"] = True
+        await callback.answer()
+        await message.answer("Введи текст для пользователей с открытым доступом. Затем появится предпросмотр. Отмена — /admin.")
+
+
+@router.message(lambda m: admin_message(m) and pending.get("broadcast_text") and m.text and not m.text.startswith("/"))
+async def preview_broadcast(message):
+    text = message.text.strip()
+    if not text:
+        await message.answer("Введи текст рассылки.")
+        return
+    ids = partner.active_ids()
+    pending.clear()
+    if not ids:
+        await message.answer("Пользователей с открытым доступом пока нет.", reply_markup=menu())
+        return
+    token = secrets.token_hex(8)
+    pending["audience_confirm"] = (token, "broadcast", (ids, text))
+    await message.answer(text, parse_mode=None, disable_web_page_preview=True)
+    await message.answer(f"Это предпросмотр. Получателей: {len(ids)}. Отмена — /admin.",
+                         reply_markup=keyboard("Отправить рассылку", "aud:confirm:"+token))
 
 
 @router.message(Command("postbacks"))
@@ -324,7 +414,15 @@ async def send_partner_notices(bot):
                 continue
             notice_id, uid, text, action = notice
             try:
-                await bot.send_message(uid, text, reply_markup=notice_keyboard(action, uid))
+                if action == "broadcast":
+                    if partner.has_access(uid):
+                        await bot.send_message(uid, text, parse_mode=None, disable_web_page_preview=True)
+                        await asyncio.sleep(0.05)
+                else:
+                    await bot.send_message(uid, text, reply_markup=notice_keyboard(action, uid))
+            except TelegramBadRequest:
+                logging.warning("Telegram отклонил сообщение для %s", uid)
+                partner.finish_notice(notice_id, 0 if action == "broadcast" else 60)
             except TelegramForbiddenError:
                 partner.finish_notice(notice_id)
             except TelegramRetryAfter as error:

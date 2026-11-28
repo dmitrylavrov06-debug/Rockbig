@@ -288,3 +288,36 @@ def add_credit(uid, cents, token, admin_id):
 
 def usd(cents):
     return f"{cents // 100},{cents % 100:02d} $"
+
+
+def active_ids():
+    with closing(sqlite3.connect(DB)) as conn:
+        return [uid for uid, in conn.execute("SELECT id FROM users WHERE active=1 ORDER BY id")]
+
+
+def active_page(page, size=10):
+    with closing(sqlite3.connect(DB)) as conn:
+        conn.execute("BEGIN")
+        total, = conn.execute("SELECT count(*) FROM users WHERE active=1").fetchone()
+        page = max(0, min(page, (total-1)//size))
+        rows = conn.execute("SELECT id FROM users WHERE active=1 ORDER BY id LIMIT ? OFFSET ?",
+                            (size, page*size)).fetchall()
+        return total, page, [uid for uid, in rows]
+
+
+def set_access(uid, enabled):
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        conn.execute("UPDATE users SET active=? WHERE id=?", (int(enabled), uid))
+
+
+def queue_broadcast(recipients, text):
+    with closing(sqlite3.connect(DB)) as conn, conn:
+        queued = conn.executemany("""INSERT INTO partner_notices(uid,message,action)
+            SELECT id,?,'broadcast' FROM users WHERE id=? AND active=1""",
+            ((text, uid) for uid in recipients))
+        return queued.rowcount
+
+
+def has_access(uid):
+    with closing(sqlite3.connect(DB)) as conn:
+        return conn.execute("SELECT 1 FROM users WHERE id=? AND active=1", (uid,)).fetchone() is not None
