@@ -3,9 +3,10 @@ import sqlite3
 import re
 import secrets
 from contextlib import closing
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 DB = "/opt/luckyjet/data.db"
+LUCKY_JET_URL = "https://r1wapac.com/v3/lucky-jet-updated?p=la44"
 
 
 def valid_url(url):
@@ -48,6 +49,11 @@ def count_click(uid, expected):
         conn.execute("INSERT INTO acquisition_clicks VALUES (?,?)", (click_id,uid))
         if "{click_id}" in expected:
             return expected.replace("{click_id}", click_id)
+        parts = urlsplit(expected)
+        if parts.hostname == "r1wapac.com":
+            params = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "sub1"]
+            params.append(("sub1", click_id))
+            return urlunsplit(parts._replace(query=urlencode(params)))
         base, fragment, anchor = expected.partition("#")
         return base + ("&" if "?" in base else "?") + "subid=" + click_id + fragment + anchor
 
@@ -68,6 +74,10 @@ def initialize():
             CREATE TABLE IF NOT EXISTS acquisition_clicks(id TEXT PRIMARY KEY, uid INTEGER NOT NULL);
             INSERT OR IGNORE INTO acquisition_sources VALUES ('direct');
         """)
+        # Apply this campaign once so later edits from /admin survive reinstallations.
+        seeded = conn.execute("INSERT OR IGNORE INTO settings(k,v) VALUES ('campaign_la44_initialized','1')")
+        if seeded.rowcount:
+            conn.execute("INSERT OR REPLACE INTO settings(k,v) VALUES ('partner_url',?)", (LUCKY_JET_URL,))
 
 
 def create_source(tag):
