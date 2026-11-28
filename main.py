@@ -122,6 +122,19 @@ def admin_news(body:NewsMessage,x_telegram:str=Header('')):
         c.execute("INSERT INTO notification_news(uid,title,body) VALUES(?,?,?)",(body.uid,title,content))
     return {'ok':True}
 
+@app.get('/api/admin/news')
+def admin_news_history(x_telegram:str=Header('')):
+    if support_auth(x_telegram)!=ADMIN: raise HTTPException(403)
+    from contextlib import closing
+    with closing(db()) as c,c:
+        notification_tables(c)
+        total=c.execute("SELECT count(*) FROM users").fetchone()[0]
+        rows=[]
+        for i,uid,title,body,at in c.execute("SELECT id,uid,title,body,at FROM notification_news ORDER BY id DESC LIMIT 100"):
+            readers=c.execute("SELECT count(*) FROM notification_seen s JOIN users u ON u.id=s.uid WHERE s.news>=? AND (? IS NULL OR s.uid=?)",(i,uid,uid)).fetchone()[0]
+            rows.append(dict(id=i,uid=uid,title=title,body=body,at=at,recipients=total if uid is None else 1,marked_read=readers))
+    return {'items':rows,'users':total}
+
 @app.get('/api/users')
 def users(x_telegram:str=Header('')):
  if auth(x_telegram)!=ADMIN: raise HTTPException(403)
@@ -563,10 +576,36 @@ def admin_period(c,days):
 
 ADMIN_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
 *{box-sizing:border-box}body{background:#101114;color:#eee;font:16px system-ui;margin:0}main{max-width:700px;margin:auto;padding:18px}h1{color:#e6ba55;margin-bottom:4px}small{color:#aaa}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0}button,input,a{font:inherit;padding:12px;border-radius:12px;border:1px solid #63502c}button,a{background:#25221b;color:#e6ba55;cursor:pointer;text-decoration:none;text-align:center}button.selected{background:#d1a94f;color:#101114}input{width:100%;background:#202126;color:white}article{background:#202126;padding:16px;border-radius:14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#error{color:#ff9999}#content button{width:100%;text-align:left;margin:5px 0} [hidden]{display:none!important}
-</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button data-section="settings">⚙️ Настройки</button><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
+select,textarea{width:100%;font:inherit;background:#202126;color:white;border:1px solid #63502c;border-radius:12px;padding:12px;margin:6px 0}textarea{resize:vertical}article input{margin:6px 0}
+</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button data-section="settings">⚙️ Настройки</button><button data-section="news">📣 Объявления</button><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);let section='stats',client='',seq=0,timer,days=7;
-async function load(){const v=++seq;$('error').textContent='';try{const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.settings){renderSettings(d.settings);return}if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
+async function load(){const v=++seq;$('error').textContent='';try{if(section==='news'){await loadNews(v);return}const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.settings){renderSettings(d.settings);return}if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
 function show(s){section=s;$('period').hidden=s!=='stats';$('search').hidden=s!=='users';document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('selected',b.dataset.section===s));load()}
+async function loadNews(v){
+ const headers={'X-Telegram':tg?.initData||''};
+ const r=await fetch('/api/admin/news',{headers,cache:'no-store'});if(!r.ok)throw Error('Ошибка загрузки: '+r.status);
+ const d=await r.json();if(v!==seq)return;
+ const root=$('content');root.replaceChildren();
+ const form=document.createElement('article');
+ const heading=document.createElement('h2');heading.textContent='Новое объявление';
+ const target=document.createElement('select');target.setAttribute('aria-label','Получатели');
+ for(const [value,label] of [['','Все пользователи ('+d.users+')'],['one','Конкретный пользователь']]){const o=document.createElement('option');o.value=value;o.textContent=label;target.append(o)}
+ const uid=document.createElement('input');uid.placeholder='Telegram ID';uid.inputMode='numeric';uid.hidden=true;target.onchange=()=>{uid.hidden=target.value!=='one'};
+ const title=document.createElement('input');title.placeholder='Заголовок';title.maxLength=100;
+ const body=document.createElement('textarea');body.placeholder='Текст объявления';body.maxLength=1500;body.rows=5;
+ const preview=document.createElement('button');preview.textContent='Предпросмотр';
+ const pane=document.createElement('div');pane.hidden=true;
+ const send=document.createElement('button');send.textContent='Подтвердить отправку';send.hidden=true;
+ let draft=null;
+ function invalidate(){draft=null;pane.hidden=true;send.hidden=true}
+ for(const el of [target,uid,title,body])el.addEventListener('input',invalidate);
+ preview.onclick=()=>{const id=uid.value.trim();if(target.value==='one'&&(!/^\\d{1,16}$/.test(id)||!Number.isSafeInteger(Number(id))||Number(id)<=0)){ $('error').textContent='Укажи корректный Telegram ID';return}if(!title.value.trim()||!body.value.trim()){ $('error').textContent='Заполни заголовок и сообщение';return}draft={uid:target.value==='one'?Number(id):null,title:title.value.trim(),body:body.value.trim()};pane.textContent=(draft.uid===null?'Все пользователи':'Telegram ID '+draft.uid)+'\\n\\n'+draft.title+'\\n'+draft.body;pane.hidden=false;send.hidden=false;$('error').textContent=''};
+ send.onclick=async()=>{if(!draft||!confirm('Опубликовать объявление?'))return;send.disabled=true;try{const res=await fetch('/api/admin/news',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(draft)});if(!res.ok)throw Error('Ошибка отправки: '+res.status);if(section==='news')await load()}catch(e){$('error').textContent=e.message}finally{send.disabled=false}};
+ form.append(heading,target,uid,title,body,preview,pane,send);root.append(form);
+ const history=document.createElement('h2');history.textContent='История объявлений';root.append(history);
+ for(const e of d.items){const a=document.createElement('article');a.textContent=e.title+'\\n'+e.body+'\\n'+e.at+' UTC · '+(e.uid===null?'Все пользователи':'ID '+e.uid)+'\\nТекущая аудитория: '+e.recipients+' · Отмечено прочитанным: '+e.marked_read;root.append(a)}
+ if(!d.items.length){const a=document.createElement('article');a.textContent='Публикаций пока нет';root.append(a)}
+}
 function renderSettings(p){
  const root=$('content'),a=document.createElement('article');a.textContent='Реферальная ссылка: '+(p.partner_configured?'настроена':'не настроена');root.append(a);
  async function change(action,value){if(!value||!confirm('Подтвердить изменение настройки?'))return;try{const r=await fetch('/api/admin/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram':tg?.initData||''},body:JSON.stringify({action,value})});if(!r.ok)throw Error('Ошибка: '+r.status);if(section==='settings')await load()}catch(e){$('error').textContent=e.message}}
