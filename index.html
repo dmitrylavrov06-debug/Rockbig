@@ -69,6 +69,7 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
 .tabs{position:fixed;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 20px),600px);z-index:7;margin:0}main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}.outcome{bottom:calc(80px + env(safe-area-inset-bottom))}
  .profileHero{text-align:center;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 0,#51347b,#17152d 75%)}.profileHero h1{font-size:25px;margin:7px 0 2px;overflow-wrap:anywhere}.profileHero>small{letter-spacing:.16em;font-size:10px;color:#d0b9ff}.orbitAvatar{position:relative;display:grid;place-items:center;width:94px;height:94px;margin:0 auto 16px;border-radius:50%;background:linear-gradient(145deg,#5c428d,#211831);border:2px solid #c3a4ff;box-shadow:0 0 28px #a478ff55;font-size:36px;font-weight:800;color:#e8d7ff}.orbitAvatar:after{content:"";position:absolute;inset:-8px;border:1px dashed #c2a2ff99;border-radius:50%;animation:avatarOrbit 24s linear infinite;pointer-events:none}@keyframes avatarOrbit{to{transform:rotate(360deg)}}.orbitAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}.profileRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}.statusPill{border-radius:20px;padding:5px 9px;background:#4a3041;color:#ffcbcf;font-size:11px;text-align:center}.statusPill[data-ok=true]{background:#193e35;color:#a4f4ce}.depositBlock{padding-top:16px}.depositBlock p{font-size:clamp(30px,9vw,48px);font-weight:850;color:#ffe4a0;overflow-wrap:anywhere}.profileHistory{margin-top:12px;color:var(--dim);font-size:14px}.supportLink{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);min-height:76px}.supportLink small{display:block}.supportLink>span:last-child{margin-left:auto;font-size:28px;color:#c6aaff}.supportIcon{padding:10px;background:#392955;border-radius:14px}.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px}.tabs svg{width:23px;height:23px}.tabs button[aria-pressed=true]{color:#ffe4a0}
+ .tabs{background:#151125;box-shadow:0 8px 25px #0009}.profileHero{padding:16px}.orbitAvatar{width:76px;height:76px;margin-bottom:12px}.hero .portrait:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 12% 30%,#d8c6ff 1px,transparent 3px),radial-gradient(circle at 85% 20%,#fff 1px,transparent 3px),radial-gradient(circle at 76% 58%,#c9aaff 1px,transparent 3px);animation:glow 4s ease-in-out infinite}.chartFilters{display:flex;gap:8px;margin:14px 0 8px}.chartFilters button{flex:1;padding:6px}.chartFilters button[aria-pressed=true]{background:#443064;border-color:#b79aff;color:#ffe4a0}#roundChart{display:block;width:100%;height:auto;overflow:visible}#rounds li[data-band=low]{color:#c8b9e9}#rounds li[data-band=mid]{color:#a9d9ff}#rounds li[data-band=high]{color:#ffe4a0}main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 </style></head>
 <body><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
@@ -86,7 +87,7 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 <div><small>Последние 100</small><strong class="avg" id="mean100">—</strong></div>
 <div><small>Последние 10</small><strong class="avg" id="mean10">—</strong></div>
 </div><small id="sample"></small></section>
-<section class="card"><h2>История раундов</h2><small>Сначала последние</small><ol id="rounds"></ol><p id="empty" class="note" hidden>Пока нет записей.</p></section>
+<section class="card"><h2>График прошлых раундов</h2><small>Логарифмическая шкала · от старых к новым</small><div class="chartFilters" aria-label="Количество раундов"><button data-range="20" aria-pressed="true">20</button><button data-range="50" aria-pressed="false">50</button><button data-range="100" aria-pressed="false">100</button></div><svg id="roundChart" viewBox="0 0 320 160" role="img" aria-label="Исторические коэффициенты"></svg><p id="chartDetail" class="note" aria-live="polite">Нажми на точку для просмотра значения.</p></section><section class="card"><h2>История раундов</h2><small>Сначала последние</small><ol id="rounds"></ol><p id="empty" class="note" hidden>Пока нет записей.</p></section>
 </div>
 <div id="sim" hidden>
 <section class="card"><h1>Текущий баланс робота</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Модель ставок · старт $1 000 · фиксированный выход по сигналу · без комиссий и задержек исполнения</small></section>
@@ -230,6 +231,20 @@ function updateOutcome(data){
  byId('outcome').hidden=false;
  outcomeTimer=setTimeout(hideOutcome,6500);
 }
+let chartRows=[],chartRange=20,chartKey='';
+function drawRoundChart(){
+ const rows=chartRows.slice(0,chartRange).reverse().filter(r=>Number.isFinite(r[1])&&r[1]>0);
+ const key=JSON.stringify([chartRange,rows]);if(key===chartKey)return;chartKey=key;
+ const svg=byId('roundChart'),ns='http://www.w3.org/2000/svg';
+ svg.replaceChildren();byId('chartDetail').textContent=rows.length?'Показано '+rows.length+' раундов · нажми на точку':'Нет данных';
+ if(!rows.length)return;
+ const add=(tag,attrs,label)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(label)e.textContent=label;svg.append(e);return e};
+ const max=Math.max(2,...rows.map(r=>r[1])),top=Math.log(max),x=i=>40+i*268/Math.max(1,rows.length-1),y=v=>140-Math.log(Math.max(1,v))/top*120;
+ for(let i=0;i<=3;i++){const v=Math.exp(top*i/3),yy=y(v);add('line',{x1:40,x2:308,y1:yy,y2:yy,stroke:'#51436e','stroke-dasharray':'3 4'});add('text',{x:34,y:yy+3,'text-anchor':'end',fill:'#c1b9d9','font-size':9},new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1,notation:'compact'}).format(v)+'×')}
+ add('polyline',{points:rows.map((r,i)=>x(i)+','+y(r[1])).join(' '),fill:'none',stroke:'#b79aff','stroke-width':1.7,'stroke-linejoin':'round'});
+ rows.forEach((r,i)=>{const dot=add('circle',{cx:x(i),cy:y(r[1]),r:rows.length>50?2:3,fill:'#ffe4a0'});const hit=add('circle',{cx:x(i),cy:y(r[1]),r:8,fill:'transparent',tabindex:0,role:'button','aria-label':coefficient(r[1])});const select=()=>{byId('chartDetail').textContent='Раунд …'+String(r[0]).slice(-6)+' · '+coefficient(r[1])};hit.addEventListener('click',select);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}})});
+}
+for(const b of document.querySelectorAll('[data-range]'))b.onclick=()=>{chartRange=Number(b.dataset.range);for(const t of document.querySelectorAll('[data-range]'))t.setAttribute('aria-pressed',String(t===b));drawRoundChart()};
 function render(data){
  updateOutcome(data);
  renderBestWin(data.highs?.best_win);
@@ -260,9 +275,10 @@ function render(data){
  byId('mean100').textContent=Number.isFinite(avg?.last100)?coefficient(avg.last100):'—';
  byId('mean10').textContent=Number.isFinite(avg?.last10)?coefficient(avg.last10):'—';
  byId('sample').textContent=avg?.count?'По всей истории · '+avg.count.toLocaleString('ru-RU')+' раундов':'Пока нет статистики';
+ chartRows=rows;drawRoundChart();
  const list=byId('rounds');
  if(id!==latestId||list.children.length!==rows.length){
-  list.replaceChildren(...rows.map(([,v])=>{const item=document.createElement('li');item.textContent=coefficient(v);return item}));
+  list.replaceChildren(...rows.map(([,v])=>{const item=document.createElement('li');item.textContent=coefficient(v);item.dataset.band=v<2?'low':v<10?'mid':'high';return item}));
   if(latestId && id){const box=byId('panel');box.classList.remove('newround');void box.offsetWidth;box.classList.add('newround')}
  }
  latestId=id;byId('empty').hidden=Boolean(rows.length);
