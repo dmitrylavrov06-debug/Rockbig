@@ -73,6 +73,7 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 .tabs button{position:relative;font-size:clamp(10px,2.8vw,14px)}#eventBadge{position:absolute;top:2px;right:5px;background:#bd4169;color:white;border-radius:20px;padding:1px 5px;font-size:10px}.eventRow{padding:13px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.eventRow.unread{border-left:3px solid #b79aff;background:#2d2345}.eventRow strong{color:var(--text)}.eventRow p{white-space:pre-wrap}.eventRow a{display:block;color:#d9c4ff}
 .prefRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.prefRow strong,.prefRow small{display:block}.prefRow strong{font-size:14px}.prefRow input{appearance:none;flex:none;width:44px;height:26px;border-radius:20px;background:#494158;border:1px solid #74618c;position:relative;cursor:pointer}.prefRow input:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#f1eaff}.prefRow input:checked{background:#7955b9}.prefRow input:checked:before{left:21px}.prefRow input:focus-visible{outline:2px solid #c5afff}#prefReset{width:100%;margin-top:14px}.quietMotion *, .quietMotion *:before,.quietMotion *:after{animation:none!important;transition:none!important}.quietMotion:before{animation:none!important}.quietBadge #eventBadge{display:none!important}
 #launchScreen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 35%,#352052,transparent 60%),#090914;text-align:center;padding:24px}#launchScreen:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,#fff9 1px,transparent 1.5px);background-size:71px 89px;opacity:.35}.launchOrbit{width:112px;height:112px;display:grid;place-items:center;position:relative;border:1px dashed #b79aff80;border-radius:50%;box-shadow:0 0 35px #a478ff44;animation:launchSpin 12s linear infinite}.launchEdition{letter-spacing:.35em;color:#c5a6ff}.launchProgress{width:min(180px,70vw);height:4px;background:#342849;border-radius:8px;overflow:hidden}.launchProgress:after{content:"";display:block;width:40%;height:100%;background:linear-gradient(90deg,#b79aff,#ffe4a0);border-radius:8px;animation:launchMove 1.4s ease-in-out infinite alternate}@keyframes launchSpin{to{transform:rotate(360deg)}}@keyframes launchMove{to{transform:translateX(150%)}}#launchScreen p{font-size:13px;color:var(--dim)}
+.statsMetrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.statsMetrics>div{background:#241b3b;border:1px solid #55416e;border-radius:12px;padding:12px}.statsMetrics strong{display:block;color:#ffe4a0;font-size:20px;margin-top:5px}.statsBand{margin:12px 0;font-size:12px}.statsTrack{height:8px;background:#342849;border-radius:10px;overflow:hidden;margin-top:6px}.statsTrack>div{height:100%;background:linear-gradient(90deg,#7955b9,#c5a6ff);border-radius:10px}
 </style></head>
 <body><div id="launchScreen" role="status" aria-live="polite"><div class="launchOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" width="86" height="86"><circle cx="50" cy="50" r="31" fill="#30234e" stroke="#b79aff"/><ellipse cx="50" cy="50" rx="44" ry="15" transform="rotate(-30 50 50)" fill="none" stroke="#ffe4a0" stroke-width="2"/><circle cx="84" cy="28" r="4" fill="#ffe4a0"/></svg></div><div class="brand">GOLDEN <span>KEF</span></div><small class="launchEdition">LUCKY SPACE</small><p>Подключение к серверу…</p><div class="launchProgress" aria-hidden="true"></div></div><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
@@ -90,7 +91,7 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 <div><small>Последние 100</small><strong class="avg" id="mean100">—</strong></div>
 <div><small>Последние 10</small><strong class="avg" id="mean10">—</strong></div>
 </div><small id="sample"></small></section>
-<section class="card"><h2>График прошлых раундов</h2><small>Логарифмическая шкала · от старых к новым</small><div class="chartFilters" aria-label="Количество раундов"><button data-range="20" aria-pressed="true">20</button><button data-range="50" aria-pressed="false">50</button><button data-range="100" aria-pressed="false">100</button></div><svg id="roundChart" viewBox="0 0 320 160" role="img" aria-label="Исторические коэффициенты"></svg><p id="chartDetail" class="note" aria-live="polite">Нажми на точку для просмотра значения.</p></section><section class="card"><h2>История раундов</h2><small>Сначала последние</small><ol id="rounds"></ol><p id="empty" class="note" hidden>Пока нет записей.</p></section>
+<section class="card"><h2>График прошлых раундов</h2><small>Логарифмическая шкала · от старых к новым</small><div class="chartFilters" aria-label="Количество раундов"><button data-range="20" aria-pressed="true">20</button><button data-range="50" aria-pressed="false">50</button><button data-range="100" aria-pressed="false">100</button></div><svg id="roundChart" viewBox="0 0 320 160" role="img" aria-label="Исторические коэффициенты"></svg><p id="chartDetail" class="note" aria-live="polite">Нажми на точку для просмотра значения.</p></section><section class="card" id="historicalStats"><h2>Статистика выборки</h2><small id="statsSample">Последние раунды</small><div id="statsMetrics" class="statsMetrics"></div><h3>Распределение коэффициентов</h3><div id="statsBands"></div><p class="note">Описательная статистика прошлых раундов. Не прогноз следующего результата.</p></section><section class="card"><h2>История раундов</h2><small>Сначала последние</small><ol id="rounds"></ol><p id="empty" class="note" hidden>Пока нет записей.</p></section>
 </div>
 <div id="sim" hidden>
 <section class="card"><h1>Текущий баланс робота</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Модель ставок · старт $1 000 · фиксированный выход по сигналу · без комиссий и задержек исполнения</small></section>
@@ -272,9 +273,22 @@ function updateOutcome(data){
  outcomeTimer=setTimeout(hideOutcome,6500);
 }
 let chartRows=[],chartRange=20,chartKey='';
+function renderHistoricalStats(rows){
+ const values=rows.map(r=>r[1]).sort((a,b)=>a-b),n=values.length;
+ const metrics=byId('statsMetrics'),bands=byId('statsBands');metrics.replaceChildren();bands.replaceChildren();
+ byId('statsSample').textContent='Последние '+n+' из выбранных '+chartRange+' раундов';
+ if(!n){metrics.textContent='Нет данных';return}
+ const median=n%2?values[(n-1)/2]:(values[n/2-1]+values[n/2])/2;
+ for(const [label,value] of [['Медиана',median],['Среднее',values.reduce((a,b)=>a+b,0)/n],['Минимум',values[0]],['Максимум',values[n-1]]]){
+ const box=document.createElement('div'),name=document.createElement('small'),num=document.createElement('strong');name.textContent=label;num.textContent=coefficient(value);box.append(name,num);metrics.append(box)}
+ for(const [label,lo,hi] of [['До 2×',0,2],['2–5×',2,5],['5–10×',5,10],['10–50×',10,50],['50× и выше',50,Infinity]]){
+ const count=values.filter(v=>v>=lo&&v<hi).length,pct=count/n*100;
+ const row=document.createElement('div'),caption=document.createElement('div'),track=document.createElement('div'),bar=document.createElement('div');
+ row.className='statsBand';caption.textContent=label+' · '+count+' ('+pct.toFixed(1)+'%)';track.className='statsTrack';bar.style.width=pct+'%';track.append(bar);row.append(caption,track);bands.append(row)}
+}
 function drawRoundChart(){
  const rows=chartRows.slice(0,chartRange).reverse().filter(r=>Number.isFinite(r[1])&&r[1]>0);
- const key=JSON.stringify([chartRange,rows]);if(key===chartKey)return;chartKey=key;
+ const key=JSON.stringify([chartRange,rows]);if(key===chartKey)return;chartKey=key;renderHistoricalStats(rows);
  const svg=byId('roundChart'),ns='http://www.w3.org/2000/svg';
  svg.replaceChildren();byId('chartDetail').textContent=rows.length?'Показано '+rows.length+' раундов · нажми на точку':'Нет данных';
  if(!rows.length)return;
