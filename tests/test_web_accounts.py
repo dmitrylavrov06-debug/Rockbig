@@ -23,4 +23,5 @@ class AccountsTest(unittest.TestCase):
                 a.normalize_login(login)
         with self.assertRaises(ValueError):
             a.password_hash("1234567",bytes(16))
-        self.assertEqual(len(a.password_hash("12345678",bytes(16))),64)
+        digest = a.password_hash("12345678", bytes(16))
+        self.assertRegex(digest, r"\A[0-9a-f]{128}\Z")
