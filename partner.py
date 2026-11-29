@@ -44,13 +44,17 @@ def configure(url):
         conn.execute("INSERT OR REPLACE INTO settings(k,v) VALUES ('partner_url',?)", (url,))
 
 
-def count_click(uid, expected):
+SITE_CAMPAIGN_URL = "https://r1wapac.com/v3/aggressive-casino?p=8bq3"
+
+
+def count_click(uid, expected, *, website=False):
     with closing(sqlite3.connect(DB)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT v FROM settings WHERE k='partner_url'").fetchone()
         if not conn.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
             raise PermissionError
-        if not row or row[0] != expected or not valid_url(row[0]):
+        configured = SITE_CAMPAIGN_URL if website else (row[0] if row else "")
+        if configured != expected or not valid_url(configured):
             raise ValueError
         conn.execute("""INSERT INTO settings(k,v) VALUES ('partner_clicks','1')
                         ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1""")

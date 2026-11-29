@@ -178,7 +178,7 @@ def dashboard_data(profile):
             if history and view['rounds'] and history[0]['round_id'] == view['rounds'][0][0]:
                 result['signal_outcome'] = {'id': history[0]['round_id'], 'net': history[0]['net']}
             result['simulation'] = dict(result['simulation'], pending=None, history=[])
-    result['partner_url'] = partner.status()[0]
+    result['partner_url'] = partner.SITE_CAMPAIGN_URL if website_uid.get() is not None or profile.get('site_account') else partner.status()[0]
     if not profile['active'] and profile['id'] is not None:
         result['onboarding'] = partner.stage(profile['id'])
     return result
@@ -189,7 +189,7 @@ async def open_partner(request: Request):
     form = dict(parse_qsl((await request.body()).decode('utf-8')))
     uid = auth(form.get('telegram', ''))
     try:
-        url = partner.count_click(uid, form.get('url', ''))
+        url = partner.count_click(uid, form.get('url', ''), website=website_uid.get() is not None)
     except PermissionError:
         raise HTTPException(403, 'Доступ закрыт')
     except ValueError:
@@ -791,9 +791,7 @@ def site_partner_open(request: Request):
         row=account_for_session(c,request.cookies.get(SITE_ACCOUNT_COOKIE))
         if not row:
             raise HTTPException(401)
-        url,_=partner.status()
-        if not partner.valid_url(url):
-            raise HTTPException(503,'Партнёрская ссылка временно недоступна')
+        url=partner.SITE_CAMPAIGN_URL
         click,_=onboarding(c,row[0])
         c.execute("INSERT INTO settings(k,v) VALUES ('partner_clicks','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1")
     return RedirectResponse(partner.tracked_url(url,click),status_code=303,headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'})
@@ -846,7 +844,7 @@ async def website_app(request: Request, call_next):
             return JSONResponse({'detail':'Подтверди регистрацию и пополнение'},status_code=403)
         if route=='dashboard' and request.method=='GET':
             try:
-                result=await run_in_threadpool(dashboard_data,{'active':True,'id':None})
+                result=await run_in_threadpool(dashboard_data,{'active':True,'id':None,'site_account':True})
             except HTTPException as exc:
                 return JSONResponse({},status_code=exc.status_code)
             result['site_account']=True
