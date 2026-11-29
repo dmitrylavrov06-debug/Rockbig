@@ -114,8 +114,8 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 const tg=window.Telegram?.WebApp;
 const website=['goldenkef.xyz','www.goldenkef.xyz'].includes(location.hostname)&&!tg?.initData;
 if(website&&location.hostname==='www.goldenkef.xyz'){const canonical=new URL(location.href);canonical.hostname='goldenkef.xyz';location.replace(canonical)}
-let guest=false;
-const supportURL=()=>website?(guest?'/app/profile/':'/api/site/app/support-page'):'/support';
+let guest=false, siteAccount=false;
+const supportURL=()=>siteAccount?'https://t.me/goldenkef_robot':website?(guest?'/app/profile/':'/api/site/app/support-page'):'/support';
 tg?.ready(); tg?.expand();
 try{tg?.setHeaderColor?.('#100d20');tg?.setBackgroundColor?.('#090914');tg?.setBottomBarColor?.('#100d20')}catch{}
 const byId=id=>document.getElementById(id);
@@ -190,7 +190,7 @@ async function loadProfile(){
  byId('profileInitial').textContent=Array.from(name)[0].toUpperCase();
  const photo=byId('profilePhoto');
  if(user.photo_url&&/^https:\/\//i.test(user.photo_url)){photo.onerror=()=>{photo.hidden=true};photo.onload=()=>{photo.hidden=false};if(photo.getAttribute('src')!==user.photo_url)photo.src=user.photo_url;}
- byId('profileId').textContent='Telegram ID: '+p.id;
+ byId('profileId').textContent=(siteAccount?'ID аккаунта: ':'Telegram ID: ')+p.id;
  byId('profileAccess').textContent=p.active?'● Открыт':'● Закрыт';byId('profileAccess').dataset.ok=String(p.active);
  byId('profileRegistration').textContent=p.registered?'Подтверждена':'Не подтверждена';byId('profileRegistration').dataset.ok=String(p.registered);
  byId('profileDeposits').textContent=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'USD'}).format(Number(p.current_usd));
@@ -338,10 +338,10 @@ function render(data){
  partnerForm.elements.url.value=data.partner_url||'';
  partnerForm.elements.telegram.value=(tg?.initData||'');
  if(website){
-  byId('siteAccount').hidden=false;byId('siteLogout').hidden=guest;
+  byId('siteAccount').hidden=false;byId('siteLogout').hidden=guest||siteAccount;
   byId('readEvents').hidden=guest;
   for(const a of document.querySelectorAll('a[href="/support"],a[data-support]')){a.dataset.support='1';a.href=supportURL()}
-  partnerForm.action='/api/site/app/partner/open';
+  partnerForm.action=siteAccount?'/api/site/account/partner':'/api/site/app/partner/open';
   if(guest){
    byId('terms').textContent='Войди через Telegram, чтобы проверить доступ к сигналам.';
    for(const id of ['unlock','recordsAccess']){const b=byId(id);b.disabled=false;b.hidden=false;b.textContent='Войти через Telegram';b.onclick=e=>{e.preventDefault();location.assign('/app/profile/')}}
@@ -386,11 +386,12 @@ async function refresh(){
  try{
   if(!recordedOpen&&!website){await api('acquisition/open',{});recordedOpen=true}
   if(adminPage){await showAdmin()}else{const data=await api('dashboard');if(recordedOpen&&website&&data.guest){location.reload();return}
-   guest=website&&data.guest===true;
+   siteAccount=website&&data.site_account===true;guest=website&&data.guest===true;
    if(website&&!guest&&!recordedOpen){await api('acquisition/open',{});recordedOpen=true}
    render(data);byId('panel').hidden=false;if(!guest&&Date.now()-lastEventFetch>15000)loadEvents()}
   byId('notice').textContent='';failures=0;
  }catch(error){
+  if(website&&[401,403].includes(error.status)){location.replace(error.status===403?'/app/profile/':'/');return}
   failures=Math.min(failures+1,5);
   hideOutcome();
   byId('panel').hidden=true;byId('admin').hidden=true;

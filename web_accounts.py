@@ -58,3 +58,37 @@ def end_session(conn,token):
 
 # Persistent browser cookie; refresh on authenticated visits to respect browser lifetime limits.
 SESSION_COOKIE_MAX_AGE = 400 * 86400
+
+def onboarding(conn, account_id):
+    conn.execute("""CREATE TABLE IF NOT EXISTS site_partner_accounts(
+        account_id INTEGER PRIMARY KEY, click_id TEXT UNIQUE NOT NULL, registered INTEGER DEFAULT 0)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS site_partner_deposits(
+        account_id INTEGER, receipt TEXT, cents INTEGER NOT NULL, at TEXT DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(account_id,receipt))""")
+    lookup="SELECT click_id,registered FROM site_partner_accounts WHERE account_id=?"
+    row=conn.execute(lookup,(account_id,)).fetchone()
+    if row is None:
+        conn.execute("INSERT OR IGNORE INTO site_partner_accounts(account_id,click_id) VALUES (?,?)",
+                     (account_id,secrets.token_hex(16)))
+        row=conn.execute(lookup,(account_id,)).fetchone()
+    click,registered=row
+    total,=conn.execute("SELECT coalesce(sum(cents),0) FROM site_partner_deposits WHERE account_id=?", (account_id,)).fetchone()
+    return click,dict(registered=bool(registered), cents=total, active=bool(registered and total>=2000))
+
+
+def apply_partner_event(conn, click, event, amount, currency, transaction_id):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_partner_accounts'").fetchone():
+        return False
+    row=conn.execute("SELECT account_id FROM site_partner_accounts WHERE click_id=?",(click,)).fetchone()
+    if row is None:
+        return False
+    if event=='registration':
+        conn.execute("UPDATE site_partner_accounts SET registered=1 WHERE account_id=?",row)
+    elif currency=='USD' and amount is not None:
+        cents=amount*100
+        if cents!=cents.to_integral_value() or not 0<=cents<=100000000000:
+            raise ValueError('Expected USD cents')
+        receipt='first' if event=='first_deposit' else 'repeat:'+transaction_id
+        conn.execute("INSERT OR IGNORE INTO site_partner_deposits(account_id,receipt,cents) VALUES (?,?,?)",
+                     (row[0],receipt,int(cents)))
+    return True

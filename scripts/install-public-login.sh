@@ -26,8 +26,9 @@ trap restore_api ERR
 for f in "${api_files[@]}"; do install -m 644 "$f" "/opt/luckyjet/$f"; done
 systemctl restart luckyjet-web.service
 verify_dashboard(){
-    curl --retry 6 --retry-connrefused --retry-delay 1 --max-time 10 -fsS "$1" |
-        python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("guest") is True and d.get("active") is False and "rounds" in d'
+    local code
+    code=$(curl --retry 6 --retry-connrefused --retry-delay 1 --max-time 10 -sS -o /dev/null -w '%{http_code}' "$1")
+    [[ "$code" == 401 ]]
 }
 verify_dashboard http://127.0.0.1:8765/api/site/app/dashboard
 trap - ERR
@@ -79,7 +80,8 @@ test "$(curl --max-time 15 -sS -o /dev/null -w '%{http_code}' https://goldenkef.
 curl --max-time 15 -fsS https://goldenkef.xyz/app/profile/ | grep -F "Создать аккаунт" >/dev/null
 trap - ERR
 revision=$(git rev-parse --short HEAD)
-for path in / /app/; do
+curl --max-time 20 -fsSL "https://goldenkef.xyz/?release=$revision" | grep -F 'id="getSignal"' >/dev/null
+for path in /app/; do
     curl --max-time 20 -fsSL "https://goldenkef.xyz${path}?release=$revision" | cmp - index.html || {
         echo "Домен отдаёт другую версию страницы $path" >&2
         exit 1

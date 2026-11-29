@@ -215,6 +215,18 @@ class PartnerEvent(BaseModel):
     currency: str | None = None
 
 
+def record_partner_conversion(click, event, amount, currency, transaction_id=None):
+    from contextlib import closing
+    from web_accounts import apply_partner_event
+    with closing(db()) as c,c:
+        try:
+            if apply_partner_event(c,click,event,amount,currency,transaction_id):
+                return True
+        except ValueError:
+            raise HTTPException(422,'Invalid deposit')
+    return partner.conversion(click,event,amount,currency,transaction_id)
+
+
 @app.post('/api/partner/event')
 def partner_event(body: PartnerEvent, authorization: str = Header('')):
     secret = Path('/var/lib/luckyjet-admin/postback.key').read_text().strip()
@@ -225,7 +237,7 @@ def partner_event(body: PartnerEvent, authorization: str = Header('')):
     if (body.amount is None) != (body.currency is None) or (body.amount is not None and
             (not body.amount.is_finite() or body.amount < 0 or not body.currency.strip())):
         raise HTTPException(422, 'Provide a nonnegative amount and currency together')
-    if not partner.conversion(body.click_id, body.event, body.amount, body.currency):
+    if not record_partner_conversion(body.click_id, body.event, body.amount, body.currency):
         raise HTTPException(404, 'Unknown click')
     return {'ok': True}
 
@@ -243,7 +255,7 @@ def campaign_postback(event: str, sub1: str, key: str, amount: Decimal | None = 
         if (not transaction_id.strip() or len(transaction_id) > 256 or '{' in transaction_id
                 or amount > 1_000_000_000 or amount != amount.quantize(Decimal('0.01'))):
             raise HTTPException(422, 'Expected transaction ID and USD amount in cents')
-    if not partner.conversion(sub1, event, amount if deposit else None, 'USD' if deposit else None, transaction_id):
+    if not record_partner_conversion(sub1, event, amount if deposit else None, 'USD' if deposit else None, transaction_id):
         raise HTTPException(404, 'Unknown click')
     return {'ok': True}
 
@@ -761,7 +773,31 @@ def site_account_profile(request: Request):
         row=account_for_session(c,token)
     if row is None:
         raise HTTPException(401)
-    return site_account_response({'login':row[1]},token)
+    return site_account_response({'login':row[1], **site_progress(row[0])[1]},token)
+
+def site_progress(account_id):
+    from contextlib import closing
+    from web_accounts import onboarding
+    with closing(db()) as c,c:
+        return onboarding(c,account_id)
+
+
+@app.post('/api/site/account/partner')
+def site_partner_open(request: Request):
+    from contextlib import closing
+    from web_accounts import account_for_session, onboarding
+    site_account_origin(request)
+    with closing(db()) as c,c:
+        row=account_for_session(c,request.cookies.get(SITE_ACCOUNT_COOKIE))
+        if not row:
+            raise HTTPException(401)
+        url,_=partner.status()
+        if not partner.valid_url(url):
+            raise HTTPException(503,'Партнёрская ссылка временно недоступна')
+        click,_=onboarding(c,row[0])
+        c.execute("INSERT INTO settings(k,v) VALUES ('partner_clicks','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1")
+    return RedirectResponse(partner.tracked_url(url,click),status_code=303,headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'})
+
 
 @app.post('/api/site/account/logout')
 def site_account_logout(request: Request):
@@ -796,19 +832,57 @@ async def website_app(request: Request, call_next):
 
     def lookup():
         from web_login import session_user
+        from web_accounts import account_for_session
         with closing(db()) as conn:
-            return session_user(conn, request.cookies.get('__Host-gk_session'))
+            account=account_for_session(conn,request.cookies.get(SITE_ACCOUNT_COOKIE))
+            if account:
+                return None,account
+            return session_user(conn, request.cookies.get('__Host-gk_session')),None
 
-    uid = await run_in_threadpool(lookup)
-    if uid is None:
-        if route == 'dashboard' and request.method == 'GET':
+    uid,account = await run_in_threadpool(lookup)
+    if account:
+        _,progress=await run_in_threadpool(site_progress,account[0])
+        if not progress['active']:
+            return JSONResponse({'detail':'Подтверди регистрацию и пополнение'},status_code=403)
+        if route=='dashboard' and request.method=='GET':
             try:
-                data = await run_in_threadpool(dashboard_data, {'id': None, 'active': False})
+                result=await run_in_threadpool(dashboard_data,{'active':True,'id':None})
             except HTTPException as exc:
-                return JSONResponse({}, status_code=exc.status_code)
-            data.update(guest=True, partner_url=None)
-            return JSONResponse(data, headers={'Cache-Control':'no-store'})
-        return JSONResponse({}, status_code=401)
+                return JSONResponse({},status_code=exc.status_code)
+            result['site_account']=True
+        elif route=='profile' and request.method=='GET':
+            def deposits():
+                with closing(db()) as c:
+                    return [dict(kind='deposit',amount=cents/100,currency='USD',at=at) for cents,at in c.execute(
+                        "SELECT cents,at FROM site_partner_deposits WHERE account_id=? ORDER BY rowid DESC LIMIT 30",(account[0],))]
+            result=dict(id=account[0],name=account[1],active=True,registered=True,
+                        current_usd=progress['cents']/100,events=await run_in_threadpool(deposits))
+        elif route in ('notifications','notifications/seen'):
+            if (route=='notifications' and request.method!='GET') or (route.endswith('/seen') and request.method!='POST'):
+                return JSONResponse({},status_code=405)
+            mark=0
+            if route.endswith('/seen'):
+                try:
+                    mark=NotificationSeen(**await request.json()).events
+                except (ValueError,TypeError):
+                    return JSONResponse({},status_code=422)
+            def website_notifications():
+                with closing(db()) as c,c:
+                    c.execute("CREATE TABLE IF NOT EXISTS site_notice_seen(account_id INTEGER PRIMARY KEY,last_id INTEGER DEFAULT 0)")
+                    rows=c.execute("SELECT rowid,cents,at FROM site_partner_deposits WHERE account_id=? ORDER BY rowid DESC LIMIT 100",(account[0],)).fetchall()
+                    if mark>0 and rows:
+                        c.execute("INSERT INTO site_notice_seen VALUES (?,?) ON CONFLICT(account_id) DO UPDATE SET last_id=max(last_id,excluded.last_id)",(account[0],min(mark,rows[0][0])))
+                    seen=c.execute("SELECT last_id FROM site_notice_seen WHERE account_id=?",(account[0],)).fetchone() or (0,)
+                    items=[dict(id=i,source='events',title='Пополнение подтверждено',body=f'{cents/100:.2f} USD',at=at,unread=i>seen[0]) for i,cents,at in rows]
+                    return {'items':items,'unread':sum(item['unread'] for item in items)}
+            result=await run_in_threadpool(website_notifications)
+        elif route=='acquisition/open' and request.method=='POST':
+            result={'ok':True}
+        else:
+            return JSONResponse({},status_code=404)
+        return JSONResponse(result,headers={'Cache-Control':'no-store'})
+    if uid is None:
+        return JSONResponse({},status_code=401)
     if route == 'support-page' and request.method == 'GET':
         return HTMLResponse(SUPPORT_HTML.replace("'/api/support/", "'/api/site/app/support/"),
                             headers={'Cache-Control':'no-store'})
