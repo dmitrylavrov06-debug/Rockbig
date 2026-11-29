@@ -22,4 +22,5 @@ class AccountsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 a.normalize_login(login)
         with self.assertRaises(ValueError):
-            a.password_hash("short",bytes(16))
+            a.password_hash("1234567",bytes(16))
+        self.assertEqual(len(a.password_hash("12345678",bytes(16))),64)
