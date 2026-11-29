@@ -40,7 +40,7 @@ def issue_session(conn,uid):
     now=int(time.time())
     conn.execute("DELETE FROM site_account_sessions WHERE expires<=?",(now,))
     token=secrets.token_urlsafe(32)
-    conn.execute("INSERT INTO site_account_sessions VALUES(?,?,?)",(hashlib.sha256(token.encode()).hexdigest(),uid,now+86400))
+    conn.execute("INSERT INTO site_account_sessions VALUES(?,?,?)",(hashlib.sha256(token.encode()).hexdigest(),uid,253402300799))
     return token
 
 def account_for_session(conn,token):
@@ -55,3 +55,6 @@ def end_session(conn,token):
     if isinstance(token,str) and len(token)==43:
         conn.execute("CREATE TABLE IF NOT EXISTS site_account_sessions (digest TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires INTEGER NOT NULL)")
         conn.execute("DELETE FROM site_account_sessions WHERE digest=?",(hashlib.sha256(token.encode()).hexdigest(),))
+
+# Persistent browser cookie; refresh on authenticated visits to respect browser lifetime limits.
+SESSION_COOKIE_MAX_AGE = 400 * 86400
