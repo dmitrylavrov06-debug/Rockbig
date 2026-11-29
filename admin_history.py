@@ -34,6 +34,7 @@ def keyboard(label, action):
 
 def menu():
     return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🌐 Управление сайтом", web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/admin?section=site"))],
         [InlineKeyboardButton(text="Активные пользователи", callback_data="aud:list:0")],
         [InlineKeyboardButton(text="Рассылка активным", callback_data="aud:compose")],
         [InlineKeyboardButton(text="Найти пользователя", callback_data="wallet:search")],

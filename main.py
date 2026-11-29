@@ -458,6 +458,58 @@ inbox().then(()=>{const id=Number(new URLSearchParams(location.search).get('tick
 def admin_page():
     return HTMLResponse(ADMIN_HTML,headers={'Cache-Control':'no-store'})
 
+@app.get('/api/admin/site')
+def site_report(q:str='',page:int=0,account:int=0,days:int=7,x_telegram:str=Header('')):
+    from web_accounts import site_report as report
+    from contextlib import closing
+    if support_auth(x_telegram)!=ADMIN: raise HTTPException(403)
+    if not 0<=page<=1000000 or account<0 or account>=2**63 or days not in (1,7,30,90): raise HTTPException(422)
+    with closing(db()) as c,c:
+        try:
+            return report(c,q.strip()[:100],page,account,days)
+        except LookupError:
+            raise HTTPException(404)
+
+
+class SiteAdminChange(BaseModel):
+    account:int
+    revision:int
+    action:str
+    cents:int=0
+    reason:str
+
+
+@app.post('/api/admin/site')
+def change_site_account(body:SiteAdminChange,x_telegram:str=Header('')):
+    from contextlib import closing
+    from web_accounts import init_site_management
+    actor=support_auth(x_telegram)
+    if actor!=ADMIN: raise HTTPException(403)
+    reason=body.reason.strip()
+    if not (0<body.account<2**63 and 1<=len(reason)<=250 and body.action in ('open','closed','auto','adjust','logout')):
+        raise HTTPException(422)
+    if abs(body.cents)>100000000 or (body.action=='adjust')!=bool(body.cents): raise HTTPException(422)
+    with closing(db()) as c,c:
+        c.execute("BEGIN IMMEDIATE")
+        init_site_management(c)
+        if not c.execute("SELECT 1 FROM site_accounts WHERE id=?",(body.account,)).fetchone(): raise HTTPException(404)
+        c.execute("INSERT OR IGNORE INTO site_activity(account_id) VALUES (?)",(body.account,))
+        updated=c.execute("UPDATE site_activity SET revision=revision+1 WHERE account_id=? AND revision=?",(body.account,body.revision))
+        if not updated.rowcount: raise HTTPException(409,'Карточка изменилась')
+        if body.action=='adjust':
+            paid=c.execute("SELECT coalesce(sum(cents),0) FROM site_partner_deposits WHERE account_id=?",(body.account,)).fetchone()[0]
+            if not c.execute("UPDATE site_activity SET adjustment=adjustment+? WHERE account_id=? AND ?+adjustment+?>=0",(body.cents,body.account,paid,body.cents)).rowcount:
+                raise HTTPException(422,'Недостаточно учтённых средств')
+        elif body.action=='logout':
+            if c.execute("SELECT 1 FROM sqlite_master WHERE name='site_account_sessions'").fetchone():
+                c.execute("DELETE FROM site_account_sessions WHERE account_id=?",(body.account,))
+        else:
+            c.execute("UPDATE site_activity SET mode=? WHERE account_id=?",(body.action,body.account))
+        c.execute("INSERT INTO site_admin_log(account_id,actor,action,cents,reason) VALUES (?,?,?,?,?)",
+                  (body.account,actor,body.action,body.cents,reason))
+    return {'ok':True}
+
+
 @app.get('/api/admin/report')
 def admin_report(section:str='stats',q:str='',days:int=7,x_telegram:str=Header('')):
     if support_auth(x_telegram)!=ADMIN: raise HTTPException(403)
@@ -598,10 +650,69 @@ def admin_period(c,days):
 ADMIN_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
 *{box-sizing:border-box}body{background:#101114;color:#eee;font:16px system-ui;margin:0}main{max-width:700px;margin:auto;padding:18px}h1{color:#e6ba55;margin-bottom:4px}small{color:#aaa}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0}button,input,a{font:inherit;padding:12px;border-radius:12px;border:1px solid #63502c}button,a{background:#25221b;color:#e6ba55;cursor:pointer;text-decoration:none;text-align:center}button.selected{background:#d1a94f;color:#101114}input{width:100%;background:#202126;color:white}article{background:#202126;padding:16px;border-radius:14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#error{color:#ff9999}#content button{width:100%;text-align:left;margin:5px 0} [hidden]{display:none!important}
 select,textarea{width:100%;font:inherit;background:#202126;color:white;border:1px solid #63502c;border-radius:12px;padding:12px;margin:6px 0}textarea{resize:vertical}article input{margin:6px 0}
-</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button data-section="settings">⚙️ Настройки</button><button data-section="news">📣 Объявления</button><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
+</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="site">🌐 Сайт GOLDEN KEF</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button data-section="settings">⚙️ Настройки</button><button data-section="news">📣 Объявления</button><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);let section='stats',client='',seq=0,timer,days=7;
-async function load(){const v=++seq;$('error').textContent='';try{if(section==='news'){await loadNews(v);return}const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.settings){renderSettings(d.settings);return}if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
-function show(s){section=s;$('period').hidden=s!=='stats';$('search').hidden=s!=='users';document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('selected',b.dataset.section===s));load()}
+async function load(){const v=++seq;$('error').textContent='';try{if(section==='site'){await loadSite(v);return}if(section==='news'){await loadNews(v);return}const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.settings){renderSettings(d.settings);return}if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
+function show(s){if(s!=='site'){sitePage=0;siteAccount=0}if((section==='site')!==(s==='site'))$('search').value='';
+ section=s;$('period').hidden=s!=='stats'&&!(s==='site'&&!siteAccount);$('search').hidden=s!=='users'&&!(s==='site'&&!siteAccount);$('search').placeholder=s==='site'?'Логин сайта, ID или Sub1':'Имя, username или ID';document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('selected',b.dataset.section===s));load()}
+let sitePage=0, siteAccount=0;
+const siteMoney=cents=>(cents/100).toLocaleString('ru-RU',{style:'currency',currency:'USD'});
+const siteActions={open:'Открыть доступ',closed:'Закрыть доступ',auto:'Вернуть авторежим',adjust:'Скорректировать сумму для доступа',logout:'Завершить все сеансы'};
+async function loadSite(version){
+ const params=new URLSearchParams({q:$('search').value,page:sitePage,account:siteAccount,days});
+ const headers={'X-Telegram':tg?.initData||''};
+ const response=await fetch('/api/admin/site?'+params,{headers,cache:'no-store'});
+ if(!response.ok)throw Error('Не удалось открыть раздел сайта · '+response.status);
+ const d=await response.json();if(version!==seq)return;
+ const root=$('content');root.replaceChildren();
+ function box(title){const node=document.createElement('article'),h=document.createElement('strong');h.textContent=title;node.append(h);root.append(node);return node}
+ function line(parent,text){const p=document.createElement('p');p.textContent=text;parent.append(p)}
+ function button(parent,label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b)}
+ if(!d.account){
+  const s=d.stats,ratio=n=>s.users?(100*n/s.users).toFixed(1)+'%':'—';
+  const overview=box('Сайт · за всё время');
+  line(overview,'Аккаунтов: '+s.users+' · Доступ открыт: '+s.active);
+  line(overview,'Переходов на 1win с начала учёта: '+s.clicks);
+  line(overview,'Регистраций на 1win: '+s.registrations+' ('+ratio(s.registrations)+' аккаунтов)');
+  line(overview,'Внесли депозит: '+s.payers+' ('+ratio(s.payers)+' аккаунтов)');
+  line(overview,'Платежей: '+s.payments+' · '+siteMoney(s.cents));
+  const p=box('Депозиты за последние '+days+' сут.');line(p,'Плательщиков: '+d.period.payers+' · Платежей: '+d.period.payments+' · '+siteMoney(d.period.cents));
+  const users=box('Аккаунты сайта');
+  for(const u of d.users)button(users,u.login+' · #'+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт')+' · '+siteMoney(u.cents),()=>{siteAccount=u.id;show('site')});
+  if(!d.users.length)line(users,'Аккаунты не найдены');
+  if(sitePage)button(users,'← Назад',()=>{sitePage--;load()});
+  if(d.more)button(users,'Далее →',()=>{sitePage++;load()});
+  return
+ }
+ const a=d.account;
+ button(root,'← Все аккаунты сайта',()=>{siteAccount=0;show('site')});
+ const card=box(a.login+' · #'+a.id);
+ line(card,'Создан: '+(a.created?a.created+' UTC':'дата не записана')+' · Sub1: '+(a.click_id||'ещё не выдан'));
+ line(card,'Регистрация 1win: '+(a.registered?'подтверждена':'ожидается')+' · Переходов с начала учёта: '+a.clicks);
+ line(card,'Подтверждено: '+siteMoney(a.cents)+' · Корректировка: '+siteMoney(a.adjustment)+' · Для доступа: '+siteMoney(a.cents+a.adjustment));
+ line(card,'Доступ '+(a.active?'открыт':'закрыт')+' · '+({auto:'автоматически',open:'выдан вручную',closed:'закрыт вручную'}[a.mode]));
+ for(const [action,label] of Object.entries(siteActions)){
+  if(action===a.mode)continue;
+  button(card,label,async event=>{
+   let cents=0;
+   if(action==='adjust'){
+    const raw=prompt('Изменение в USD, например 5 или -2,50');if(raw===null)return;
+    if(!/^[+-]?[0-9]+([.,][0-9]{1,2})?$/.test(raw.trim())){alert('Введите сумму до цента');return}
+    cents=Math.round(Number(raw.trim().replace(',','.'))*100);
+   }
+   const reason=prompt(label+' · '+a.login+'. Укажите причину:');if(!reason?.trim())return;
+   const b=event.currentTarget;b.disabled=true;
+   try{
+    const r=await fetch('/api/admin/site',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({account:a.id,revision:a.revision,action,cents,reason:reason.trim()})});
+    if(!r.ok)throw Error(r.status===409?'Карточка изменилась. Обновите данные.':r.status===422?'Проверьте сумму и причину изменения.':'Ошибка изменения: '+r.status);
+    if(section==='site'&&siteAccount===a.id)await load();
+   }catch(e){$('error').textContent=e.message}finally{b.disabled=false}
+  })
+ }
+ const history=box('Последние платежи');for(const item of d.deposits)line(history,item.at+' UTC · '+(item.receipt==='first'?'Первый':'Повторный')+' · '+siteMoney(item.cents));if(!d.deposits.length)line(history,'Платежей пока нет');
+ const log=box('Журнал действий');for(const item of d.audit)line(log,item.at+' UTC · '+siteActions[item.action]+(item.cents?' · '+siteMoney(item.cents):'')+' · '+item.reason+' · Админ '+item.actor);if(!d.audit.length)line(log,'Действий пока нет');
+}
+
 async function loadNews(v){
  const headers={'X-Telegram':tg?.initData||''};
  const r=await fetch('/api/admin/news',{headers,cache:'no-store'});if(!r.ok)throw Error('Ошибка загрузки: '+r.status);
@@ -650,7 +761,7 @@ function renderPeriod(p){
  const a=document.createElement('article');const title=document.createElement('strong');title.textContent='Источники трафика (текущая метка)';a.append(title);for(const s of p.sources){const line=document.createElement('p');line.textContent=s.source+' · старт '+s.starts+' · рег. '+s.registrations+' · плательщики '+s.payers+' · USD '+s.usd.toFixed(2);a.append(line)}root.append(a);
 }
 document.querySelectorAll('[data-days]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.days)===days);b.onclick=()=>{days=Number(b.dataset.days);document.querySelectorAll('[data-days]').forEach(x=>x.classList.toggle('selected',Number(x.dataset.days)===days));load()}});
-document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));$('reload').onclick=load;$('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(load,300)};show('stats');
+document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));$('reload').onclick=load;$('search').oninput=()=>{sitePage=0;clearTimeout(timer);timer=setTimeout(load,300)};show(new URLSearchParams(location.search).get('section')==='site'?'site':'stats');
 </script></body></html>"""
 
 
@@ -793,6 +904,7 @@ def site_partner_open(request: Request):
             raise HTTPException(401)
         url=partner.SITE_CAMPAIGN_URL
         click,_=onboarding(c,row[0])
+        c.execute("INSERT INTO site_activity(account_id,clicks) VALUES (?,1) ON CONFLICT(account_id) DO UPDATE SET clicks=clicks+1",(row[0],))
         c.execute("INSERT INTO settings(k,v) VALUES ('partner_clicks','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1")
     return RedirectResponse(partner.tracked_url(url,click),status_code=303,headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'})
 
