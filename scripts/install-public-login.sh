@@ -5,9 +5,32 @@ cd "$(dirname "$0")/.."
 git pull --ff-only
 python3 -m py_compile main.py web_login.py web_accounts.py scripts/build-public-site.py
 python3 -m unittest discover -s tests -p "test_web*.py"
-install -m 644 web_login.py /opt/luckyjet/web_login.py
-install -m 644 web_accounts.py /opt/luckyjet/web_accounts.py
-bash update.sh
+# Deploy the website API independently of the Telegram and collector services.
+exec 9>/run/lock/luckyjet-update.lock
+flock -w 60 9
+api_backup=$(mktemp -d /var/backups/goldenkef-web.XXXXXX)
+api_files=(main.py partner.py web_login.py web_accounts.py)
+for f in "${api_files[@]}"; do
+    if [[ -e "/opt/luckyjet/$f" ]]; then cp -a "/opt/luckyjet/$f" "$api_backup/"; fi
+done
+restore_api(){
+    trap - ERR
+    for f in "${api_files[@]}"; do
+        if [[ -e "$api_backup/$f" ]]; then cp -a "$api_backup/$f" "/opt/luckyjet/$f"; fi
+    done
+    systemctl restart luckyjet-web.service
+    echo "Не удалось обновить веб-API. Резервная копия: $api_backup" >&2
+    exit 1
+}
+trap restore_api ERR
+for f in "${api_files[@]}"; do install -m 644 "$f" "/opt/luckyjet/$f"; done
+systemctl restart luckyjet-web.service
+verify_dashboard(){
+    curl --retry 6 --retry-connrefused --retry-delay 1 --max-time 10 -fsS "$1" |
+        python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("guest") is True and d.get("active") is False and "rounds" in d'
+}
+verify_dashboard http://127.0.0.1:8765/api/site/app/dashboard
+trap - ERR
 bash scripts/install-public-stats.sh
 conf=/etc/nginx/sites-available/goldenkef-public
 backup=$(mktemp /var/backups/goldenkef-nginx.XXXXXX)
@@ -55,4 +78,12 @@ test "$(curl --max-time 15 -sS -o /dev/null -w '%{http_code}' https://goldenkef.
 test "$(curl --max-time 15 -sS -o /dev/null -w '%{http_code}' https://goldenkef.xyz/api/site/account/profile)" = 401
 curl --max-time 15 -fsS https://goldenkef.xyz/app/profile/ | grep -F "Создать аккаунт" >/dev/null
 trap - ERR
-echo "Website accounts deployed; test registration, login and logout in browser."
+revision=$(git rev-parse --short HEAD)
+for path in / /app/; do
+    curl --max-time 20 -fsSL "https://goldenkef.xyz${path}?release=$revision" | cmp - index.html || {
+        echo "Домен отдаёт другую версию страницы $path" >&2
+        exit 1
+    }
+done
+verify_dashboard "https://goldenkef.xyz/api/site/app/dashboard?release=$revision"
+echo "GOLDEN KEF $revision опубликован. Главная, /app/ и API проверены."
