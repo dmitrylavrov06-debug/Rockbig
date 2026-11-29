@@ -22,3 +22,25 @@ def verify_login(payload, token, now=None):
     if uid<=0:
         raise ValueError("Invalid user")
     return uid
+
+
+def create_session(conn, uid, now=None):
+    import secrets
+    now=int(time.time() if now is None else now)
+    conn.execute("CREATE TABLE IF NOT EXISTS web_sessions (digest TEXT PRIMARY KEY, uid INTEGER NOT NULL, expires INTEGER NOT NULL)")
+    conn.execute("DELETE FROM web_sessions WHERE expires<=?",(now,))
+    raw=secrets.token_urlsafe(32)
+    conn.execute("INSERT INTO web_sessions VALUES(?,?,?)",(hashlib.sha256(raw.encode()).hexdigest(),uid,now+86400))
+    return raw
+
+def session_user(conn, raw, now=None):
+    if not isinstance(raw,str) or not 40<=len(raw)<=100:
+        return None
+    now=int(time.time() if now is None else now)
+    conn.execute("CREATE TABLE IF NOT EXISTS web_sessions (digest TEXT PRIMARY KEY, uid INTEGER NOT NULL, expires INTEGER NOT NULL)")
+    row=conn.execute("SELECT uid FROM web_sessions WHERE digest=? AND expires>?",(hashlib.sha256(raw.encode()).hexdigest(),now)).fetchone()
+    return row[0] if row else None
+
+def revoke_session(conn, raw):
+    if isinstance(raw,str) and 40<=len(raw)<=100:
+        conn.execute("DELETE FROM web_sessions WHERE digest=?",(hashlib.sha256(raw.encode()).hexdigest(),))
