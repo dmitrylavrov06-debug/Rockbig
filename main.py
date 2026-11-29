@@ -685,3 +685,81 @@ def site_logout(request: Request):
     response=JSONResponse({'ok':True},headers={'Cache-Control':'no-store'})
     response.delete_cookie('__Host-gk_session',path='/',secure=True,httponly=True,samesite='strict')
     return response
+
+
+# Independent website accounts; no access to Telegram identities or admin APIs.
+SITE_ACCOUNT_COOKIE = '__Host-gk_account'
+
+def site_account_response(payload, token=None):
+    from fastapi.responses import JSONResponse
+    from web_accounts import SESSION_COOKIE_MAX_AGE
+    response=JSONResponse(payload,headers={'Cache-Control':'no-store'})
+    if token:
+        response.set_cookie(SITE_ACCOUNT_COOKIE,token,max_age=SESSION_COOKIE_MAX_AGE,secure=True,httponly=True,samesite='strict',path='/')
+    return response
+
+def site_account_origin(request):
+    if request.headers.get('origin') != 'https://goldenkef.xyz':
+        raise HTTPException(403)
+
+def site_account_limit(request,login):
+    from contextlib import closing
+    # Nginx overwrites X-Real-IP; use only on loopback connections.
+    peer=request.client.host if request.client else 'unknown'
+    ip=request.headers.get('x-real-ip',peer) if peer in ('127.0.0.1','::1') else peer
+    now=int(time.time())
+    with closing(db()) as c,c:
+        c.execute('CREATE TABLE IF NOT EXISTS site_account_attempts (scope TEXT NOT NULL, at INTEGER NOT NULL)')
+        c.execute('CREATE INDEX IF NOT EXISTS site_attempts_at ON site_account_attempts(at)')
+        c.execute('DELETE FROM site_account_attempts WHERE at<=?',(now-900,))
+        for key,limit in [('ip:'+ip[:64],15),('login:'+login,8),('global',120)]:
+            if c.execute('SELECT count(*) FROM site_account_attempts WHERE scope=?',(key,)).fetchone()[0]>=limit:
+                raise HTTPException(429,'Too many attempts')
+            c.execute('INSERT INTO site_account_attempts VALUES (?,?)',(key,now))
+
+@app.post('/api/site/account/auth/{action}')
+def site_account_auth(action: str, request: Request, payload: dict):
+    from contextlib import closing
+    from web_accounts import normalize_login, register, authenticate, issue_session
+    site_account_origin(request)
+    if action not in ('register','login'):
+        raise HTTPException(404)
+    try:
+        login=normalize_login(payload.get('login'))
+        password=payload.get('password')
+        if not isinstance(password,str) or not 12<=len(password)<=128:
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(400,'Invalid credentials format')
+    site_account_limit(request,login)
+    try:
+        with closing(db()) as c,c:
+            uid=register(c,login,password) if action=='register' else authenticate(c,login,password)
+            if uid is None:
+                raise HTTPException(401,'Invalid credentials')
+            token=issue_session(c,uid)
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,'Login unavailable')
+    return site_account_response({'login':login},token)
+
+@app.get('/api/site/account/profile')
+def site_account_profile(request: Request):
+    from contextlib import closing
+    from web_accounts import account_for_session
+    token=request.cookies.get(SITE_ACCOUNT_COOKIE)
+    with closing(db()) as c,c:
+        row=account_for_session(c,token)
+    if row is None:
+        raise HTTPException(401)
+    return site_account_response({'login':row[1]},token)
+
+@app.post('/api/site/account/logout')
+def site_account_logout(request: Request):
+    from contextlib import closing
+    from web_accounts import end_session
+    site_account_origin(request)
+    with closing(db()) as c,c:
+        end_session(c,request.cookies.get(SITE_ACCOUNT_COOKIE))
+    response=site_account_response({'ok':True})
+    response.delete_cookie(SITE_ACCOUNT_COOKIE,path='/',secure=True,httponly=True,samesite='strict')
+    return response
