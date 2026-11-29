@@ -32,3 +32,26 @@ def authenticate(conn,login,password):
     if row and hmac.compare_digest(digest,row[2]):
         return row[0]
     return None
+
+
+def issue_session(conn,uid):
+    import time
+    conn.execute("CREATE TABLE IF NOT EXISTS site_account_sessions (digest TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires INTEGER NOT NULL)")
+    now=int(time.time())
+    conn.execute("DELETE FROM site_account_sessions WHERE expires<=?",(now,))
+    token=secrets.token_urlsafe(32)
+    conn.execute("INSERT INTO site_account_sessions VALUES(?,?,?)",(hashlib.sha256(token.encode()).hexdigest(),uid,now+86400))
+    return token
+
+def account_for_session(conn,token):
+    import time
+    if not isinstance(token,str) or len(token)!=43:
+        return None
+    init_accounts(conn)
+    conn.execute("CREATE TABLE IF NOT EXISTS site_account_sessions (digest TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires INTEGER NOT NULL)")
+    return conn.execute("SELECT a.id,a.login FROM site_account_sessions s JOIN site_accounts a ON a.id=s.account_id WHERE s.digest=? AND s.expires>?",(hashlib.sha256(token.encode()).hexdigest(),int(time.time()))).fetchone()
+
+def end_session(conn,token):
+    if isinstance(token,str) and len(token)==43:
+        conn.execute("CREATE TABLE IF NOT EXISTS site_account_sessions (digest TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires INTEGER NOT NULL)")
+        conn.execute("DELETE FROM site_account_sessions WHERE digest=?",(hashlib.sha256(token.encode()).hexdigest(),))
