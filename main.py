@@ -631,3 +631,57 @@ function renderPeriod(p){
 document.querySelectorAll('[data-days]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.days)===days);b.onclick=()=>{days=Number(b.dataset.days);document.querySelectorAll('[data-days]').forEach(x=>x.classList.toggle('selected',Number(x.dataset.days)===days));load()}});
 document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));$('reload').onclick=load;$('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(load,300)};show('stats');
 </script></body></html>"""
+
+
+# Standalone website sessions; never accepted by Telegram admin endpoints.
+@app.post('/api/site/login')
+async def site_login(request: Request):
+    from web_login import verify_login, create_session
+    from contextlib import closing
+    from fastapi.responses import JSONResponse
+    if request.headers.get('origin') != 'https://goldenkef.xyz':
+        raise HTTPException(403)
+    try:
+        payload=await request.json()
+        uid=verify_login(payload,TOKEN)
+    except (ValueError,TypeError,KeyError,OverflowError):
+        raise HTTPException(401,'Invalid login')
+    with closing(db()) as c,c:
+        c.execute('INSERT OR IGNORE INTO users(id) VALUES (?)',(uid,))
+        c.execute('CREATE TABLE IF NOT EXISTS web_login_used (signature TEXT PRIMARY KEY, expires INTEGER NOT NULL)')
+        c.execute('DELETE FROM web_login_used WHERE expires<?',(int(time.time()),))
+        try:
+            c.execute('INSERT INTO web_login_used VALUES (?,?)',(payload['hash'],int(payload['auth_date'])+301))
+        except sqlite3.IntegrityError:
+            raise HTTPException(401,'Login already used')
+        raw=create_session(c,uid)
+    response=JSONResponse({'ok':True},headers={'Cache-Control':'no-store'})
+    response.set_cookie('__Host-gk_session',raw,max_age=86400,secure=True,httponly=True,samesite='strict',path='/')
+    return response
+
+@app.get('/api/site/profile')
+def site_profile(request: Request):
+    from web_login import session_user
+    from contextlib import closing
+    from fastapi.responses import JSONResponse
+    with closing(db()) as c,c:
+        uid=session_user(c,request.cookies.get('__Host-gk_session'))
+        if uid is None:
+            raise HTTPException(401)
+        row=c.execute('SELECT id FROM users WHERE id=?',(uid,)).fetchone()
+        if row is None:
+            raise HTTPException(401)
+    return JSONResponse({'id':uid},headers={'Cache-Control':'no-store'})
+
+@app.post('/api/site/logout')
+def site_logout(request: Request):
+    from web_login import revoke_session
+    from contextlib import closing
+    from fastapi.responses import JSONResponse
+    if request.headers.get('origin') != 'https://goldenkef.xyz':
+        raise HTTPException(403)
+    with closing(db()) as c,c:
+        revoke_session(c,request.cookies.get('__Host-gk_session'))
+    response=JSONResponse({'ok':True},headers={'Cache-Control':'no-store'})
+    response.delete_cookie('__Host-gk_session',path='/',secure=True,httponly=True,samesite='strict')
+    return response
