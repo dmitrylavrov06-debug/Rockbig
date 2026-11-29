@@ -727,7 +727,7 @@ def site_account_auth(action: str, request: Request, payload: dict):
     try:
         login=normalize_login(payload.get('login'))
         password=payload.get('password')
-        if not isinstance(password,str) or not 12<=len(password)<=128:
+        if not isinstance(password,str) or not 8<=len(password)<=128:
             raise ValueError()
     except ValueError:
         raise HTTPException(400,'Invalid credentials format')
