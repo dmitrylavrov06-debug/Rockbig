@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 [[ $EUID == 0 ]]
 git pull --ff-only
 python3 -m py_compile main.py web_login.py scripts/build-public-site.py
+python3 -m unittest discover -s tests -p test_web_login.py
 install -m 644 web_login.py /opt/luckyjet/web_login.py
 bash update.sh
 bash scripts/install-public-stats.sh
