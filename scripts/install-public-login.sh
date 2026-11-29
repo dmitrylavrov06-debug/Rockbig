@@ -3,9 +3,10 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 [[ $EUID == 0 ]]
 git pull --ff-only
-python3 -m py_compile main.py web_login.py scripts/build-public-site.py
-python3 -m unittest discover -s tests -p test_web_login.py
+python3 -m py_compile main.py web_login.py web_accounts.py scripts/build-public-site.py
+python3 -m unittest discover -s tests -p "test_web*.py"
 install -m 644 web_login.py /opt/luckyjet/web_login.py
+install -m 644 web_accounts.py /opt/luckyjet/web_accounts.py
 bash update.sh
 bash scripts/install-public-stats.sh
 conf=/etc/nginx/sites-available/goldenkef-public
@@ -30,12 +31,18 @@ if marker not in s:
         add_header Cache-Control "no-store" always;
     }
 '''+anchor)
-    p.write_text(s)
+if "proxy_set_header X-Real-IP $remote_addr;" not in s:
+    anchor="    location /api/site/ {"
+    if s.count(anchor)!=1:
+        raise SystemExit("Unexpected API proxy configuration")
+    s=s.replace(anchor,anchor+"\n        proxy_set_header X-Real-IP $remote_addr;")
+p.write_text(s)
 PY
 nginx -t
 systemctl reload nginx
 sleep 2
 test "$(curl --max-time 15 -sS -o /dev/null -w '%{http_code}' https://goldenkef.xyz/api/site/profile)" = 401
-curl --max-time 15 -fsS https://goldenkef.xyz/app/profile/ >/dev/null
+test "$(curl --max-time 15 -sS -o /dev/null -w '%{http_code}' https://goldenkef.xyz/api/site/account/profile)" = 401
+curl --max-time 15 -fsS https://goldenkef.xyz/app/profile/ | grep -F "Создать аккаунт" >/dev/null
 trap - ERR
-echo "Website login deployed; test Telegram sign-in in browser."
+echo "Website accounts deployed; test registration, login and logout in browser."
