@@ -104,7 +104,7 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 <section class="card"><h2>Крупнейший выигрыш за день</h2><div id="bestWin"></div></section>
 <section class="card"><h2>Рекорд за всё время</h2><div id="allRecord"></div></section><button id="recordsAccess" type="submit" form="partner" hidden>Получить доступ ↗</button></div>
 <section id="events" hidden><section class="card"><div class="between"><h1>Уведомления</h1><button id="readEvents">Прочитать все</button></div><div id="eventList" class="profileHistory">Загрузка…</div></section></section><section id="profile" hidden>
-<section class="card profileHero"><div class="orbitAvatar"><div id="profileInitial">?</div><img id="profilePhoto" alt="" hidden referrerpolicy="no-referrer"></div><small>ЛИЧНЫЙ КАБИНЕТ</small><h1 id="profileName">Пользователь</h1><p id="profileId" class="note"></p></section>
+<section class="card profileHero"><div class="orbitAvatar"><div id="profileInitial">?</div><img id="profilePhoto" alt="" hidden referrerpolicy="no-referrer"></div><small>ЛИЧНЫЙ КАБИНЕТ</small><h1 id="profileName">Пользователь</h1><p id="profileId" class="note"></p><a href="/app/profile/" id="siteAccount" hidden>Личный кабинет сайта</a> <button type="button" id="siteLogout" hidden>Выйти из Telegram</button></section>
 <section class="card profileDetails"><div class="profileRow"><span>🛡️ Доступ</span><strong id="profileAccess" class="statusPill">—</strong></div><div class="profileRow"><span>👤 Регистрация</span><strong id="profileRegistration" class="statusPill">—</strong></div><div class="depositBlock"><small>Подтверждённые пополнения</small><p id="profileDeposits">—</p><small>Текущий аккаунт · не игровой баланс</small></div></section>
 <section class="card"><h2>◷ История пополнений и смен аккаунта</h2><div id="profileHistory" class="profileHistory"></div></section>
 <section class="card" id="preferences"><h2>Настройки интерфейса</h2><div id="prefRows"></div><button id="prefReset" type="button">Восстановить настройки</button></section><section class="card" id="helpCenter"><h2>✦ Справочный центр</h2><small>Ответы на частые вопросы</small><input id="helpSearch" type="search" placeholder="Найти вопрос…" aria-label="Поиск по справочному центру"><div id="helpItems"><details class="helpItem"><summary>Что такое GOLDEN KEF?</summary><small>О приложении</small><p>Информационный сервис с историей коэффициентов и демонстрационной моделью. Он не гарантирует выигрыш.</p></details><details class="helpItem"><summary>Что означают среднее и медиана?</summary><small>Статистика</small><p>Среднее — сумма коэффициентов, делённая на число раундов. Медиана — середина отсортированной выборки.</p></details><details class="helpItem"><summary>Что означает распределение коэффициентов?</summary><small>Статистика</small><p>Это количество и доля прошлых раундов в каждом диапазоне.</p></details><details class="helpItem"><summary>Где посмотреть статус доступа?</summary><small>Аккаунт</small><p>В личном кабинете отображается текущий статус доступа и подтверждённые пополнения.</p></details><details class="helpItem"><summary>Почему пополнение не отображается?</summary><small>Аккаунт</small><p>Данные появляются после получения подтверждения. Если запись отсутствует, обратись в поддержку. Не повторяй платёж ради проверки.</p></details><details class="helpItem"><summary>Что происходит при смене аккаунта?</summary><small>Аккаунт</small><p>Прежняя привязка отменяется, а прогресс пополнений для нового аккаунта начинается заново.</p></details><details class="helpItem"><summary>Что делать, если приложение не загружается?</summary><small>Приложение</small><p>Закрой Mini App и открой его заново из личного чата с ботом.</p></details><details class="helpItem"><summary>Где изменить настройки?</summary><small>Приложение</small><p>В личном кабинете доступны настройки интерфейса.</p></details><details class="helpItem"><summary>Какие данные нельзя отправлять поддержке?</summary><small>Безопасность</small><p>Не отправляй пароли, коды подтверждения, данные банковских карт или ключи доступа.</p></details><details class="helpItem"><summary>Что важно помнить об азартных играх?</summary><small>Безопасность</small><p>Только для совершеннолетних там, где это разрешено законом. Возможна потеря всей ставки. Не используй заёмные деньги и не пытайся отыграть потери.</p></details></div><p id="helpEmpty" hidden>Ничего не найдено. Обратись в поддержку.</p><a href="/support" class="helpSupport">Не нашли ответ? Написать в поддержку ›</a></section><a class="card supportLink" href="/support"><span class="supportIcon">🎧</span><span><strong>Поддержка</strong><small>Связаться с командой</small></span><span aria-hidden="true">›</span></a></section></div><section class="card" id="admin" hidden><h2>Управление доступом</h2><div id="users"></div></section>
@@ -112,6 +112,10 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 </main>
 <script>
 const tg=window.Telegram?.WebApp;
+const website=['goldenkef.xyz','www.goldenkef.xyz'].includes(location.hostname)&&!tg?.initData;
+if(website&&location.hostname==='www.goldenkef.xyz'){const canonical=new URL(location.href);canonical.hostname='goldenkef.xyz';location.replace(canonical)}
+let guest=false;
+const supportURL=()=>website?(guest?'/app/profile/':'/api/site/app/support-page'):'/support';
 tg?.ready(); tg?.expand();
 try{tg?.setHeaderColor?.('#100d20');tg?.setBackgroundColor?.('#090914');tg?.setBottomBarColor?.('#100d20')}catch{}
 const byId=id=>document.getElementById(id);
@@ -139,12 +143,12 @@ function navigationFeedback(){
 
 const fmt=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const coefficient=value=>fmt.format(value)+'×';
-const adminPage=new URLSearchParams(location.search).get('admin')==='1';
+const adminPage=!website&&new URLSearchParams(location.search).get('admin')==='1';
 let latestId=null, busy=false;
 async function api(path,body){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  try{
- const response=await fetch('/api/'+path,{signal:controller.signal,cache:'no-store',method:body?'POST':'GET',headers:{'X-Telegram':tg.initData,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const response=await fetch((website?'/api/site/app/':'/api/')+path,{signal:controller.signal,cache:'no-store',method:body?'POST':'GET',headers:{'X-Telegram':(tg?.initData||''),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
  if(!response.ok){const error=new Error();error.status=response.status;throw error}
  return await response.json();
  }finally{clearTimeout(timeout)}
@@ -161,20 +165,27 @@ function chooseTab(page){
 for(const page of ['live','sim','records','events','profile'])byId(page+'Tab').onclick=()=>{navigationFeedback();chooseTab(page)};
 let eventItems=[],eventBusy=false,lastEventFetch=0;
 async function loadEvents(){
+ if(guest){byId('eventList').textContent='Войдите через Telegram, чтобы посмотреть свои уведомления.';return}
  if(eventBusy)return;eventBusy=true;lastEventFetch=Date.now();
  try{const data=await api('notifications');eventItems=data.items;
  const badge=byId('eventBadge');badge.hidden=!data.unread;badge.textContent=data.unread>99?'99+':data.unread;
  const list=byId('eventList');list.replaceChildren();
- for(const e of eventItems){const row=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('p'),at=document.createElement('small');row.className='eventRow'+(e.unread?' unread':'');title.textContent=e.title;body.textContent=e.body;at.textContent=e.at+' UTC';row.append(title,body,at);if(e.source==='support'){const link=document.createElement('a');link.href='/support';link.textContent='Открыть поддержку';row.append(link)}list.append(row)}
+ for(const e of eventItems){const row=document.createElement('div'),title=document.createElement('strong'),body=document.createElement('p'),at=document.createElement('small');row.className='eventRow'+(e.unread?' unread':'');title.textContent=e.title;body.textContent=e.body;at.textContent=e.at+' UTC';row.append(title,body,at);if(e.source==='support'){const link=document.createElement('a');link.href=supportURL();link.textContent='Открыть поддержку';row.append(link)}list.append(row)}
  if(!eventItems.length)list.textContent='Уведомлений пока нет.';
  }catch{byId('eventList').textContent='Не удалось загрузить уведомления.'}finally{eventBusy=false}
 }
 byId('readEvents').onclick=async()=>{const b=byId('readEvents');b.disabled=true;try{const marks={events:0,support:0,news:0};for(const e of eventItems)marks[e.source]=Math.max(marks[e.source],e.id);await api('notifications/seen',marks);await loadEvents()}catch{byId('eventList').textContent='Не удалось отметить уведомления.'}finally{b.disabled=false}};
 async function loadProfile(){
+ if(guest){
+  let label='Гость';
+  try{const r=await fetch('/api/site/account/profile',{cache:'no-store'});if(r.ok)label=(await r.json()).login}catch{}
+  byId('profileName').textContent=label;byId('profileId').textContent='Вход через Telegram открывает профиль бота.';
+  byId('profileHistory').textContent='Войдите через Telegram для просмотра истории.';return
+ }
  try{
  const p=await api('profile');
  const user=tg?.initDataUnsafe?.user||{};
- const name=[user.first_name,user.last_name].filter(Boolean).join(' ')||'Пользователь';
+ const name=[user.first_name,user.last_name].filter(Boolean).join(' ')||p.name||'Пользователь';
  byId('profileName').textContent=name;
  byId('profileInitial').textContent=Array.from(name)[0].toUpperCase();
  const photo=byId('profilePhoto');
@@ -300,6 +311,7 @@ function drawRoundChart(){
 }
 for(const b of document.querySelectorAll('[data-range]'))b.onclick=()=>{chartRange=Number(b.dataset.range);for(const t of document.querySelectorAll('[data-range]'))t.setAttribute('aria-pressed',String(t===b));drawRoundChart()};
 let lastSimKey='',lastHighKey='';
+byId('siteLogout').onclick=async()=>{const r=await fetch('/api/site/logout',{method:'POST'});if(r.ok)location.reload()};
 function render(data){
  updateOutcome(data);
  const highKey=JSON.stringify(data.highs||null);
@@ -324,7 +336,17 @@ function render(data){
  byId('recordsAccess').hidden=!locked||!data.partner_url;
  partnerForm.hidden=!data.partner_url;
  partnerForm.elements.url.value=data.partner_url||'';
- partnerForm.elements.telegram.value=tg.initData;
+ partnerForm.elements.telegram.value=(tg?.initData||'');
+ if(website){
+  byId('siteAccount').hidden=false;byId('siteLogout').hidden=guest;
+  byId('readEvents').hidden=guest;
+  for(const a of document.querySelectorAll('a[href="/support"],a[data-support]')){a.dataset.support='1';a.href=supportURL()}
+  partnerForm.action='/api/site/app/partner/open';
+  if(guest){
+   byId('terms').textContent='Войди через Telegram, чтобы проверить доступ к сигналам.';
+   for(const id of ['unlock','recordsAccess']){const b=byId(id);b.disabled=false;b.hidden=false;b.textContent='Войти через Telegram';b.onclick=e=>{e.preventDefault();location.assign('/app/profile/')}}
+  }
+ }
  const rows=data.rounds||[], avg=data.average, id=rows[0]?.[0];
  byId('point').textContent=locked?'••,••×':Number.isFinite(data.signal)?coefficient(data.signal):'—';
  byId('mean').textContent=avg?.count?coefficient(avg.mean):'—';
@@ -359,11 +381,14 @@ const launchTimeout=setTimeout(finishLaunch,8000);
 let nextPoll=0,failures=0;
 async function refresh(){
  if(busy||document.hidden)return;
- if(!tg?.initData){byId('notice').textContent='Открой приложение из личного чата Telegram.';clearTimeout(launchTimeout);finishLaunch();return}
+ if(!website&&!tg?.initData){byId('notice').textContent='Открой приложение из личного чата Telegram.';clearTimeout(launchTimeout);finishLaunch();return}
  busy=true;
  try{
-  if(!recordedOpen){await api('acquisition/open',{});recordedOpen=true}
-  if(adminPage){await showAdmin()}else{const data=await api('dashboard');render(data);byId('panel').hidden=false;if(Date.now()-lastEventFetch>15000)loadEvents()}
+  if(!recordedOpen&&!website){await api('acquisition/open',{});recordedOpen=true}
+  if(adminPage){await showAdmin()}else{const data=await api('dashboard');if(recordedOpen&&website&&data.guest){location.reload();return}
+   guest=website&&data.guest===true;
+   if(website&&!guest&&!recordedOpen){await api('acquisition/open',{});recordedOpen=true}
+   render(data);byId('panel').hidden=false;if(!guest&&Date.now()-lastEventFetch>15000)loadEvents()}
   byId('notice').textContent='';failures=0;
  }catch(error){
   failures=Math.min(failures+1,5);

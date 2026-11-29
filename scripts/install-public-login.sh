@@ -36,6 +36,16 @@ if "proxy_set_header X-Real-IP $remote_addr;" not in s:
     if s.count(anchor)!=1:
         raise SystemExit("Unexpected API proxy configuration")
     s=s.replace(anchor,anchor+"\n        proxy_set_header X-Real-IP $remote_addr;")
+support_location='    location ^~ /api/site/app/support/ {'
+if support_location not in s:
+    s=s.replace(marker,support_location+"""
+        proxy_pass http://127.0.0.1:8765;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 768k;
+        add_header Cache-Control "no-store" always;
+    }
+"""+marker)
 p.write_text(s)
 PY
 nginx -t

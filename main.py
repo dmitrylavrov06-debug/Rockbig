@@ -6,6 +6,9 @@ from pydantic import BaseModel
 from pathlib import Path
 from decimal import Decimal
 import partner
+from contextvars import ContextVar
+
+website_uid = ContextVar("website_uid", default=None)
 app=FastAPI()
 TOKEN=os.environ['BOT_TOKEN']; ADMIN=int(os.environ['ADMIN_ID'])
 DB='/opt/luckyjet/data.db'
@@ -37,6 +40,8 @@ def security_record(category):
 def db():
  c=sqlite3.connect(DB); c.execute('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, active INTEGER DEFAULT 0)'); c.execute('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)'); return c
 def auth(raw):
+ if website_uid.get() is not None:
+  return website_uid.get()
  try:
   d=dict(parse_qsl(raw,strict_parsing=True)); sig=d.pop('hash'); msg='\n'.join(f'{k}={v}' for k,v in sorted(d.items())); key=hmac.digest(b'WebAppData',TOKEN.encode(),'sha256'); 
   if not hmac.compare_digest(sig,hmac.new(key,msg.encode(),hashlib.sha256).hexdigest()) or not 0<=time.time()-int(d['auth_date'])<86400: raise ValueError('Invalid signature or timestamp')
@@ -61,7 +66,7 @@ def user_profile(x_telegram:str=Header('')):
         active=c.execute('SELECT active FROM users WHERE id=?',(uid,)).fetchone()[0]
         registered,total,_=partner.current_deposits(c,uid,partner.reset_record(c,uid))
         events=[{'kind':kind,'amount':amount,'currency':currency,'at':at} for kind,amount,currency,at in c.execute("SELECT kind,amount,currency,at FROM user_events WHERE uid=? AND kind IN ('first_deposit','repeat_deposit','reset') ORDER BY id DESC LIMIT 30",(uid,))]
-    return {'id':uid,'active':bool(active),'registered':registered,'current_usd':str(total),'events':events}
+    return {'id':uid,'name':partner.profile_name(uid),'active':bool(active),'registered':registered,'current_usd':str(total),'events':events}
 
 def notification_tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS notification_seen(uid INTEGER PRIMARY KEY,events INTEGER DEFAULT 0,support INTEGER DEFAULT 0,news INTEGER DEFAULT 0)")
@@ -151,6 +156,10 @@ def access(body:Access,x_telegram:str=Header('')):
 @app.get('/api/dashboard')
 def dashboard(x_telegram: str = Header('')):
     profile = me(x_telegram)
+    return dashboard_data(profile)
+
+
+def dashboard_data(profile):
     directory = Path('/var/lib/luckyjet-history')
     try:
         view = json.loads((directory / 'round-view.json').read_text())
@@ -170,7 +179,7 @@ def dashboard(x_telegram: str = Header('')):
                 result['signal_outcome'] = {'id': history[0]['round_id'], 'net': history[0]['net']}
             result['simulation'] = dict(result['simulation'], pending=None, history=[])
     result['partner_url'] = partner.status()[0]
-    if not profile['active']:
+    if not profile['active'] and profile['id'] is not None:
         result['onboarding'] = partner.stage(profile['id'])
     return result
 
@@ -654,6 +663,7 @@ async def site_login(request: Request):
             c.execute('INSERT INTO web_login_used VALUES (?,?)',(payload['hash'],int(payload['auth_date'])+301))
         except sqlite3.IntegrityError:
             raise HTTPException(401,'Login already used')
+        partner.save_profile(c,uid,' '.join(str(payload[k]) for k in ('first_name','last_name') if payload.get(k)),payload.get('username'))
         raw=create_session(c,uid)
     response=JSONResponse({'ok':True},headers={'Cache-Control':'no-store'})
     response.set_cookie('__Host-gk_session',raw,max_age=86400,secure=True,httponly=True,samesite='strict',path='/')
@@ -763,3 +773,51 @@ def site_account_logout(request: Request):
     response=site_account_response({'ok':True})
     response.delete_cookie(SITE_ACCOUNT_COOKIE,path='/',secure=True,httponly=True,samesite='strict')
     return response
+
+@app.middleware("http")
+async def website_app(request: Request, call_next):
+    """Reuse the Mini App handlers with the identity of a signed browser session."""
+    from contextlib import closing
+    from fastapi.responses import JSONResponse
+    from starlette.concurrency import run_in_threadpool
+    import re
+
+    prefix = '/api/site/app/'
+    path = request.url.path
+    if not path.startswith(prefix):
+        return await call_next(request)
+    route = path[len(prefix):]
+    allowed = {'dashboard', 'profile', 'notifications', 'notifications/seen',
+               'acquisition/open', 'partner/open', 'support-page'}
+    if route not in allowed and not re.fullmatch(r'support/(?:chats(?:/[0-9]+(?:/seen|/close)?)?|images/[0-9]+|client/[0-9]+)', route):
+        return JSONResponse({}, status_code=404)
+    if request.method != 'GET' and request.headers.get('origin') != 'https://goldenkef.xyz':
+        return JSONResponse({}, status_code=403)
+
+    def lookup():
+        from web_login import session_user
+        with closing(db()) as conn:
+            return session_user(conn, request.cookies.get('__Host-gk_session'))
+
+    uid = await run_in_threadpool(lookup)
+    if uid is None:
+        if route == 'dashboard' and request.method == 'GET':
+            try:
+                data = await run_in_threadpool(dashboard_data, {'id': None, 'active': False})
+            except HTTPException as exc:
+                return JSONResponse({}, status_code=exc.status_code)
+            data.update(guest=True, partner_url=None)
+            return JSONResponse(data, headers={'Cache-Control':'no-store'})
+        return JSONResponse({}, status_code=401)
+    if route == 'support-page' and request.method == 'GET':
+        return HTMLResponse(SUPPORT_HTML.replace("'/api/support/", "'/api/site/app/support/"),
+                            headers={'Cache-Control':'no-store'})
+    token = website_uid.set(uid)
+    try:
+        request.scope['path'] = '/api/' + route
+        request.scope['raw_path'] = request.scope['path'].encode()
+        response = await call_next(request)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    finally:
+        website_uid.reset(token)

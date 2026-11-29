@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bash scripts/install-public-site.sh
 install -d -m 755 /opt/goldenkef-public
+install -m 644 index.html /opt/goldenkef-public/mini-app.html
 install -m 644 scripts/build-public-site.py /opt/goldenkef-public/build.py
 cat >/etc/systemd/system/goldenkef-public.service <<'EOF'
 [Unit]
