@@ -10,7 +10,7 @@ def normalize_login(login):
     return login.lower()
 
 def password_hash(password,salt):
-    if not isinstance(password,str) or not 12<=len(password)<=128:
+    if not isinstance(password,str) or not 8<=len(password)<=128:
         raise ValueError("Invalid password length")
     return hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=1,maxmem=64*1024*1024).hex()
 
