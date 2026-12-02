@@ -12,7 +12,7 @@ Run from the repository root:
     python3 scripts/build-public-site.py "$preview"
     echo "$preview"
 
-The optional GOLDENKEF_ROUND_VIEW environment variable points to a JSON fixture for offline tests. Production defaults to /var/lib/luckyjet-history/round-view.json. The generator does not access the SQLite history database directly.
+The optional GOLDENKEF_ROUND_VIEW environment variable points to a JSON fixture for offline tests. Production defaults to /var/lib/luckyjet-history/round-view.json. By default the generator does not access the SQLite history database. The optional historical archive uses a read-only connection.
 
 Check that the actual nginx document root and static routes serve the generated HTML, CSS and assets, including the three new paths. Confirm the existing generator invocation and cadence on the server; update.sh does not currently deploy or invoke this generator. Do not overwrite the production directory until the static root, permissions, rollback and routing are verified. The account and application behavior are not changed; the generated app shell has a noindex directive. noindex is not an access control.
 
@@ -20,6 +20,17 @@ Once deployed, verify HTTP 200, canonicals, robots.txt, sitemap.xml and indexing
 
 ## Follow-up
 
-A daily historical archive requires independently verifying the external collector schema, time zone, completeness, permission to publish, read-only access, retention and production scheduling. The currently published JSON contains only the latest 100 observations and is not enough to reconstruct dates. Do not generate empty date pages or publish invented data.
+## Daily archive (opt-in)
+
+After confirming publication rights, collector schema and a read-only database path, preview with:
+
+    preview=$(mktemp -d)
+    GOLDENKEF_HISTORY_DB=/home/jetcollector/history.db GOLDENKEF_ARCHIVE_DAYS=90 python3 scripts/build-public-site.py "$preview"
+
+The archive includes up to 90 closed Kyiv calendar days by default (configurable from 1 to 366). Each day needs at least 100 distinct valid observations across 18 distinct local clock hours. These are initial engineering thresholds, not evidence that every round was collected. Identical duplicate rows within a day are collapsed; days with conflicting duplicates are excluded. Invalid timestamps, values below one, other source labels and the current day are excluded. Only aggregate counts, distribution and time bounds are published; no raw round IDs or predictions. The source label does not independently validate provenance.
+
+The generator updates the sitemap and links from /history/. Obsolete generated date pages are removed on rebuild, including when archive mode is disabled; unrelated files are not intentionally touched. Always preview in a separate directory. If the database cannot be read, generation exits nonzero. Rebuild frequency, nginx nested routes, production permissions, full collector schema, data completeness and rights remain to be checked on the actual server. Do not use a production output directory for the first run. A full scan of the source-labelled rows is used to normalize timestamps correctly; measure database size and runtime before scheduling.
+
+The currently published JSON contains only the latest 100 observations and is not enough to reconstruct dates. No archive is generated unless GOLDENKEF_HISTORY_DB is set. No scheduling is installed by this change.
 
 Before any broader distribution of the project, verify applicable legal restrictions and correct the simulation's incomplete accounting. Do not represent simulated balances or random targets as actual returns or validated predictions.
