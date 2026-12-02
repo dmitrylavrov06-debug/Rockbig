@@ -5,6 +5,7 @@ on:
       - 'scripts/build-public-site.py'
       - 'scripts/public_history.py'
       - 'scripts/preview-public-site.sh'
+      - 'scripts/check-public-deployment.sh'
       - 'scripts/verify-public-site.py'
       - 'tests/test_public_site.py'
       - 'index.html'
@@ -24,6 +25,7 @@ jobs:
         run: |
           python3 -m py_compile scripts/build-public-site.py scripts/public_history.py scripts/verify-public-site.py
           bash -n scripts/preview-public-site.sh
+          bash -n scripts/check-public-deployment.sh
           python3 -m unittest discover -s tests -p test_public_site.py -v
       - name: Build and verify isolated preview
         run: |
