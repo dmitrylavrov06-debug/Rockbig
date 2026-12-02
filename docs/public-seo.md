@@ -48,3 +48,17 @@ The preview script compiles Python, runs offline fixture tests, builds a fresh p
 The GitHub Actions workflow public-seo.yml requests Ubuntu 24.04 and runs these checks using offline fixtures, with read-only repository permissions. Confirm a successful run on the final PR head before merging. A configured runner and enabled Actions are required.
 
 Production publication remains separate: verify the actual nginx document root and nested routes, missing or externally installed assets, permissions, backups, and the current generator invocation. Do not replace the existing site with the preview blindly.
+
+## Production readiness (read-only diagnostics)
+
+Use a separate checkout or detached worktree of the review branch. On the Ubuntu server run:
+
+    sudo bash scripts/check-public-deployment.sh
+
+The script checks nginx configuration syntax, lists simple root/alias path candidates (not necessarily the domain's effective document root), selected unit states, known snapshot and asset availability, required collector columns via SQLite read-only mode, and public HTTPS status codes. It does not print tokens, raw rounds, full nginx configuration or credentials, and does not restart services. Review output before sharing. The script is diagnostic only: it neither identifies the effective virtual host unambiguously nor proves collector provenance or data completeness.
+
+After checking those results, review the actual domain server block, effective routes, existing build schedule, assets and backup/rollback procedure locally. Do not merge or publish while these checks are unresolved.
+
+## Search Console
+
+Open https://search.google.com/search-console/ and add a Domain property named goldenkef.xyz. Copy the unique DNS TXT value provided by Google into the domain provider's DNS configuration and verify ownership. Keep the verification record. When the actual public sitemap returns HTTP 200 and matches the reviewed release, submit https://goldenkef.xyz/sitemap.xml in Sitemaps. Inspect the homepage and principal informational URLs. Verification, submission, crawling and indexing are separate steps; no indexing is guaranteed.
