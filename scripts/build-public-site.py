@@ -5,6 +5,8 @@ from html import escape
 import sys
 import re
 import os
+import sqlite3
+from public_history import collect_reports, report_sections, archive_links
 out=Path(sys.argv[1])
 out.mkdir(parents=True,exist_ok=True)
 base="https://goldenkef.xyz"
@@ -86,18 +88,43 @@ def public_stats():
 
 stats=public_stats()
 
+# Archive is opt-in until the collector schema and publication rights are verified.
+reports={}
+archive_db=os.environ.get("GOLDENKEF_HISTORY_DB")
+if archive_db:
+    try:
+        reports=collect_reports(archive_db, days=int(os.environ.get("GOLDENKEF_ARCHIVE_DAYS", "90")))
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        print(f"Archive generation aborted: {exc}", file=sys.stderr)
+        raise SystemExit(1)
+for day, report in reports.items():
+    pages["history/"+day]=(
+        f"История Lucky Jet за {day} | GOLDEN KEF",
+        f"Сводка {report['count']} завершённых наблюдений за {day}: среднее, медиана и распределение выборки.",
+        f"История коэффициентов за {day}",
+        "Сводка записанных наблюдений за завершённый календарный день по времени Киева.",
+        report_sections(report))
+archive_html=archive_links(reports)
+
 for slug,(title,desc,h1,intro,sections) in pages.items():
  if not slug:
   continue
  url=base+("/"+slug+"/" if slug else "/")
  links="".join(f'<a href="/{k+"/" if k else ""}"'+(' aria-current="page"' if k==slug else '')+f'>{v}</a>' for k,v in nav)
  cards="".join(f'<article class="card"><h2>{escape(h)}</h2><p>{escape(p)}</p></article>' for h,p in sections)
- html=f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}"><meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">GOLDEN <span>KEF</span></a><nav aria-label="Навигация">{links}</nav></header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241"><span class="eyebrow">GOLDEN KEF / LUCKY SPACE</span><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="/methodology/">Как получены данные</a></div></section><section class="grid">{cards}</section>{stats if slug in ("statistics","records","distribution") else ""}<section class="card"><h2>Другие материалы</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · Независимый информационный ресурс. 18+. Исторические данные не гарантируют будущих результатов.</footer></body></html>'
+ html=f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}"><meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">GOLDEN <span>KEF</span></a><nav aria-label="Навигация">{links}</nav></header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241"><span class="eyebrow">GOLDEN KEF / LUCKY SPACE</span><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="/methodology/">Как получены данные</a></div></section><section class="grid">{cards}</section>{stats if slug in ("statistics","records","distribution") else ""}{archive_html if slug=="history" else ""}<section class="card"><h2>Другие материалы</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · Независимый информационный ресурс. 18+. Исторические данные не гарантируют будущих результатов.</footer></body></html>'
  folder=out/slug
  folder.mkdir(exist_ok=True)
  tmp=folder/"index.html.tmp"
  (folder/"index.html.tmp").write_text(html,encoding="utf-8")
  tmp.replace(folder/"index.html")
+# Remove only obsolete generated date pages, never unrelated files.
+for old in (out/"history").glob("????-??-??/index.html"):
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}",old.parent.name) and old.parent.name not in reports:
+        if old.is_file() and not old.is_symlink() and not old.parent.is_symlink():
+            previous=old.read_text(encoding="utf-8")
+            if f'<link rel="canonical" href="{base}/history/{old.parent.name}/">' in previous and "Сводка записанных наблюдений за завершённый календарный день" in previous:
+                old.unlink()
 (out/"robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: "+base+"/sitemap.xml\n",encoding="utf-8")
 (out/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+"".join("<url><loc>"+base+("/"+k+"/" if k else "/")+"</loc></url>" for k in pages)+"</urlset>",encoding="utf-8")
 
