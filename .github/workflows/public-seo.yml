@@ -1,0 +1,32 @@
+name: Public site checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/build-public-site.py'
+      - 'scripts/public_history.py'
+      - 'scripts/preview-public-site.sh'
+      - 'scripts/verify-public-site.py'
+      - 'tests/test_public_site.py'
+      - 'index.html'
+      - '.github/workflows/public-seo.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Syntax and offline fixture tests
+        run: |
+          python3 -m py_compile scripts/build-public-site.py scripts/public_history.py scripts/verify-public-site.py
+          bash -n scripts/preview-public-site.sh
+          python3 -m unittest discover -s tests -p test_public_site.py -v
+      - name: Build and verify isolated preview
+        run: |
+          unset GOLDENKEF_HISTORY_DB GOLDENKEF_ARCHIVE_DAYS
+          export GOLDENKEF_ROUND_VIEW="$RUNNER_TEMP/nonexistent-round-view.json"
+          bash scripts/preview-public-site.sh
