@@ -18,8 +18,6 @@ Check that the actual nginx document root and static routes serve the generated 
 
 Once deployed, verify HTTP 200, canonicals, robots.txt, sitemap.xml and indexing via Google Search Console. Sitemap submission is not an indexing guarantee.
 
-## Follow-up
-
 ## Daily archive (opt-in)
 
 After confirming publication rights, collector schema and a read-only database path, preview with:
@@ -34,3 +32,19 @@ The generator updates the sitemap and links from /history/. Obsolete generated d
 The currently published JSON contains only the latest 100 observations and is not enough to reconstruct dates. No archive is generated unless GOLDENKEF_HISTORY_DB is set. No scheduling is installed by this change.
 
 Before any broader distribution of the project, verify applicable legal restrictions and correct the simulation's incomplete accounting. Do not represent simulated balances or random targets as actual returns or validated predictions.
+
+## Isolated Ubuntu 24 preview and CI
+
+From a checkout of the review branch, run:
+
+    bash scripts/preview-public-site.sh
+
+To opt in to the archive after verifying publication rights and the database:
+
+    GOLDENKEF_HISTORY_DB=/home/jetcollector/history.db GOLDENKEF_ARCHIVE_DAYS=90 bash scripts/preview-public-site.sh
+
+The preview script compiles Python, runs offline fixture tests, builds a fresh private temporary directory, verifies sitemap URLs, metadata, internal navigation and application noindex, then copies the repository assets. It prints the directory on success; it never modifies nginx, systemd or the live document root. Remove the temporary directory when review is complete. A failed build removes its temporary directory. The verifier checks generated HTML, not real HTTP responses or complete asset availability.
+
+The GitHub Actions workflow public-seo.yml requests Ubuntu 24.04 and runs these checks using offline fixtures, with read-only repository permissions. Confirm a successful run on the final PR head before merging. A configured runner and enabled Actions are required.
+
+Production publication remains separate: verify the actual nginx document root and nested routes, missing or externally installed assets, permissions, backups, and the current generator invocation. Do not replace the existing site with the preview blindly.
