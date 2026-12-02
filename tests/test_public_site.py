@@ -3,12 +3,14 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sqlite3
 import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from xml.etree import ElementTree
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://goldenkef.xyz"
@@ -36,15 +38,20 @@ class Page(HTMLParser):
 
 
 class PublicSiteTests(unittest.TestCase):
-    def build(self, directory, fixture):
+    def build(self, directory, fixture, archive=None):
         folder = Path(directory)
         data = folder / "round-view.json"
         if fixture is not None:
             data.write_text(json.dumps(fixture), encoding="utf-8")
         out = folder / "site"
+        env = {**os.environ, "GOLDENKEF_ROUND_VIEW": str(data)}
+        env.pop("GOLDENKEF_HISTORY_DB", None)
+        env.pop("GOLDENKEF_ARCHIVE_DAYS", None)
+        if archive is not None:
+            env["GOLDENKEF_HISTORY_DB"] = str(archive)
         subprocess.run(
             [sys.executable, str(ROOT / "scripts/build-public-site.py"), str(out)],
-            env={**os.environ, "GOLDENKEF_ROUND_VIEW": str(data)},
+            env=env,
             check=True, capture_output=True, text=True)
         return out
 
@@ -84,6 +91,45 @@ class PublicSiteTests(unittest.TestCase):
                     self.assertIn("25.0%", page)
                 else:
                     self.assertNotIn("Распределение последних 4 наблюдений", page)
+
+
+    def test_archive_quality_and_sitemap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            database = Path(tmp) / "history.db"
+            kyiv = ZoneInfo("Europe/Kyiv")
+            today = datetime.now(kyiv).replace(hour=0, minute=0, second=0, microsecond=0)
+            valid = today - timedelta(days=1)
+            sparse = today - timedelta(days=2)
+            conflict = today - timedelta(days=3)
+            with sqlite3.connect(database) as db:
+                db.execute("CREATE TABLE rounds (round_id TEXT, multiplier REAL, observed_at TEXT, source TEXT)")
+                rows = []
+                for day, prefix, hours in [(valid, "v", 20), (sparse, "s", 2),
+                                           (conflict, "c", 20), (today, "t", 20)]:
+                    for i in range(120):
+                        at = day + timedelta(hours=i % hours, minutes=i // hours)
+                        rows.append((prefix + str(i), 1 + i % 5, at.isoformat(), "luckyjet_real"))
+                rows += [rows[0], ("wrong-source", 1000, valid.isoformat(), "demo"),
+                         ("invalid", 0.5, valid.isoformat(), "luckyjet_real"),
+                         ("c0", 99, conflict.isoformat(), "luckyjet_real")]
+                db.executemany("INSERT INTO rounds VALUES (?,?,?,?)", rows)
+            before = database.read_bytes()
+            out = self.build(tmp, None, database)
+            day = valid.date().isoformat()
+            slug = "history/" + day
+            page = out / slug / "index.html"
+            self.assertEqual(Page(page).canonicals, [BASE + "/" + slug + "/"])
+            self.assertIn("120 уникальных наблюдений", page.read_text(encoding="utf-8"))
+            self.assertNotIn("wrong-source", page.read_text(encoding="utf-8"))
+            self.assertIn("/" + slug + "/", Page(out / "history/index.html").links)
+            sitemap = (out / "sitemap.xml").read_text()
+            self.assertIn(BASE + "/" + slug + "/", sitemap)
+            for excluded in (today, sparse, conflict):
+                self.assertNotIn(excluded.date().isoformat(), sitemap)
+            self.assertEqual(database.read_bytes(), before)
+            self.build(tmp, None)
+            self.assertFalse(page.exists())
+            self.assertNotIn(BASE + "/" + slug + "/", (out / "sitemap.xml").read_text())
 
 
 if __name__ == "__main__":
