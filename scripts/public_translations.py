@@ -506,6 +506,270 @@ SAFETY_PAGES = {
         ]
     }
 }
+# Additional languages cover safety notices only; no localized commercial entry.
+LANGS += ("de", "fr", "it", "pl", "tr")
+LABELS.update({"de": "Deutsch", "fr": "Français", "it": "Italiano", "pl": "Polski", "tr": "Türkçe"})
+UI.update({
+    "de": ("Navigation", "Sprache", "Methodik", "Weitere Informationen", "Informationsangebot. Glücksspiel kann schaden.", "", ""),
+    "fr": ("Navigation", "Langue", "Méthodologie", "Autres informations", "Ressource informative. Les jeux d'argent peuvent causer des dommages.", "", ""),
+    "it": ("Navigazione", "Lingua", "Metodologia", "Altre informazioni", "Risorsa informativa. Il gioco d'azzardo può causare danni.", "", ""),
+    "pl": ("Nawigacja", "Język", "Metodologia", "Inne informacje", "Serwis informacyjny. Hazard może powodować szkody.", "", ""),
+    "tr": ("Gezinme", "Dil", "Yöntem", "Diğer bilgiler", "Bilgilendirme kaynağı. Kumar zarara yol açabilir.", "", ""),
+})
+TRANSLATIONS.update({lang: {} for lang in ("de", "fr", "it", "pl", "tr")})
+SAFETY_PAGES.update({
+    "de": {
+        "regional-restrictions": [
+            "Regionale Beschränkungen | GOLDEN KEF",
+            "Der Webzugang aus der Ukraine wird anhand der IP-Adresse eingeschränkt.",
+            "Regionale Beschränkungen",
+            "Die Webdomains von GOLDEN KEF beschränken Anfragen, die eine IP-Geolokalisierungsdatenbank der Ukraine zuordnet.",
+            [
+                [
+                    "Genauigkeit der Standortbestimmung",
+                    "Die IP-Geolokalisierung kann fehlerhaft sein. Versuchen Sie nicht, regionale Beschränkungen zu umgehen."
+                ],
+                [
+                    "Verfügbarkeit und Rechtmäßigkeit",
+                    "Die Verfügbarkeit in einem anderen Land bedeutet nicht, dass Glücksspiele oder damit verbundene Dienste dort zulässig sind. Die Websperre belegt keine Sperre des Telegram-Bots."
+                ]
+            ]
+        ],
+        "responsible-gaming": [
+            "Risiken des Glücksspiels | GOLDEN KEF",
+            "Finanzielle Risiken, Anzeichen eines Kontrollverlusts und Hilfsangebote.",
+            "Risiken des Glücksspiels",
+            "Glücksspiel kann finanzielle und gesundheitliche Schäden verursachen. Betrachten Sie Glücksspiel nicht als Einkommensquelle.",
+            [
+                [
+                    "Warnzeichen",
+                    "Verlusten hinterherzujagen, Geld zum Spielen zu leihen, Ausgaben zu verheimlichen und nicht aufhören zu können sind Gründe, das Spielen einzustellen."
+                ],
+                [
+                    "Hilfe suchen",
+                    "Wenn Glücksspiel den Alltag beeinträchtigt, hören Sie auf und wenden Sie sich an eine Suchtberatungsstelle oder einen örtlichen Hilfsdienst. Verwenden Sie kein Geld für Einsätze, das Sie für notwendige Ausgaben brauchen."
+                ]
+            ]
+        ],
+        "disclaimer": [
+            "Grenzen des Berechnungsmodells | GOLDEN KEF",
+            "Warum Signale und virtuelle Guthaben keine künftigen Gewinne belegen.",
+            "Grenzen des Berechnungsmodells",
+            "Signale von GOLDEN KEF sind berechnete Werte, keine im Voraus bekannten Ergebnisse. Die Prognosegenauigkeit wurde nicht unabhängig bestätigt.",
+            [
+                [
+                    "Virtuelles Guthaben",
+                    "Simulierte Beträge sind weder echtes Geld noch Einkommen oder ein Nachweis der Rentabilität."
+                ],
+                [
+                    "Historische Daten",
+                    "Aufzeichnungen können unvollständig oder veraltet sein. Frühere Multiplikatoren garantieren keine künftigen Ergebnisse. Die Inhalte sind keine Empfehlung, Wetten abzugeben."
+                ]
+            ]
+        ]
+    },
+    "fr": {
+        "regional-restrictions": [
+            "Restrictions géographiques | GOLDEN KEF",
+            "L'accès web depuis l'Ukraine est restreint selon l'adresse IP.",
+            "Restrictions géographiques",
+            "Les domaines web de GOLDEN KEF restreignent les requêtes attribuées à l'Ukraine par une base de géolocalisation IP.",
+            [
+                [
+                    "Précision de la géolocalisation",
+                    "La géolocalisation IP peut être inexacte. N'essayez pas de contourner les restrictions géographiques."
+                ],
+                [
+                    "Disponibilité et légalité",
+                    "La disponibilité dans un autre pays ne signifie pas que les jeux d'argent ou les services associés y sont autorisés. La restriction du site ne prouve pas que le bot Telegram est bloqué."
+                ]
+            ]
+        ],
+        "responsible-gaming": [
+            "Risques liés aux jeux d'argent | GOLDEN KEF",
+            "Risques financiers, signes de perte de contrôle et recherche d'aide.",
+            "Risques liés aux jeux d'argent",
+            "Les jeux d'argent peuvent nuire aux finances et à la santé. Ne les considérez pas comme une source de revenus.",
+            [
+                [
+                    "Signes d'alerte",
+                    "Chercher à récupérer ses pertes, emprunter pour jouer, cacher ses dépenses ou ne plus pouvoir s'arrêter sont des raisons de cesser de jouer."
+                ],
+                [
+                    "Chercher de l'aide",
+                    "Si le jeu perturbe votre quotidien, arrêtez et consultez un spécialiste des addictions ou un service d'aide local. Ne misez pas l'argent nécessaire aux dépenses essentielles."
+                ]
+            ]
+        ],
+        "disclaimer": [
+            "Limites du modèle de calcul | GOLDEN KEF",
+            "Pourquoi les signaux et les soldes virtuels ne prouvent pas les gains futurs.",
+            "Limites du modèle de calcul",
+            "Les signaux de GOLDEN KEF sont des valeurs calculées, pas des résultats connus à l'avance. La précision des prévisions n'a pas été validée de manière indépendante.",
+            [
+                [
+                    "Solde virtuel",
+                    "Les montants simulés ne sont ni de l'argent réel, ni des revenus, ni une preuve de rentabilité."
+                ],
+                [
+                    "Données historiques",
+                    "Les relevés peuvent être incomplets ou obsolètes. Les multiplicateurs passés ne garantissent pas les résultats futurs. Ces contenus ne recommandent pas de parier."
+                ]
+            ]
+        ]
+    },
+    "it": {
+        "regional-restrictions": [
+            "Restrizioni geografiche | GOLDEN KEF",
+            "L'accesso web dall'Ucraina è limitato in base all'indirizzo IP.",
+            "Restrizioni geografiche",
+            "I domini web di GOLDEN KEF limitano le richieste attribuite all'Ucraina da una banca dati di geolocalizzazione IP.",
+            [
+                [
+                    "Precisione della geolocalizzazione",
+                    "La geolocalizzazione IP può essere inesatta. Non tentare di aggirare le restrizioni geografiche."
+                ],
+                [
+                    "Disponibilità e legalità",
+                    "La disponibilità in un altro paese non significa che il gioco d'azzardo o i servizi correlati siano consentiti. La restrizione del sito non dimostra che il bot Telegram sia bloccato."
+                ]
+            ]
+        ],
+        "responsible-gaming": [
+            "Rischi del gioco d'azzardo | GOLDEN KEF",
+            "Rischi finanziari, segnali di perdita di controllo e ricerca di aiuto.",
+            "Rischi del gioco d'azzardo",
+            "Il gioco d'azzardo può causare danni economici e alla salute. Non considerarlo una fonte di reddito.",
+            [
+                [
+                    "Segnali di allarme",
+                    "Tentare di recuperare le perdite, prendere denaro in prestito per giocare, nascondere le spese e non riuscire a smettere sono motivi per interrompere il gioco."
+                ],
+                [
+                    "Cercare aiuto",
+                    "Se il gioco interferisce con la vita quotidiana, smetti di giocare e contatta uno specialista delle dipendenze o un servizio di assistenza locale. Non usare per le puntate denaro necessario alle spese essenziali."
+                ]
+            ]
+        ],
+        "disclaimer": [
+            "Limiti del modello di calcolo | GOLDEN KEF",
+            "Perché segnali e saldi virtuali non dimostrano vincite future.",
+            "Limiti del modello di calcolo",
+            "I segnali di GOLDEN KEF sono valori calcolati, non risultati noti in anticipo. L'accuratezza predittiva non è stata validata in modo indipendente.",
+            [
+                [
+                    "Saldo virtuale",
+                    "Gli importi simulati non sono denaro reale, reddito o prova di redditività."
+                ],
+                [
+                    "Dati storici",
+                    "Le registrazioni possono essere incomplete o non aggiornate. I moltiplicatori passati non garantiscono risultati futuri. I contenuti non raccomandano di scommettere."
+                ]
+            ]
+        ]
+    },
+    "pl": {
+        "regional-restrictions": [
+            "Ograniczenia regionalne | GOLDEN KEF",
+            "Dostęp do serwisu z Ukrainy jest ograniczany na podstawie adresu IP.",
+            "Ograniczenia regionalne",
+            "Domeny internetowe GOLDEN KEF ograniczają żądania przypisane do Ukrainy przez bazę geolokalizacji IP.",
+            [
+                [
+                    "Dokładność geolokalizacji",
+                    "Geolokalizacja IP może być niedokładna. Nie próbuj omijać ograniczeń regionalnych."
+                ],
+                [
+                    "Dostępność a legalność",
+                    "Dostępność w innym kraju nie oznacza, że hazard lub powiązane usługi są tam dozwolone. Ograniczenie strony nie potwierdza blokady bota Telegram."
+                ]
+            ]
+        ],
+        "responsible-gaming": [
+            "Ryzyko związane z hazardem | GOLDEN KEF",
+            "Ryzyko finansowe, oznaki utraty kontroli i szukanie pomocy.",
+            "Ryzyko związane z hazardem",
+            "Hazard może powodować szkody finansowe i zdrowotne. Nie traktuj go jako źródła dochodu.",
+            [
+                [
+                    "Sygnały ostrzegawcze",
+                    "Próby odrobienia strat, pożyczanie pieniędzy na grę, ukrywanie wydatków i niemożność zaprzestania gry to powody, aby przestać grać."
+                ],
+                [
+                    "Szukanie pomocy",
+                    "Jeśli hazard utrudnia codzienne życie, przestań grać i zwróć się do specjalisty terapii uzależnień lub lokalnej placówki pomocy. Nie przeznaczaj na zakłady pieniędzy potrzebnych na niezbędne wydatki."
+                ]
+            ]
+        ],
+        "disclaimer": [
+            "Ograniczenia modelu obliczeniowego | GOLDEN KEF",
+            "Dlaczego sygnały i wirtualne salda nie dowodzą przyszłych wygranych.",
+            "Ograniczenia modelu obliczeniowego",
+            "Sygnały GOLDEN KEF to wartości obliczone przez model, a nie wyniki znane z wyprzedzeniem. Dokładność prognoz nie została niezależnie potwierdzona.",
+            [
+                [
+                    "Wirtualne saldo",
+                    "Kwoty symulowane nie są rzeczywistymi środkami, dochodem ani dowodem rentowności."
+                ],
+                [
+                    "Dane historyczne",
+                    "Zapisy mogą być niepełne lub nieaktualne. Wcześniejsze mnożniki nie gwarantują przyszłych wyników. Materiały nie są rekomendacją zawierania zakładów."
+                ]
+            ]
+        ]
+    },
+    "tr": {
+        "regional-restrictions": [
+            "Bölgesel kısıtlamalar | GOLDEN KEF",
+            "Ukrayna'dan web erişimi IP adresine göre kısıtlanır.",
+            "Bölgesel kısıtlamalar",
+            "GOLDEN KEF web alan adları, IP coğrafi konum veri tabanı tarafından Ukrayna'ya ait olarak sınıflandırılan istekleri kısıtlar.",
+            [
+                [
+                    "Konum belirleme doğruluğu",
+                    "IP coğrafi konum bilgisi hatalı olabilir. Bölgesel kısıtlamaları aşmaya çalışmayın."
+                ],
+                [
+                    "Erişilebilirlik ve yasallık",
+                    "Başka bir ülkede erişim sağlanabilmesi, kumarın veya ilgili hizmetlerin orada yasal olduğu anlamına gelmez. Web sitesi kısıtlaması Telegram botunun engellendiğini kanıtlamaz."
+                ]
+            ]
+        ],
+        "responsible-gaming": [
+            "Kumarın riskleri | GOLDEN KEF",
+            "Maddi zararlar, kontrol kaybı belirtileri ve yardım arama.",
+            "Kumarın riskleri",
+            "Kumar maddi zarara ve sağlık sorunlarına yol açabilir. Kumarı gelir kaynağı olarak görmeyin.",
+            [
+                [
+                    "Uyarı işaretleri",
+                    "Kayıpları geri kazanmaya çalışmak, oynamak için borç almak, harcamaları gizlemek ve duramamak kumarı bırakmak için nedenlerdir."
+                ],
+                [
+                    "Yardım alma",
+                    "Kumar günlük hayatınızı olumsuz etkiliyorsa oynamayı bırakın ve bağımlılık konusunda uzman bir kişiye veya yerel destek hizmetine başvurun. Temel ihtiyaçlar için gereken parayı bahislerde kullanmayın."
+                ]
+            ]
+        ],
+        "disclaimer": [
+            "Hesaplama modelinin sınırları | GOLDEN KEF",
+            "Sinyallerin ve sanal bakiyelerin gelecekteki kazançları neden kanıtlamadığı.",
+            "Hesaplama modelinin sınırları",
+            "GOLDEN KEF sinyalleri hesaplanan değerlerdir, önceden bilinen sonuçlar değildir. Tahmin doğruluğu bağımsız olarak doğrulanmamıştır.",
+            [
+                [
+                    "Sanal bakiye",
+                    "Simülasyondaki tutarlar gerçek para, gelir veya kârlılık kanıtı değildir."
+                ],
+                [
+                    "Geçmiş veriler",
+                    "Kayıtlar eksik veya güncelliğini yitirmiş olabilir. Geçmiş çarpanlar gelecekteki sonuçları garanti etmez. İçerikler bahis önerisi değildir."
+                ]
+            ]
+        ]
+    }
+})
+
 for _lang, _items in SAFETY_PAGES.items():
     if _lang != 'ru':
         TRANSLATIONS[_lang].update(_items)
