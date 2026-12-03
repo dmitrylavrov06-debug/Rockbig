@@ -17,7 +17,8 @@ BASE = "https://goldenkef.xyz"
 SLUGS = ("", "statistics", "history", "records", "distribution",
          "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about")
 
-LOCALIZED = tuple(lang+"/"+slug for lang in ("uk", "en") for slug in SLUGS if slug)
+LOCALIZED = tuple(lang+"/"+slug for lang in ("uk", "en") for slug in SLUGS if slug) + tuple(
+    lang+"/"+slug for lang in ("pt-br", "es") for slug in ("methodology", "model-accuracy", "faq", "about"))
 
 
 class Page(HTMLParser):
@@ -80,6 +81,19 @@ class PublicSiteTests(unittest.TestCase):
             for slug in ("app", "app/profile"):
                 self.assertTrue(any("noindex" in x for x in Page(out / slug / "index.html").robots))
             self.assertIn("Sitemap: " + BASE + "/sitemap.xml", (out / "robots.txt").read_text())
+
+    def test_partial_locale_groups(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            for lang, phrase in (("pt-br", "Sinais de Lucky Jet"), ("es", "Señales de Lucky Jet")):
+                self.assertIn("/"+lang+"/about/", Page(out / "index.html").links)
+                html = (out / lang / "model-accuracy/index.html").read_text(encoding="utf-8")
+                self.assertIn(phrase, html)
+                self.assertIn("hreflang=\""+lang+"\"", html)
+                self.assertFalse((out / lang / "statistics/index.html").exists())
+                self.assertNotIn("hreflang=\""+lang+"\"", (out / "statistics/index.html").read_text(encoding="utf-8"))
+                self.assertNotIn("t.me/", html)
+                self.assertNotIn("/app/profile/", html)
 
     def test_fresh_and_stale_snapshots(self):
         for age, expected in [(0, "Распределение последних 4 наблюдений"),
