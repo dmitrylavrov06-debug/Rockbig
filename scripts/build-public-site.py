@@ -7,6 +7,7 @@ import re
 import os
 import sqlite3
 from public_history import collect_reports, report_sections, archive_links
+from public_translations import LANGS, LABELS, TRANSLATIONS, UI
 out=Path(sys.argv[1])
 out.mkdir(parents=True,exist_ok=True)
 base="https://goldenkef.xyz"
@@ -140,18 +141,51 @@ for day, report in reports.items():
         report_sections(report))
 archive_html=archive_links(reports)
 
+# Only equivalent informational articles receive hreflang.
+translated_slugs=set(TRANSLATIONS["uk"])
+assert translated_slugs == set(TRANSLATIONS["en"])
+assert translated_slugs <= pages.keys()
+def local_path(lang, slug):
+    return ("/" if lang=="ru" else "/"+lang+"/")+slug+"/"
+def alternates(slug):
+    if slug not in translated_slugs:
+        return ""
+    return "".join(f'<link rel="alternate" hreflang="{lang}" href="{base+local_path(lang,slug)}">' for lang in LANGS)
+def language_links(slug, lang):
+    if slug not in translated_slugs:
+        return ""
+    label="Язык" if lang=="ru" else UI[lang][1]
+    links="".join(f'<a href="{local_path(code,slug)}" lang="{code}" hreflang="{code}"'+(' aria-current="page"' if code==lang else "")+f'>{LABELS[code]}</a>' for code in LANGS)
+    return f'<nav aria-label="{label}">{links}</nav>'
+
 for slug,(title,desc,h1,intro,sections) in pages.items():
  if not slug:
   continue
  url=base+("/"+slug+"/" if slug else "/")
  links="".join(f'<a href="/{k+"/" if k else ""}"'+(' aria-current="page"' if k==slug else '')+f'>{v}</a>' for k,v in nav)
  cards="".join(f'<article class="card"><h2>{escape(h)}</h2><p>{escape(p)}</p></article>' for h,p in sections)
- html=f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}"><meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">GOLDEN <span>KEF</span></a><nav aria-label="Навигация">{links}</nav></header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241" fetchpriority="high" decoding="async"><span class="eyebrow">GOLDEN KEF / LUCKY SPACE</span><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="/methodology/">Как получены данные</a></div></section><section class="grid">{cards}</section>{stats if slug in ("statistics","records","distribution") else ""}{archive_html if slug=="history" else ""}<section class="card"><h2>Другие материалы</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · Независимый информационный ресурс. 18+. Исторические данные не гарантируют будущих результатов.</footer></body></html>'
+ html=f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}">{alternates(slug)}<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">GOLDEN <span>KEF</span></a><nav aria-label="Навигация">{links}</nav>{language_links(slug,"ru")}</header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241" fetchpriority="high" decoding="async"><span class="eyebrow">GOLDEN KEF / LUCKY SPACE</span><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="/methodology/">Как получены данные</a></div></section><section class="grid">{cards}</section>{stats if slug in ("statistics","records","distribution") else ""}{archive_html if slug=="history" else ""}<section class="card"><h2>Другие материалы</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · Независимый информационный ресурс. 18+. Исторические данные не гарантируют будущих результатов.</footer></body></html>'
  folder=out/slug
  folder.mkdir(exist_ok=True)
  tmp=folder/"index.html.tmp"
  (folder/"index.html.tmp").write_text(html,encoding="utf-8")
  tmp.replace(folder/"index.html")
+
+# Localized articles share the public CSS; account flow is untouched.
+for lang, translations in TRANSLATIONS.items():
+    nav_label, lang_label, method, other, footer, notice, source_label=UI[lang]
+    for slug,(title,desc,h1,intro,sections) in translations.items():
+        url=base+local_path(lang,slug)
+        links="".join(f'<a href="{local_path(lang,k)}"'+(' aria-current="page"' if k==slug else "")+f'>{escape(item[2])}</a>' for k,item in translations.items())
+        cards="".join(f'<article class="card"><h2>{escape(h)}</h2><p>{escape(p)}</p></article>' for h,p in sections)
+        extra=(f'<section class="card"><p>{escape(notice)}</p><a href="{local_path("ru",slug)}" lang="ru" hreflang="ru">{escape(source_label)}</a></section>' if slug in ("statistics","history","records","distribution") else "")
+        html=f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}">{alternates(slug)}<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="{local_path(lang,"about")}">GOLDEN <span>KEF</span></a><nav aria-label="{nav_label}">{links}</nav>{language_links(slug,lang)}</header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241" fetchpriority="high" decoding="async"><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="{local_path(lang,"methodology")}">{method}</a></div></section><section class="grid">{cards}</section>{extra}<section class="card"><h2>{other}</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · {footer}</footer></body></html>'
+        folder=out/lang/slug
+        folder.mkdir(parents=True,exist_ok=True)
+        tmp=folder/"index.html.tmp"
+        tmp.write_text(html,encoding="utf-8")
+        tmp.replace(folder/"index.html")
+
 # Remove only obsolete generated date pages, never unrelated files.
 for old in (out/"history").glob("????-??-??/index.html"):
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}",old.parent.name) and old.parent.name not in reports:
@@ -160,7 +194,7 @@ for old in (out/"history").glob("????-??-??/index.html"):
             if f'<link rel="canonical" href="{base}/history/{old.parent.name}/">' in previous and "Сводка записанных наблюдений за завершённый календарный день" in previous:
                 old.unlink()
 (out/"robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: "+base+"/sitemap.xml\n",encoding="utf-8")
-(out/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+"".join("<url><loc>"+base+("/"+k+"/" if k else "/")+"</loc></url>" for k in pages)+"</urlset>",encoding="utf-8")
+(out/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+"".join("<url><loc>"+base+("/"+k+"/" if k else "/")+"</loc></url>" for k in [*pages, *(lang+"/"+slug for lang,items in TRANSLATIONS.items() for slug in items)])+"</urlset>",encoding="utf-8")
 
 # Publish the same app shell as Telegram, including its assets and tab logic.
 app=out/"app"
@@ -185,6 +219,7 @@ body{display:grid;align-items:center}.entry{overflow:hidden;border-radius:24px;b
 <article class="guide" aria-label="История, статистика и ограничения">
 <h2>Статистика и история Lucky Jet</h2>
 <p>GOLDEN KEF — независимый ресурс. Исторические коэффициенты не позволяют надёжно предсказать следующий раунд. Расчётная модель не имеет подтверждённой прогнозной эффективности. 18+. Азартные игры могут привести к потере денег.</p>
+<nav aria-label="Языки информационных материалов"><a href="/uk/about/" lang="uk" hreflang="uk">Українська</a> · <a href="/en/about/" lang="en" hreflang="en">English</a></nav>
 <nav aria-label="Информационные разделы"><ul><li><a href="/statistics/">Статистика коэффициентов</a></li><li><a href="/history/">История наблюдений</a></li><li><a href="/records/">Рекорды выборки</a></li><li><a href="/distribution/">Распределение коэффициентов</a></li><li><a href="/methodology/">Методология и источник данных</a></li><li><a href="/model-accuracy/">Ограничения прогнозной модели</a></li><li><a href="/mean-median/">Примеры среднего и медианы</a></li><li><a href="/sample-quality/">Качество выборки</a></li><li><a href="/randomness/">Случайность и ошибка игрока</a></li><li><a href="/faq/">Частые вопросы</a></li><li><a href="/about/">О проекте</a></li></ul></nav>
 <h2>Как считается сигнал Lucky Jet</h2>
 <p>После записи очередного раунда GOLDEN KEF обновляет число в карточке сигнала. В обычном расчёте недавние коэффициенты имеют больший вес, а среднее по всей истории ограничивает влияние очень высоких значений.</p>
