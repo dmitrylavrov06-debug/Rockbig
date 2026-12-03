@@ -10,7 +10,7 @@ from xml.etree import ElementTree
 BASE = "https://goldenkef.xyz"
 NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 REQUIRED = {"", "statistics", "history", "records", "distribution",
-            "methodology", "model-accuracy", "faq", "about"}
+            "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about"}
 
 
 class Page(HTMLParser):
