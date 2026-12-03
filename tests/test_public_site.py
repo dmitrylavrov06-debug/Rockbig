@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://goldenkef.xyz"
 SLUGS = ("", "statistics", "history", "records", "distribution",
-         "methodology", "model-accuracy", "faq", "about")
+         "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about")
 
 
 class Page(HTMLParser):
