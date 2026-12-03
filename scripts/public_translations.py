@@ -184,3 +184,70 @@ REFERENCES = {
     "faq": (("WHO — Gambling", "https://www.who.int/news-room/fact-sheets/detail/gambling"),),
     "about": (("WHO — Gambling", "https://www.who.int/news-room/fact-sheets/detail/gambling"),),
 }
+
+# Additional locales may cover a subset of the public articles.
+# Only equivalent articles are linked with hreflang; no affiliate CTAs.
+LANGS += ("pt-br", "es")
+LABELS.update({"pt-br": "Português (Brasil)", "es": "Español"})
+UI.update({
+    "pt-br": ("Navegação", "Idioma", "Metodologia", "Outros materiais", "Recurso informativo. 18+. Dados históricos não garantem resultados futuros.", "Relatórios datados e dados atuais estão disponíveis em russo.", "Ver a fonte dos dados"),
+    "es": ("Navegación", "Idioma", "Metodología", "Otros materiales", "Recurso informativo. Solo adultos. Los datos históricos no garantizan resultados futuros.", "Los informes por fecha y los datos actuales están disponibles en ruso.", "Consultar la fuente de datos"),
+})
+TRANSLATIONS.update({
+    "pt-br": {
+        "methodology": ("Metodologia das estatísticas de Lucky Jet | GOLDEN KEF", "Origem dos dados, horários de observação e limites da amostra histórica.", "Metodologia das estatísticas históricas", "As medidas publicadas descrevem observações concluídas, não resultados futuros.", [
+            ("Origem dos dados", "O coletor identifica os registros como luckyjet_real. Essa identificação não comprova de forma independente a origem nem a cobertura."),
+            ("Amostra", "A distribuição usa até 100 observações recentes. A média acumulada se refere a outra janela de dados."),
+            ("Atualização", "O horário do último registro é exibido em UTC. Se o arquivo estiver ausente ou tiver mais de cinco minutos no momento da geração, as medidas atuais não são publicadas."),
+            ("Verificação", "Para avaliar previsões, é necessário registrar cada previsão antes do resultado e conservar todos os resultados.")]),
+        "model-accuracy": ("Sinais de Lucky Jet: precisão e limitações | GOLDEN KEF", "Entenda o que são os sinais de Lucky Jet e por que os multiplicadores anteriores não comprovam a precisão das previsões.", "Sinais de Lucky Jet: é possível prever o resultado?", "Um sinal é um valor calculado por um modelo, não o conhecimento antecipado do resultado. A precisão preditiva do GOLDEN KEF não foi validada de forma independente.", [
+            ("Avaliação", "Registre previsões antes dos resultados e preserve todos os casos, inclusive os erros. Os critérios devem ser definidos previamente."),
+            ("Amostra independente", "Dados usados para ajustar o modelo não constituem uma validação independente."),
+            ("Simulação", "Um saldo virtual não é renda real. Omissões e condições iniciais podem distorcer os resultados."),
+            ("Riscos", "Nenhum sinal garante ganho. Jogos de azar podem causar perdas financeiras. Apenas para adultos.")]),
+        "faq": ("Lucky Jet e 1win: perguntas sobre sinais | GOLDEN KEF", "Respostas sobre dados históricos, sinais de Lucky Jet, relação comercial e riscos.", "Perguntas frequentes", "Informações básicas sobre a interpretação dos dados.", [
+            ("O GOLDEN KEF é um serviço oficial da 1win?", "Não. Há uma relação comercial de afiliado para certas funções. Isso não comprova a precisão do modelo."),
+            ("Os sinais antecipam o próximo multiplicador?", "Os dados históricos não demonstram capacidade de prever o próximo resultado."),
+            ("Há risco de perda?", "Sim. É possível perder todo o valor apostado. O conteúdo não é uma recomendação de aposta.")]),
+        "about": ("Sobre o GOLDEN KEF | Português do Brasil", "Objetivos, limitações e contexto comercial do recurso informativo GOLDEN KEF.", "Sobre o projeto", "Explicamos estatísticas históricas e sua interpretação.", [
+            ("Independência", "Os nomes de terceiros identificam o tema. Este não é um site oficial do jogo nem da 1win."),
+            ("Contexto comercial", "O projeto utiliza uma relação de afiliado para determinadas funções. Isso não constitui evidência da qualidade do jogo ou da precisão do modelo."),
+            ("Uso responsável", "Os textos públicos são informativos e não recomendam apostas. A disponibilidade de conteúdo não implica autorização local para jogar.")]),
+    },
+    "es": {
+        "methodology": ("Metodología de las estadísticas de Lucky Jet | GOLDEN KEF", "Origen de los datos, horarios de observación y límites de la muestra histórica.", "Metodología de las estadísticas históricas", "Las medidas publicadas describen observaciones finalizadas, no resultados futuros.", [
+            ("Origen", "El recolector etiqueta los registros como luckyjet_real. La etiqueta no verifica de manera independiente el origen ni la cobertura."),
+            ("Muestra", "La distribución utiliza hasta 100 observaciones recientes. La media acumulada corresponde a otra ventana de datos."),
+            ("Actualización", "La hora del último registro se indica en UTC. Si la instantánea no existe o tiene más de cinco minutos al generarse la página, no se publican las medidas actuales."),
+            ("Verificación", "Evaluar pronósticos exige registrarlos antes del resultado y conservar todos los resultados.")]),
+        "model-accuracy": ("Señales de Lucky Jet: precisión y límites | GOLDEN KEF", "Qué significan las señales de Lucky Jet y por qué los multiplicadores anteriores no demuestran su precisión.", "Señales de Lucky Jet: ¿se puede predecir el resultado?", "Una señal es un valor calculado por un modelo, no un resultado conocido de antemano. La capacidad predictiva de GOLDEN KEF no cuenta con validación independiente.", [
+            ("Evaluación", "Registra cada pronóstico antes del resultado y conserva todos los casos, incluidos los errores. Define los criterios de antemano."),
+            ("Muestra independiente", "Los datos usados para ajustar el modelo no sirven como validación independiente."),
+            ("Simulación", "El saldo virtual no es un ingreso real. Las omisiones y las condiciones iniciales pueden distorsionar el resultado."),
+            ("Riesgos", "Ninguna señal garantiza ganancias. Los juegos de azar pueden causar pérdidas económicas. Solo adultos.")]),
+        "faq": ("Lucky Jet y 1win: preguntas sobre señales | GOLDEN KEF", "Respuestas sobre señales de Lucky Jet, datos históricos, relación comercial y riesgos.", "Preguntas frecuentes", "Información básica para interpretar los datos.", [
+            ("¿GOLDEN KEF es un servicio oficial de 1win?", "No. Existe una relación comercial de afiliación para ciertas funciones. No demuestra la precisión del modelo."),
+            ("¿Se puede anticipar el siguiente multiplicador?", "Los datos históricos no demuestran capacidad de predecir el siguiente resultado."),
+            ("¿Existe riesgo de pérdidas?", "Sí. Es posible perder todo lo apostado. El contenido no recomienda apostar.")]),
+        "about": ("Acerca de GOLDEN KEF | Español", "Objetivos, limitaciones y contexto comercial del recurso informativo GOLDEN KEF.", "Acerca del proyecto", "Explicamos las estadísticas históricas y su interpretación.", [
+            ("Independencia", "Los nombres de terceros identifican el tema. No es un sitio oficial del juego ni de 1win."),
+            ("Contexto comercial", "El proyecto utiliza una relación de afiliación para determinadas funciones. No constituye evidencia de calidad del juego ni de precisión predictiva."),
+            ("Uso responsable", "Los artículos públicos son informativos y no recomiendan apostar. La disponibilidad del contenido no implica autorización local para jugar.")]),
+    },
+})
+EDITORIAL["methodology"].update({
+    "pt-br": ("Cobertura e atualidade", "Um arquivo histórico só é gerado quando a fonte está habilitada. Registros inválidos são excluídos e duplicatas idênticas são consolidadas. Registros conflitantes do mesmo identificador excluem o dia. Esses filtros não demonstram cobertura completa. Verifique a hora da observação: uma página estática pode ficar desatualizada depois de ser gerada."),
+    "es": ("Cobertura y actualidad", "El archivo histórico solo se genera si la fuente está habilitada. Se excluyen registros inválidos y se consolidan duplicados idénticos. Los registros contradictorios del mismo identificador excluyen el día. Estos filtros no demuestran una cobertura completa. Comprueba la hora de observación: una página estática puede quedar desactualizada."),
+})
+EDITORIAL["model-accuracy"].update({
+    "pt-br": ("Por que um bom resultado aparente não basta", "Uma regra ajustada aos dados passados pode apenas reproduzir padrões dessa amostra. É preciso um protocolo prévio, dados independentes e um registro completo, incluindo falhas. Não há validação independente do GOLDEN KEF. Mesmo uma taxa de acertos não comprova lucro real."),
+    "es": ("Por qué un buen resultado aparente no basta", "Una regla ajustada a datos pasados puede reproducir patrones de esa muestra. Hace falta un protocolo previo, datos independientes y un registro completo, incluidos los fallos. GOLDEN KEF no dispone de validación independiente. Una tasa de aciertos tampoco demuestra rentabilidad real."),
+})
+EDITORIAL["faq"].update({
+    "pt-br": ("Por que as medidas diferem?", "A média acumulada e a mediana recente podem usar amostras diferentes. Os relatórios por data usam o horário de Kyiv, e as observações podem aparecer em UTC. Se houver um erro, informe a página, a medida e o horário, sem compartilhar senhas ou dados financeiros. Se o jogo prejudicar despesas essenciais ou o controle pessoal, pare e procure apoio."),
+    "es": ("¿Por qué difieren las medidas?", "La media acumulada y la mediana reciente pueden usar muestras distintas. Los informes por fecha utilizan la hora de Kyiv y las observaciones pueden mostrarse en UTC. Si detectas un error, comunica la página, la medida y la hora, sin compartir contraseñas ni datos financieros. Si el juego perjudica los gastos esenciales o el autocontrol, deja de jugar y busca apoyo."),
+})
+EDITORIAL["about"].update({
+    "pt-br": ("Critérios editoriais", "Distinguimos exemplos didáticos de observações registradas e saldos virtuais de rendimentos reais. Os artigos públicos não exigem cadastro. A origem dos dados e a capacidade preditiva ainda não foram verificadas de forma independente. A relação comercial não substitui essa verificação."),
+    "es": ("Criterios editoriales", "Distinguimos los ejemplos didácticos de las observaciones registradas y los saldos virtuales de los ingresos reales. Los artículos públicos no requieren registro. El origen de los datos y la capacidad predictiva aún no se han verificado de forma independiente. La relación comercial no sustituye esa verificación."),
+})
