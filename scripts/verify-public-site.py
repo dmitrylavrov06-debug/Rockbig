@@ -17,7 +17,10 @@ REQUIRED = {"", "statistics", "history", "records", "distribution",
             "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about"}
 
 
-LOCALIZED = {lang+"/"+slug for lang in ("uk","en") for slug in REQUIRED if slug}
+LOCALE_ARTICLES = {"uk": REQUIRED - {""}, "en": REQUIRED - {""},
+                   "pt-br": {"methodology", "model-accuracy", "faq", "about"},
+                   "es": {"methodology", "model-accuracy", "faq", "about"}}
+LOCALIZED = {lang+"/"+slug for lang, articles in LOCALE_ARTICLES.items() for slug in articles}
 
 
 class Page(HTMLParser):
@@ -185,15 +188,15 @@ def verify(root, *, assets=False):
         verify_schema(page, page.canonical[0], slug, lang)
         if article in REQUIRED - {""}:
             expected = {(code, BASE + ("/" if code == "ru" else "/" + code + "/") + article + "/")
-                        for code in ("ru", "uk", "en")}
-            if len(page.alternates) != 3 or set(page.alternates) != expected:
+                        for code in ("ru", *LOCALE_ARTICLES) if code == "ru" or article in LOCALE_ARTICLES[code]}
+            if len(page.alternates) != len(expected) or set(page.alternates) != expected:
                 raise ValueError(f"Incorrect hreflang group: {slug}")
             for code, url in expected:
                 if urlsplit(url).path not in page.links:
                     raise ValueError(f"Missing language switch link: {slug}")
         elif page.alternates:
             raise ValueError(f"Unexpected hreflang on untranslated page: {slug}")
-    for lang in ("uk", "en"):
+    for lang in LOCALE_ARTICLES:
         if "/" + lang + "/about/" not in pages[""].links:
             raise ValueError(f"Missing localized entry link: {lang}")
     for slug in ("app", "app/profile"):
