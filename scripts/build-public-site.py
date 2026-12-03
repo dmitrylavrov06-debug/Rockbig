@@ -8,7 +8,7 @@ import os
 import sqlite3
 import json
 from public_history import collect_reports, report_sections, archive_links
-from public_translations import LANGS, LABELS, TRANSLATIONS, UI, EDITORIAL, REFERENCES, SAFETY_PAGES
+from public_translations import LANGS, LABELS, TRANSLATIONS, UI, EDITORIAL, REFERENCES, SAFETY_PAGES, LOCALIZED_HOME
 from public_learning import CSS as LEARNING_CSS, learning_content
 out=Path(sys.argv[1])
 out.mkdir(parents=True,exist_ok=True)
@@ -182,7 +182,8 @@ assert set(LANGS) == {"ru", *TRANSLATIONS}
 def article_languages(slug):
     return [code for code in LANGS if code == "ru" or slug in TRANSLATIONS[code]]
 def local_path(lang, slug):
-    return ("/" if lang=="ru" else "/"+lang+"/")+slug+"/"
+    prefix = "/" if lang=="ru" else "/"+lang+"/"
+    return prefix + (slug+"/" if slug else "")
 def alternates(slug):
     if slug not in translated_slugs:
         return ""
@@ -210,7 +211,7 @@ for slug,(title,desc,h1,intro,sections) in pages.items():
 # Localized articles share the public CSS; account flow is untouched.
 for lang, translations in TRANSLATIONS.items():
     nav_label, lang_label, method, other, footer, notice, source_label=UI[lang]
-    entry = "about" if "about" in translations else "regional-restrictions"
+    entry = ""
     method_link = (f'<div class="links" style="justify-content:center"><a href="{local_path(lang,"methodology")}">{escape(method)}</a></div>' if "methodology" in translations else "")
     for slug,(title,desc,h1,intro,sections) in translations.items():
         url=base+local_path(lang,slug)
@@ -232,7 +233,7 @@ for old in (out/"history").glob("????-??-??/index.html"):
             if f'<link rel="canonical" href="{base}/history/{old.parent.name}/">' in previous and "Сводка записанных наблюдений за завершённый календарный день" in previous:
                 old.unlink()
 (out/"robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: "+base+"/sitemap.xml\n",encoding="utf-8")
-(out/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+"".join("<url><loc>"+base+("/"+k+"/" if k else "/")+"</loc></url>" for k in [*pages, *(lang+"/"+slug for lang,items in TRANSLATIONS.items() for slug in items)])+"</urlset>",encoding="utf-8")
+(out/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+"".join("<url><loc>"+base+("/"+k+"/" if k else "/")+"</loc></url>" for k in [*pages, *LOCALIZED_HOME, *(lang+"/"+slug for lang,items in TRANSLATIONS.items() for slug in items)])+"</urlset>",encoding="utf-8")
 
 # Publish the same app shell as Telegram, including its assets and tab logic.
 app=out/"app"
@@ -280,8 +281,24 @@ body{display:grid;align-items:center}.entry{overflow:hidden;border-radius:24px;b
 <details><summary>Где посмотреть прошлые коэффициенты Lucky Jet?</summary><p>В приложении открой вкладку «Сигнал» и прокрути до истории раундов. Подробности о показателях собраны в разделе <a href="/statistics/">«Статистика коэффициентов»</a>.</p></details>
 </article></main>
 <script>document.getElementById('getSignal').onclick=function(){this.hidden=true;this.setAttribute('aria-expanded','true');document.getElementById('paths').hidden=false;document.querySelector('.signup').focus()}</script></body></html>"""
+# The translated entry pages are informational, not equivalents of the
+# commercial Russian landing. Do not emit misleading homepage hreflang.
+assert set(LOCALIZED_HOME) == set(TRANSLATIONS)
+for lang, (title, desc, register, unavailable, materials, caveat) in LOCALIZED_HOME.items():
+    url = base + local_path(lang, "")
+    nav_label, lang_label, _, _, footer, _, _ = UI[lang]
+    language_menu = "".join(f'<a href="{local_path(code,"")}" lang="{code}"'+(' aria-current="page"' if code==lang else '')+f'>{escape(LABELS[code])}</a>' for code in LANGS)
+    resources = "".join(f'<a href="{local_path(lang,slug)}">{escape(item[2])}</a>' for slug,item in TRANSLATIONS[lang].items())
+    html = f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}">{structured_data(url,title,desc,lang)}<link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="{local_path(lang,"")}">GOLDEN <span>KEF</span></a><nav aria-label="{escape(lang_label)}">{language_menu}</nav></header><main><section class="hero" style="padding-top:32px"><h1>{escape(title)}</h1><p>{escape(desc)}</p><p>{escape(caveat)}</p><button type="button" disabled aria-describedby="registration-notice" style="font:inherit;font-weight:700;color:#f1e8ff;background:#352454;border:1px solid #9275c5;border-radius:12px;padding:12px 20px">{escape(register)}</button><p id="registration-notice">{escape(unavailable)}</p></section><section class="card" style="margin-top:24px"><h2>{escape(materials)}</h2><nav aria-label="{escape(nav_label)}" class="links">{resources}</nav></section></main><footer>GOLDEN KEF · {escape(footer)}</footer></body></html>'
+    folder = out / lang
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = folder / "index.html.tmp"
+    tmp.write_text(html, encoding="utf-8")
+    tmp.replace(folder / "index.html")
+
 tmp=out/"index.html.tmp"
 landing=landing.replace("</head>", structured_data(base+"/", "GOLDEN KEF — сигналы Lucky Jet: статистика и риски", "Сигналы Лаки Джет: что означает расчётная модель, как читать историю коэффициентов Lucky Jet и почему точность прогнозов не подтверждена.", "ru")+"</head>", 1)
+landing = landing.replace('</article></main>', '<nav aria-label="Главные страницы на других языках">' + " · ".join(f'<a href="{local_path(lang,"")}" lang="{lang}">{escape(LABELS[lang])}</a>' for lang in LOCALIZED_HOME) + "</nav></article></main>", 1)
 tmp.write_text(landing,encoding="utf-8")
 tmp.replace(out/"index.html")
 
