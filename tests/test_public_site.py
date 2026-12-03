@@ -23,6 +23,7 @@ LOCALIZED = tuple(lang+"/"+slug for lang in ("uk", "en") for slug in SLUGS if sl
 SAFETY_ONLY_LANGS = ("de", "fr", "it", "pl", "tr")
 SAFETY_SLUGS = ("regional-restrictions", "responsible-gaming", "disclaimer")
 LOCALIZED += tuple(lang+"/"+slug for lang in SAFETY_ONLY_LANGS for slug in SAFETY_SLUGS)
+LOCALIZED_HOMES = ("uk", "en", "pt-br", "es", *SAFETY_ONLY_LANGS)
 
 
 class Page(HTMLParser):
@@ -72,8 +73,8 @@ class PublicSiteTests(unittest.TestCase):
             out = self.build(tmp, None)
             ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
             urls = {x.text for x in ElementTree.parse(out / "sitemap.xml").findall(".//s:loc", ns)}
-            self.assertEqual(urls, {BASE + ("/" + s + "/" if s else "/") for s in (*SLUGS, *LOCALIZED)})
-            for slug in (*SLUGS, *LOCALIZED):
+            self.assertEqual(urls, {BASE + ("/" + s + "/" if s else "/") for s in (*SLUGS, *LOCALIZED, *LOCALIZED_HOMES)})
+            for slug in (*SLUGS, *LOCALIZED, *LOCALIZED_HOMES):
                 with self.subTest(slug=slug):
                     page = Page(out / slug / "index.html")
                     self.assertEqual(page.canonicals, [BASE + ("/" + slug + "/" if slug else "/")])
@@ -126,6 +127,21 @@ class PublicSiteTests(unittest.TestCase):
                     self.assertIn(f"/{lang}/regional-restrictions/", page.links)
                     self.assertNotIn(f"/{lang}/methodology/", page.links)
                     self.assertFalse(any(link.startswith(("/app/", "/api/", "https://t.me/")) for link in page.links if link))
+            subprocess.run([sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)], check=True, capture_output=True, text=True)
+
+    def test_localized_homepages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            for lang in LOCALIZED_HOMES:
+                with self.subTest(lang=lang):
+                    html = (out / lang / "index.html").read_text(encoding="utf-8")
+                    self.assertIn(f'<html lang="{lang}">', html)
+                    self.assertIn('<button type="button" disabled', html)
+                    self.assertIn('id="registration-notice"', html)
+                    self.assertNotIn("/app/", html)
+                    self.assertNotIn("t.me/", html)
+                    self.assertNotIn('rel="alternate"', html)
+                    self.assertIn(f"/{lang}/", Page(out / "index.html").links)
             subprocess.run([sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)], check=True, capture_output=True, text=True)
 
     def test_fresh_and_stale_snapshots(self):
