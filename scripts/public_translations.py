@@ -778,3 +778,80 @@ for _lang, _items in SAFETY_PAGES.items():
         EDITORIAL.setdefault(_slug, {})[_lang] = tuple(_item[4].pop())
 REFERENCES['responsible-gaming'] = REFERENCES['about']
 REFERENCES['disclaimer'] = REFERENCES['model-accuracy']
+
+
+# Informational landing pages. Registration remains disabled pending review.
+LOCALIZED_HOME = {
+    "uk": [
+        "GOLDEN KEF — інформація про сервіс",
+        "Історичні дані, ризики азартних ігор та регіональні обмеження.",
+        "Реєстрація",
+        "Реєстрація в цій мовній версії поки недоступна.",
+        "Інформаційні матеріали",
+        "Розрахункові сигнали не мають незалежно підтвердженої точності. Віртуальний баланс не є доходом."
+    ],
+    "en": [
+        "GOLDEN KEF — service information",
+        "Historical data, gambling risks and regional access restrictions.",
+        "Register",
+        "Registration is not currently available in this language version.",
+        "Information and resources",
+        "Calculated signals have no independently validated predictive accuracy. Virtual balances are not income."
+    ],
+    "pt-br": [
+        "GOLDEN KEF — informações sobre o serviço",
+        "Dados históricos, riscos dos jogos de azar e restrições regionais.",
+        "Cadastrar-se",
+        "O cadastro ainda não está disponível nesta versão do idioma.",
+        "Informações e materiais",
+        "A precisão preditiva dos sinais calculados não foi validada de forma independente. Saldos virtuais não são renda."
+    ],
+    "es": [
+        "GOLDEN KEF — información del servicio",
+        "Datos históricos, riesgos de los juegos de azar y restricciones regionales.",
+        "Registrarse",
+        "El registro aún no está disponible en esta versión del idioma.",
+        "Información y recursos",
+        "La precisión predictiva de las señales calculadas no se ha validado de forma independiente. Los saldos virtuales no son ingresos."
+    ],
+    "de": [
+        "GOLDEN KEF — Informationen zum Dienst",
+        "Historische Daten, Glücksspielrisiken und regionale Zugangsbeschränkungen.",
+        "Registrieren",
+        "Die Registrierung ist in dieser Sprachversion derzeit nicht verfügbar.",
+        "Informationen und Materialien",
+        "Die Prognosegenauigkeit berechneter Signale wurde nicht unabhängig bestätigt. Virtuelle Guthaben sind kein Einkommen."
+    ],
+    "fr": [
+        "GOLDEN KEF — informations sur le service",
+        "Données historiques, risques des jeux d’argent et restrictions régionales.",
+        "S’inscrire",
+        "L’inscription n’est pas encore disponible dans cette version linguistique.",
+        "Informations et ressources",
+        "La précision prédictive des signaux calculés n’a pas été validée de manière indépendante. Les soldes virtuels ne sont pas des revenus."
+    ],
+    "it": [
+        "GOLDEN KEF — informazioni sul servizio",
+        "Dati storici, rischi del gioco d’azzardo e restrizioni geografiche.",
+        "Registrati",
+        "La registrazione non è ancora disponibile in questa versione linguistica.",
+        "Informazioni e risorse",
+        "L’accuratezza predittiva dei segnali calcolati non è stata validata in modo indipendente. I saldi virtuali non sono reddito."
+    ],
+    "pl": [
+        "GOLDEN KEF — informacje o serwisie",
+        "Dane historyczne, ryzyko hazardu i ograniczenia regionalne.",
+        "Zarejestruj się",
+        "Rejestracja nie jest jeszcze dostępna w tej wersji językowej.",
+        "Informacje i materiały",
+        "Dokładność prognoz sygnałów obliczeniowych nie została niezależnie potwierdzona. Wirtualne salda nie są dochodem."
+    ],
+    "tr": [
+        "GOLDEN KEF — hizmet hakkında bilgi",
+        "Geçmiş veriler, kumar riskleri ve bölgesel erişim kısıtlamaları.",
+        "Kayıt ol",
+        "Bu dil sürümünde kayıt henüz kullanılamıyor.",
+        "Bilgiler ve kaynaklar",
+        "Hesaplanan sinyallerin tahmin doğruluğu bağımsız olarak doğrulanmamıştır. Sanal bakiyeler gelir değildir."
+    ]
+}
