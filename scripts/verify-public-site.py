@@ -24,6 +24,7 @@ SAFETY_ONLY_LANGS = ("de", "fr", "it", "pl", "tr")
 SAFETY_SLUGS = {"regional-restrictions", "responsible-gaming", "disclaimer"}
 LOCALE_ARTICLES.update({lang: SAFETY_SLUGS.copy() for lang in SAFETY_ONLY_LANGS})
 LOCALIZED = {lang+"/"+slug for lang, articles in LOCALE_ARTICLES.items() for slug in articles}
+LOCALIZED_HOMES = set(LOCALE_ARTICLES)
 
 
 class Page(HTMLParser):
@@ -137,7 +138,7 @@ def verify(root, *, assets=False):
             raise ValueError(f"Unexpected origin: {url!r}")
         path = urlsplit(url).path
         slug = path.strip("/")
-        if slug not in REQUIRED | LOCALIZED and not re.fullmatch(r"history/\d{4}-\d{2}-\d{2}", slug):
+        if slug not in REQUIRED | LOCALIZED | LOCALIZED_HOMES and not re.fullmatch(r"history/\d{4}-\d{2}-\d{2}", slug):
             raise ValueError(f"Unexpected sitemap path: {path}")
         if url != BASE + ("/" + slug + "/" if slug else "/"):
             raise ValueError(f"Noncanonical sitemap URL: {url}")
@@ -175,17 +176,17 @@ def verify(root, *, assets=False):
             raise ValueError(f"Indexed page has noindex: {url}")
         pages[slug] = page
 
-    if not (REQUIRED | LOCALIZED) <= pages.keys():
-        raise ValueError(f"Missing required pages: {(REQUIRED | LOCALIZED) - pages.keys()}")
+    if not (REQUIRED | LOCALIZED | LOCALIZED_HOMES) <= pages.keys():
+        raise ValueError(f"Missing required pages: {(REQUIRED | LOCALIZED | LOCALIZED_HOMES) - pages.keys()}")
     for slug in REQUIRED - {""}:
         if "/" + slug + "/" not in pages[""].links:
             raise ValueError(f"Home navigation missing {slug}")
-    for slug in pages.keys() - REQUIRED - LOCALIZED:
+    for slug in pages.keys() - REQUIRED - LOCALIZED - LOCALIZED_HOMES:
         if "/" + slug + "/" not in pages["history"].links:
             raise ValueError(f"History navigation missing {slug}")
     for slug, page in pages.items():
-        lang = slug.split("/", 1)[0] if slug in LOCALIZED else "ru"
-        article = slug.split("/", 1)[1] if slug in LOCALIZED else slug
+        lang = slug if slug in LOCALIZED_HOMES else slug.split("/", 1)[0] if slug in LOCALIZED else "ru"
+        article = "" if slug in LOCALIZED_HOMES else slug.split("/", 1)[1] if slug in LOCALIZED else slug
         if page.lang != lang:
             raise ValueError(f"Incorrect HTML language: {slug}")
         verify_schema(page, page.canonical[0], slug, lang)
@@ -199,13 +200,18 @@ def verify(root, *, assets=False):
                     raise ValueError(f"Missing language switch link: {slug}")
         elif page.alternates:
             raise ValueError(f"Unexpected hreflang on untranslated page: {slug}")
-        if lang in SAFETY_ONLY_LANGS:
+        if lang in SAFETY_ONLY_LANGS or slug in LOCALIZED_HOMES:
             for href in page.links:
                 parsed = urlsplit(href)
                 if parsed.path.startswith("/app/") or parsed.path.startswith("/api/") or parsed.netloc.lower() in {"t.me", "telegram.me"}:
                     raise ValueError(f"Unexpected commercial entry link: {slug}")
     for lang, articles in LOCALE_ARTICLES.items():
         entry = "about" if "about" in articles else "regional-restrictions"
+        if "/" + lang + "/" not in pages[""].links:
+            raise ValueError(f"Missing localized homepage link: {lang}")
+        for href in ("/", *("/"+code+"/" for code in LOCALIZED_HOMES), *("/"+lang+"/"+item+"/" for item in articles)):
+            if href not in pages[lang].links:
+                raise ValueError(f"Missing localized homepage navigation: {lang}: {href}")
         if "/" + lang + "/" + entry + "/" not in pages[""].links:
             raise ValueError(f"Missing localized entry link: {lang}")
     for slug in ("app", "app/profile"):
