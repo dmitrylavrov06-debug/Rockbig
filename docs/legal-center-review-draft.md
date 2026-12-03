@@ -2,7 +2,7 @@
 Version 2026-12-03. Internal review only. No production integration. Each language below contains the proposed seven sections. These are drafting bases, not approved terms or a legal opinion. Do not treat translations as legally equivalent until reviewed.
 
 ## Proposed operator details — internal, unverified
-Latest user-supplied proposed contractual counterparty: LLC «Gametrade», registration number 319961-3322-LLC. Jurisdiction and registered address not yet supplied for this entity; do not reuse details of the previously named company.
+Latest user-supplied proposed contractual counterparty: LLC «Gametrade», registration number 319961-3322-LLC, Kyrgyz Republic, Bishkek, Leninsky District, 64 Kalyk Akiev Street. These details are user-supplied and have not been independently verified against the official register.
 The project contact previously reported that the service agreement assigns all service responsibilities to the counterparty; confirm that this statement and agreement actually apply to the newly named entity. The signed agreement, scope of authority, corporate authorization, actual operation and data-controller role have not been inspected or independently verified. These are candidate details for the five language versions, not a public attribution. Retain all operator/controller placeholders until verified. A service agreement does not by itself transfer statutory liability, prove licensing or establish who actually determines processing purposes and means.
 Outstanding: authorized legal/privacy contact, operative contract provisions, actual operator/controller roles, approval of final terms by the company and jurisdiction-specific compliance review.
 
