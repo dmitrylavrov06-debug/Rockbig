@@ -1,0 +1,71 @@
+name: Public site checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/build-public-site.py'
+      - 'scripts/public_history.py'
+      - 'scripts/public_translations.py'
+      - 'scripts/public_learning.py'
+      - 'tests/test_public_learning.py'
+      - 'scripts/preview-public-site.sh'
+      - 'scripts/stage-seo-release.sh'
+      - 'scripts/install-seo-staging.sh'
+      - 'scripts/check-public-deployment.sh'
+      - 'scripts/verify-public-site.py'
+      - 'tests/test_public_site.py'
+      - 'tests/test_seo_report.py'
+      - 'scripts/seo-report.py'
+      - 'scripts/publish-round-view.py'
+      - 'scripts/audit-history.py'
+      - 'tests/test_history_audit.py'
+      - 'tests/test_obsolete_profit.py'
+      - 'index.html'
+      - '.github/workflows/public-seo.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Syntax and offline fixture tests
+        run: |
+          python3 -m py_compile scripts/build-public-site.py scripts/public_history.py scripts/public_translations.py scripts/public_learning.py scripts/verify-public-site.py scripts/seo-report.py scripts/publish-round-view.py scripts/audit-history.py
+          bash -n scripts/preview-public-site.sh
+          bash -n scripts/check-public-deployment.sh
+          bash -n scripts/stage-seo-release.sh
+          bash -n scripts/install-seo-staging.sh
+          python3 -m unittest discover -s tests -p test_public_site.py -v
+          python3 -m unittest discover -s tests -p test_public_learning.py -v
+          python3 -m unittest discover -s tests -p test_seo_report.py -v
+          python3 -m unittest discover -s tests -p test_history_audit.py -v
+          python3 -m unittest discover -s tests -p test_obsolete_profit.py -v
+      - name: Check Mini App inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.active = False; self.parts = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'script': self.active = 'src' not in dict(attrs)
+              def handle_data(self, data):
+                  if self.active: self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag == 'script': self.active = False
+          parser = Scripts()
+          parser.feed(Path('index.html').read_text(encoding='utf-8'))
+          assert parser.parts
+          subprocess.run(['node', '--check', '-'], input='\n'.join(parser.parts), text=True, check=True)
+          PY
+      - name: Build and verify isolated preview
+        run: |
+          unset GOLDENKEF_HISTORY_DB GOLDENKEF_ARCHIVE_DAYS
+          export GOLDENKEF_ROUND_VIEW="$RUNNER_TEMP/nonexistent-round-view.json"
+          bash scripts/preview-public-site.sh
