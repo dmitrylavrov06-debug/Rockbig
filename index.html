@@ -94,11 +94,11 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 <section class="card"><h2>График прошлых раундов</h2><small>Логарифмическая шкала · от старых к новым</small><div class="chartFilters" aria-label="Количество раундов"><button data-range="20" aria-pressed="true">20</button><button data-range="50" aria-pressed="false">50</button><button data-range="100" aria-pressed="false">100</button></div><svg id="roundChart" viewBox="0 0 320 160" role="img" aria-label="Исторические коэффициенты"></svg><p id="chartDetail" class="note" aria-live="polite">Нажми на точку для просмотра значения.</p></section><section class="card"><h2>История раундов</h2><small>Сначала последние</small><ol id="rounds"></ol><p id="empty" class="note" hidden>Пока нет записей.</p></section><section class="card" id="historicalStats"><h2>Статистика выборки</h2><small id="statsSample">Последние раунды</small><div id="statsMetrics" class="statsMetrics"></div><h3>Распределение коэффициентов</h3><div id="statsBands"></div><p class="note">Описательная статистика прошлых раундов. Не прогноз следующего результата.</p></section>
 </div>
 <div id="sim" hidden>
-<section class="card"><h1>Текущий баланс робота</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Модель ставок · старт $1 000 · фиксированный выход по сигналу · без комиссий и задержек исполнения</small></section>
+<section class="card"><h1>Виртуальный баланс симуляции</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Учебная симуляция · старт $1 000 виртуальных средств · без учёта комиссий и задержек. Не реальный доход; точность модели не подтверждена.</small></section>
 <div id="simGameLink"></div>
 <section class="card"><h2>Ставка</h2><p id="simPlan"></p><small>Старт — 1% баланса. После убытка ставка удваивается, после выхода по цели — снова 1%. Предел — $200 или доступный остаток.</small></section>
-<section class="card"><h2>История циклов</h2><div id="cycleLog"></div></section>
-<section class="card"><h2>Последние ставки</h2><small id="simCount"></small><div id="trades"></div></section>
+<section class="card"><h2>Последние циклы симуляции</h2><small id="cycleCoverage"></small><div id="cycleLog"></div></section>
+<section class="card"><h2>Последние виртуальные результаты (до 20)</h2><small id="simCount"></small><div id="trades"></div></section>
 </div>
 <div id="records" hidden>
 <section class="card"><h2>Крупнейший выигрыш за день</h2><div id="bestWin"></div></section>
@@ -213,7 +213,8 @@ function renderSimulation(sim, locked){
   detail.textContent=(event.at?new Date(event.at).toLocaleString('ru-RU')+' · ':'')+'Баланс при закрытии: '+money(event.ending);
   row.append(title,detail);return row;
  }));
- if(!cycles.length)log.textContent=sim?.history_resets?'История обновлена после четырёх полных потерь.':'Завершённых циклов пока нет.';
+ byId('cycleCoverage').textContent=sim?'Показано '+cycles.length+' из '+(sim.completed_cycles??cycles.length)+' завершённых циклов. '+(sim.history_resets?'Часть старой истории ранее удалена; восстановление не подтверждено. ':'')+'Это не полный журнал и не доказательство точности.':'';
+ if(!cycles.length)log.textContent='Нет сохранённых завершённых циклов.';
  const plan=sim?.pending;
  byId('simPlan').textContent=plan && Date.now()/1000-plan.at<=900?money(plan.stake)+' при цели '+coefficient(plan.target/100):'Нет активной ставки.';
  byId('simCount').textContent=sim?'Всего рассчитано: '+sim.settled+' · Цель достигнута: '+sim.wins+' · Пропущено ставок: '+sim.skipped:'';
@@ -232,15 +233,12 @@ function renderSimulation(sim, locked){
   info.textContent='Ставка '+money(entry.stake)+' · цель '+coefficient(entry.target/100)+' · итог '+coefficient(entry.actual/100);
   row.append(title,info);return row;
  }));
- if(sim&&!sim.history.length)trades.textContent='Первый результат появится после нового раунда.';
+ if(sim&&!sim.history.length)trades.textContent='Нет сохранённых виртуальных результатов.';
 }
 function renderRecord(container, record){
  const box=byId(container);
- if(!record || record.value<=58171.68){
-  const value=document.createElement('p'), details=document.createElement('p');
-  value.className='sim-balance';value.textContent='×58 171,68';
-  details.textContent='выход на ×431,89 при ставке 200 $: расчётная выплата 86 378 $ · чистый итог +86 178 $';
-  box.replaceChildren(value,details);return;
+ if(!record || !Number.isFinite(Number(record.value)) || Number(record.value)<1){
+  box.textContent='Нет доступной записи о максимуме выборки.';return;
  }
  const value=document.createElement('p'), time=document.createElement('small'), result=document.createElement('p');
  value.className='sim-balance';value.textContent=coefficient(record.value);
