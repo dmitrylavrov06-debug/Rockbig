@@ -17,6 +17,8 @@ BASE = "https://goldenkef.xyz"
 SLUGS = ("", "statistics", "history", "records", "distribution",
          "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about")
 
+LOCALIZED = tuple(lang+"/"+slug for lang in ("uk", "en") for slug in SLUGS if slug)
+
 
 class Page(HTMLParser):
     def __init__(self, path):
@@ -65,8 +67,8 @@ class PublicSiteTests(unittest.TestCase):
             out = self.build(tmp, None)
             ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
             urls = {x.text for x in ElementTree.parse(out / "sitemap.xml").findall(".//s:loc", ns)}
-            self.assertEqual(urls, {BASE + ("/" + s + "/" if s else "/") for s in SLUGS})
-            for slug in SLUGS:
+            self.assertEqual(urls, {BASE + ("/" + s + "/" if s else "/") for s in (*SLUGS, *LOCALIZED)})
+            for slug in (*SLUGS, *LOCALIZED):
                 with self.subTest(slug=slug):
                     page = Page(out / slug / "index.html")
                     self.assertEqual(page.canonicals, [BASE + ("/" + slug + "/" if slug else "/")])
@@ -153,6 +155,21 @@ class PublicSiteTests(unittest.TestCase):
             failed = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("Unexpected external scripts", failed.stderr)
+
+    def test_localized_links_are_reciprocal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            verifier = ROOT / "scripts/verify-public-site.py"
+            command = [sys.executable, str(verifier), str(out)]
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            page = out / "uk/statistics/index.html"
+            html = page.read_text(encoding="utf-8")
+            self.assertIn('<html lang="uk">', html)
+            self.assertIn("Статистика коефіцієнтів", html)
+            page.write_text(html.replace('hreflang="en" href=', 'hreflang="fr" href=', 1), encoding="utf-8")
+            failed = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("Incorrect hreflang group", failed.stderr)
 
 if __name__ == "__main__":
     unittest.main()
