@@ -17,13 +17,10 @@ BASE = "https://goldenkef.xyz"
 SLUGS = ("", "statistics", "history", "records", "distribution",
          "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer")
 
-LOCALIZED = tuple(lang+"/"+slug for lang in ("uk", "en") for slug in SLUGS if slug) + tuple(
-    lang+"/"+slug for lang in ("pt-br", "es") for slug in ("methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"))
-
-SAFETY_ONLY_LANGS = ("de", "fr", "it", "pl", "tr")
+LOCALIZED_HOMES = ("hi", "pt-br")
+LOCALIZED = tuple(lang+"/"+slug for lang in LOCALIZED_HOMES for slug in SLUGS if slug)
+RETIRED_PUBLIC_LANGUAGES = ("uk", "en", "es", "de", "fr", "it", "pl", "tr")
 SAFETY_SLUGS = ("regional-restrictions", "responsible-gaming", "disclaimer")
-LOCALIZED += tuple(lang+"/"+slug for lang in SAFETY_ONLY_LANGS for slug in SAFETY_SLUGS)
-LOCALIZED_HOMES = ("uk", "en", "pt-br", "es", *SAFETY_ONLY_LANGS)
 
 
 class Page(HTMLParser):
@@ -87,46 +84,47 @@ class PublicSiteTests(unittest.TestCase):
                 self.assertTrue(any("noindex" in x for x in Page(out / slug / "index.html").robots))
             self.assertIn("Sitemap: " + BASE + "/sitemap.xml", (out / "robots.txt").read_text())
 
-    def test_partial_locale_groups(self):
+    def test_complete_localized_navigation(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.build(tmp, None)
-            for lang, phrase in (("pt-br", "Sinais de Lucky Jet"), ("es", "Señales de Lucky Jet")):
-                self.assertIn("/"+lang+"/about/", Page(out / "index.html").links)
-                html = (out / lang / "model-accuracy/index.html").read_text(encoding="utf-8")
-                self.assertIn(phrase, html)
-                self.assertIn("hreflang=\""+lang+"\"", html)
-                self.assertFalse((out / lang / "statistics/index.html").exists())
-                self.assertNotIn("hreflang=\""+lang+"\"", (out / "statistics/index.html").read_text(encoding="utf-8"))
-                self.assertNotIn("t.me/", html)
-                self.assertNotIn("/app/profile/", html)
+            for lang in LOCALIZED_HOMES:
+                for slug in SLUGS[1:]:
+                    with self.subTest(lang=lang, slug=slug):
+                        page = Page(out / lang / slug / "index.html")
+                        self.assertIn(f"/{lang}/", page.links)
+                        for target in SLUGS[1:]:
+                            self.assertIn(f"/{lang}/{target}/", page.links)
+                        self.assertFalse(any(link.startswith(("/app/", "/api/", "https://t.me/")) for link in page.links if link))
 
     def test_neutral_safety_notices(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.build(tmp, None)
-            for lang in ("ru", "uk", "en", "pt-br", "es", *SAFETY_ONLY_LANGS):
-                for slug in ("regional-restrictions", "responsible-gaming", "disclaimer"):
+            for lang in ("ru", *LOCALIZED_HOMES):
+                for slug in SAFETY_SLUGS:
                     with self.subTest(lang=lang, slug=slug):
                         folder = out if lang == "ru" else out / lang
                         html = (folder / slug / "index.html").read_text(encoding="utf-8")
                         for text in ("Gametrade", "Transtrade", "legal@goldenkef.xyz", "t.me/", "/app/profile/"):
                             self.assertNotIn(text, html)
-                        for code in ("ru", "uk", "en", "pt-br", "es", *SAFETY_ONLY_LANGS):
+                        for code in ("ru", *LOCALIZED_HOMES):
                             self.assertIn(f'hreflang="{code}"', html)
 
-    def test_safety_only_locales(self):
+    def test_retire_generated_locales_preserve_unrelated_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.build(tmp, None)
-            home = Page(out / "index.html")
-            for lang in SAFETY_ONLY_LANGS:
-                self.assertIn(f"/{lang}/regional-restrictions/", home.links)
-                for missing in ("about", "methodology", "model-accuracy"):
-                    self.assertFalse((out / lang / missing / "index.html").exists())
-                    self.assertNotIn(f'hreflang="{lang}"', (out / missing / "index.html").read_text(encoding="utf-8"))
-                for slug in SAFETY_SLUGS:
-                    page = Page(out / lang / slug / "index.html")
-                    self.assertIn(f"/{lang}/regional-restrictions/", page.links)
-                    self.assertNotIn(f"/{lang}/methodology/", page.links)
-                    self.assertFalse(any(link.startswith(("/app/", "/api/", "https://t.me/")) for link in page.links if link))
+            for lang in RETIRED_PUBLIC_LANGUAGES:
+                for slug in ("", "about"):
+                    folder = out / lang / slug
+                    folder.mkdir(parents=True, exist_ok=True)
+                    url = BASE + "/" + lang + "/" + (slug + "/" if slug else "")
+                    (folder / "index.html").write_text(
+                        f'<html lang="{lang}"><link rel="canonical" href="{url}"><title>GOLDEN KEF</title></html>', encoding="utf-8")
+                (out / lang / "keep.txt").write_text("unrelated", encoding="utf-8")
+            self.build(tmp, None)
+            for lang in RETIRED_PUBLIC_LANGUAGES:
+                self.assertFalse((out / lang / "index.html").exists())
+                self.assertFalse((out / lang / "about/index.html").exists())
+                self.assertEqual((out / lang / "keep.txt").read_text(), "unrelated")
             subprocess.run([sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)], check=True, capture_output=True, text=True)
 
     def test_localized_homepages(self):
@@ -225,11 +223,11 @@ class PublicSiteTests(unittest.TestCase):
             verifier = ROOT / "scripts/verify-public-site.py"
             command = [sys.executable, str(verifier), str(out)]
             subprocess.run(command, check=True, capture_output=True, text=True)
-            page = out / "uk/statistics/index.html"
+            page = out / "hi/statistics/index.html"
             html = page.read_text(encoding="utf-8")
-            self.assertIn('<html lang="uk">', html)
-            self.assertIn("Статистика коефіцієнтів", html)
-            page.write_text(html.replace('hreflang="en" href=', 'hreflang="fr" href=', 1), encoding="utf-8")
+            self.assertIn('<html lang="hi">', html)
+            self.assertIn("गुणकों के आँकड़े", html)
+            page.write_text(html.replace('hreflang="pt-br" href=', 'hreflang="fr" href=', 1), encoding="utf-8")
             failed = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("Incorrect hreflang group", failed.stderr)
@@ -239,12 +237,12 @@ class PublicSiteTests(unittest.TestCase):
             out = self.build(tmp, None)
             command = [sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)]
             subprocess.run(command, check=True, capture_output=True, text=True)
-            page = out / "en/about/index.html"
+            page = out / "pt-br/about/index.html"
             html = page.read_text(encoding="utf-8")
             self.assertIn('"@type":"AboutPage"', html)
-            self.assertIn('"inLanguage":"en"', html)
+            self.assertIn('"inLanguage":"pt-br"', html)
             self.assertIn('"@type":"WebSite"', (out / "index.html").read_text(encoding="utf-8"))
-            page.write_text(html.replace('"inLanguage":"en"', '"inLanguage":"uk"', 1), encoding="utf-8")
+            page.write_text(html.replace('"inLanguage":"pt-br"', '"inLanguage":"uk"', 1), encoding="utf-8")
             failed = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("JSON-LD does not match page metadata", failed.stderr)
@@ -285,7 +283,7 @@ class PublicSiteTests(unittest.TestCase):
                 with self.subTest(slug=slug):
                     html = (out / slug / "index.html").read_text(encoding="utf-8")
                     self.assertEqual(html.count('class="card editorial"'), 1)
-            for prefix in ("", "uk/", "en/"):
+            for prefix in ("", "hi/", "pt-br/"):
                 stats = (out / (prefix + "statistics") / "index.html").read_text(encoding="utf-8")
                 self.assertIn("https://www.itl.nist.gov/div898/handbook/eda/section3/eda351.htm", stats)
                 about = (out / (prefix + "about") / "index.html").read_text(encoding="utf-8")
