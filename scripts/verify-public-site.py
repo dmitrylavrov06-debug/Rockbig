@@ -15,6 +15,9 @@ REQUIRED = {"", "statistics", "history", "records", "distribution",
             "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about"}
 
 
+LOCALIZED = {lang+"/"+slug for lang in ("uk","en") for slug in REQUIRED if slug}
+
+
 class Page(HTMLParser):
     def __init__(self, filename):
         super().__init__()
@@ -25,13 +28,19 @@ class Page(HTMLParser):
         self.titles = []
         self.in_title = False
         self.links = set()
+        self.alternates = []
+        self.lang = None
         self.images = []
         self.external_scripts = []
         self.feed(filename.read_text(encoding="utf-8"))
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        if tag == "h1":
+        if tag == "html":
+            self.lang = a.get("lang")
+        elif tag == "link" and a.get("rel") == "alternate" and a.get("hreflang"):
+            self.alternates.append((a["hreflang"], a.get("href")))
+        elif tag == "h1":
             self.h1 += 1
         elif tag == "title":
             self.in_title = True
@@ -68,7 +77,7 @@ def verify(root):
             raise ValueError(f"Unexpected origin: {url!r}")
         path = urlsplit(url).path
         slug = path.strip("/")
-        if slug not in REQUIRED and not re.fullmatch(r"history/\d{4}-\d{2}-\d{2}", slug):
+        if slug not in REQUIRED | LOCALIZED and not re.fullmatch(r"history/\d{4}-\d{2}-\d{2}", slug):
             raise ValueError(f"Unexpected sitemap path: {path}")
         if url != BASE + ("/" + slug + "/" if slug else "/"):
             raise ValueError(f"Noncanonical sitemap URL: {url}")
@@ -91,14 +100,32 @@ def verify(root):
             raise ValueError(f"Indexed page has noindex: {url}")
         pages[slug] = page
 
-    if not REQUIRED <= pages.keys():
-        raise ValueError(f"Missing required pages: {REQUIRED - pages.keys()}")
+    if not (REQUIRED | LOCALIZED) <= pages.keys():
+        raise ValueError(f"Missing required pages: {(REQUIRED | LOCALIZED) - pages.keys()}")
     for slug in REQUIRED - {""}:
         if "/" + slug + "/" not in pages[""].links:
             raise ValueError(f"Home navigation missing {slug}")
-    for slug in pages.keys() - REQUIRED:
+    for slug in pages.keys() - REQUIRED - LOCALIZED:
         if "/" + slug + "/" not in pages["history"].links:
             raise ValueError(f"History navigation missing {slug}")
+    for slug, page in pages.items():
+        lang = slug.split("/", 1)[0] if slug in LOCALIZED else "ru"
+        article = slug.split("/", 1)[1] if slug in LOCALIZED else slug
+        if page.lang != lang:
+            raise ValueError(f"Incorrect HTML language: {slug}")
+        if article in REQUIRED - {""}:
+            expected = {(code, BASE + ("/" if code == "ru" else "/" + code + "/") + article + "/")
+                        for code in ("ru", "uk", "en")}
+            if len(page.alternates) != 3 or set(page.alternates) != expected:
+                raise ValueError(f"Incorrect hreflang group: {slug}")
+            for code, url in expected:
+                if urlsplit(url).path not in page.links:
+                    raise ValueError(f"Missing language switch link: {slug}")
+        elif page.alternates:
+            raise ValueError(f"Unexpected hreflang on untranslated page: {slug}")
+    for lang in ("uk", "en"):
+        if "/" + lang + "/about/" not in pages[""].links:
+            raise ValueError(f"Missing localized entry link: {lang}")
     for slug in ("app", "app/profile"):
         page = Page(root / slug / "index.html")
         if not any("noindex" in x.lower() for x in page.robots):
