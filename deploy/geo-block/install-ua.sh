@@ -113,6 +113,7 @@ geoip2 /var/lib/goldenkef-geo/country.mmdb {
     $goldenkef_country default=ZZ source=$remote_addr country iso_code;
 }
 map "$goldenkef_country:$uri" $goldenkef_ua_block {
+    volatile;
     default 0;
     "UA:/__goldenkef_region_denied.html" 0;
     ~^UA: 1;
