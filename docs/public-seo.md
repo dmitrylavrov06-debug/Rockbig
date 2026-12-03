@@ -86,3 +86,27 @@ Eleven existing informational articles have Ukrainian and English adaptations in
 The generator includes one JSON-LD graph per public page. The homepage defines WebSite with the visible GOLDEN KEF site name and canonical domain; all public pages define WebPage (AboutPage for the project description) with their actual canonical URL, title, description, language and site identifier. Dated reports use WebPage, not Dataset, since this release does not publish an independently documented downloadable dataset. No fabricated ratings, offers, authors, dates or earnings are marked up. Account and app pages are excluded. The static verifier checks the exact JSON-LD structure against HTML metadata and tests deliberately incorrect language and rating fields. This is a local contract test, not a live Schema.org validation or a guarantee of rich results.
 
 After deployment, validate representative pages with https://validator.schema.org/ and use https://search.google.com/test/rich-results for supported rich-result features. Google does not support site-name testing in Rich Results Test. References: https://developers.google.com/search/docs/appearance/site-names and https://developers.google.com/search/docs/appearance/structured-data/sd-policies.
+
+## Private staging installation and daily timer (Ubuntu 24)
+
+Run from the reviewed SEO branch as an ordinary user, not root:
+
+    bash scripts/install-seo-staging.sh
+
+This first-time installer runs the public-site tests, copies only required generator source and two public hero assets to ~/.local/share/goldenkef-seo/source, builds a verified private release, and installs user-level systemd unit files without enabling the timer. It refuses an existing installation. Archive and live snapshot inputs are disabled by default. It does not install system packages, change production services or nginx, or copy credentials. On a partial installation failure inspect the indicated dedicated paths before retrying; existing paths are not automatically removed.
+
+The active staging build is ~/.local/share/goldenkef-seo/current. Each successful build atomically updates that symlink; a failed build preserves the last successful one. Older private release directories are retained for review, so periodically review disk usage and remove only unneeded releases, never the current release. No full application preview or production release is implied.
+
+After checking data rights, schema, read-only access for the ordinary user and collector runtime, edit ~/.config/goldenkef-seo/stage.env to set GOLDENKEF_HISTORY_DB and (if approved) GOLDENKEF_ROUND_VIEW. No automatic permission changes are made.
+
+To activate the daily private build (03:15 Europe/Kyiv):
+
+    systemctl --user daemon-reload
+    systemctl --user start goldenkef-seo-stage.service
+    systemctl --user enable --now goldenkef-seo-stage.timer
+    systemctl --user list-timers goldenkef-seo-stage.timer
+    journalctl --user -u goldenkef-seo-stage.service -n 50 --no-pager
+
+Alternatively use --enable-timer at first installation, with archive disabled initially. The user systemd manager must be running; unattended execution after logout depends on administrator-approved lingering. Persistent timers catch up when the user manager starts. The installer does not enable lingering. Disable using systemctl --user disable --now goldenkef-seo-stage.timer. Installed source is a copy, not automatically pulled from GitHub; review and reinstall/update it deliberately for future releases.
+
+CI tests cover isolated staging build, atomic current symlink replacement and preservation on failure; shell syntax checks do not prove the timer can run on the actual server. The daily archive schedule is not a live statistics refresh mechanism. Real publication still requires the server diagnostic output and separate nginx routing review.
