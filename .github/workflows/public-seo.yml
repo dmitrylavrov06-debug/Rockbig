@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/build-public-site.py'
       - 'scripts/public_history.py'
+      - 'scripts/public_translations.py'
       - 'scripts/preview-public-site.sh'
       - 'scripts/check-public-deployment.sh'
       - 'scripts/verify-public-site.py'
@@ -29,7 +30,7 @@ jobs:
           persist-credentials: false
       - name: Syntax and offline fixture tests
         run: |
-          python3 -m py_compile scripts/build-public-site.py scripts/public_history.py scripts/verify-public-site.py scripts/seo-report.py scripts/publish-round-view.py scripts/audit-history.py
+          python3 -m py_compile scripts/build-public-site.py scripts/public_history.py scripts/public_translations.py scripts/verify-public-site.py scripts/seo-report.py scripts/publish-round-view.py scripts/audit-history.py
           bash -n scripts/preview-public-site.sh
           bash -n scripts/check-public-deployment.sh
           python3 -m unittest discover -s tests -p test_public_site.py -v
