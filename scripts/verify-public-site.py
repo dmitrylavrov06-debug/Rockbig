@@ -3,6 +3,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import re
+import json
 import sys
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
@@ -32,6 +33,8 @@ class Page(HTMLParser):
         self.lang = None
         self.images = []
         self.external_scripts = []
+        self.jsonld = []
+        self.jsonld_parts = None
         self.feed(filename.read_text(encoding="utf-8"))
 
     def handle_starttag(self, tag, attrs):
@@ -54,16 +57,35 @@ class Page(HTMLParser):
             self.images.append(a)
         elif tag == "script" and a.get("src"):
             self.external_scripts.append(a["src"])
+        elif tag == "script" and a.get("type") == "application/ld+json":
+            self.jsonld_parts = []
         elif tag == "a":
             self.links.add(a.get("href", ""))
 
     def handle_endtag(self, tag):
         if tag == "title":
             self.in_title = False
+        elif tag == "script" and self.jsonld_parts is not None:
+            self.jsonld.append(json.loads("".join(self.jsonld_parts)))
+            self.jsonld_parts = None
 
     def handle_data(self, data):
         if self.in_title:
             self.titles.append(data.strip())
+        if self.jsonld_parts is not None:
+            self.jsonld_parts.append(data)
+
+
+def verify_schema(page, url, slug, lang):
+    site = {"@type": "WebSite", "@id": BASE+"/#website",
+            "url": BASE+"/", "name": "GOLDEN KEF"}
+    kind = "AboutPage" if slug.split("/")[-1] == "about" else "WebPage"
+    expected_page = {"@type": kind, "@id": url+"#webpage", "url": url,
+                     "name": "".join(page.titles), "description": page.descriptions[0],
+                     "inLanguage": lang, "isPartOf": {"@id": site["@id"]}}
+    graph = [site, expected_page] if not slug else [expected_page]
+    if page.jsonld != [{"@context": "https://schema.org", "@graph": graph}]:
+        raise ValueError(f"JSON-LD does not match page metadata: {url}")
 
 
 def verify(root):
@@ -113,6 +135,7 @@ def verify(root):
         article = slug.split("/", 1)[1] if slug in LOCALIZED else slug
         if page.lang != lang:
             raise ValueError(f"Incorrect HTML language: {slug}")
+        verify_schema(page, page.canonical[0], slug, lang)
         if article in REQUIRED - {""}:
             expected = {(code, BASE + ("/" if code == "ru" else "/" + code + "/") + article + "/")
                         for code in ("ru", "uk", "en")}
@@ -136,7 +159,7 @@ def verify(root):
         raise ValueError("Missing stylesheet")
     if (root / "style.css").stat().st_size > MAX_CSS_BYTES:
         raise ValueError("Public CSS exceeds size budget")
-    print(f"Verified {len(pages)} public URLs, metadata, navigation, app noindex, and static size budgets.")
+    print(f"Verified {len(pages)} public URLs, metadata, navigation, app noindex, and static size budgets and JSON-LD.")
 
 
 if __name__ == "__main__":
