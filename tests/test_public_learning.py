@@ -39,6 +39,38 @@ for (const value of [0, 101, 1.5, NaN, Infinity]) assert.throws(() => describe(v
 """
         subprocess.run(["node", "-"], input=source, text=True, check=True, capture_output=True)
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for interaction checks")
+    def test_slider_and_reset_handlers(self):
+        fixture = """
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const slider = {value:"18", addEventListener(name, fn) {this[name]=fn;}};
+const button = {addEventListener(name, fn) {this[name]=fn;}};
+const nodes = {"input":slider, "button":button, "output":{}, "[data-mean]":{},
+               "[data-median]":{}, "[data-controls]":{hidden:true}};
+const rows = Array.from({length:5}, () => {
+    const cells = {"[data-count]":{}, "[data-share]":{}, "meter":{}};
+    return {querySelector(key) {return cells[key];}};
+});
+const root = {querySelector(key) {return nodes[key];}, querySelectorAll() {return rows;}};
+const document = {documentElement:{lang:"en"}, getElementById() {return root;}};
+vm.runInNewContext(SOURCE, {document, Intl});
+assert.equal(nodes["[data-controls]"].hidden, false);
+assert.equal(nodes["[data-mean]"].textContent, "5");
+slider.value="98"; slider.input();
+assert.equal(nodes["output"].textContent, "98");
+assert.equal(nodes["[data-mean]"].textContent, "21");
+assert.equal(nodes["[data-median]"].textContent, "2");
+assert.equal(rows[4].querySelector("meter").value, 20);
+button.click();
+assert.equal(slider.value, "18");
+assert.equal(nodes["[data-mean]"].textContent, "5");
+assert.equal(rows[4].querySelector("meter").value, 0);
+"""
+        import json
+        subprocess.run(["node", "-"], input="const SOURCE = "+json.dumps(mod.JS)+";\\n"+fixture,
+                       text=True, check=True, capture_output=True)
+
 
 if __name__ == "__main__":
     unittest.main()
