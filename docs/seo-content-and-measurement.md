@@ -28,3 +28,9 @@ Google documentation:
 - https://support.google.com/webmasters/answer/12919797
 - https://support.google.com/webmasters/answer/7042828
 - https://developers.google.com/search/docs/fundamentals/creating-helpful-content
+
+## Editorial expansion (2026-12-03)
+
+All eleven article topics now have an additional original explanatory section in Russian, Ukrainian and English (33 versions), with worked illustrative examples, data-coverage checks, or editorial disclosures appropriate to the topic. The homepage links to the reading guide and explains affiliate context and snapshot staleness. Sources include NIST statistical guidance, UNSW's explanation of independence, scikit-learn's documentation on data leakage, and WHO's gambling fact sheet. These references support general concepts, not the provenance of GOLDEN KEF's data or the accuracy of its model.
+
+Before publishing, have a competent human editor check the translations, math, source attribution, actual data availability and commercial disclosures. Add real responsible editorial contacts/author details only when supplied and verified. Review actual user questions after launch; expand articles when genuinely useful rather than to meet an arbitrary word count. Do not claim a perfect SEO score, traffic or search placement from these code changes.
