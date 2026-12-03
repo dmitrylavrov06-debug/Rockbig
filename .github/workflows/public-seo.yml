@@ -6,6 +6,8 @@ on:
       - 'scripts/public_history.py'
       - 'scripts/public_translations.py'
       - 'scripts/preview-public-site.sh'
+      - 'scripts/stage-seo-release.sh'
+      - 'scripts/install-seo-staging.sh'
       - 'scripts/check-public-deployment.sh'
       - 'scripts/verify-public-site.py'
       - 'tests/test_public_site.py'
@@ -33,6 +35,8 @@ jobs:
           python3 -m py_compile scripts/build-public-site.py scripts/public_history.py scripts/public_translations.py scripts/verify-public-site.py scripts/seo-report.py scripts/publish-round-view.py scripts/audit-history.py
           bash -n scripts/preview-public-site.sh
           bash -n scripts/check-public-deployment.sh
+          bash -n scripts/stage-seo-release.sh
+          bash -n scripts/install-seo-staging.sh
           python3 -m unittest discover -s tests -p test_public_site.py -v
           python3 -m unittest discover -s tests -p test_seo_report.py -v
           python3 -m unittest discover -s tests -p test_history_audit.py -v
