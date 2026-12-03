@@ -14,12 +14,12 @@ NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 MAX_PUBLIC_HTML_BYTES = 64 * 1024
 MAX_CSS_BYTES = 8 * 1024
 REQUIRED = {"", "statistics", "history", "records", "distribution",
-            "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about"}
+            "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"}
 
 
 LOCALE_ARTICLES = {"uk": REQUIRED - {""}, "en": REQUIRED - {""},
-                   "pt-br": {"methodology", "model-accuracy", "faq", "about"},
-                   "es": {"methodology", "model-accuracy", "faq", "about"}}
+                   "pt-br": {"methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"},
+                   "es": {"methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"}}
 LOCALIZED = {lang+"/"+slug for lang, articles in LOCALE_ARTICLES.items() for slug in articles}
 
 
