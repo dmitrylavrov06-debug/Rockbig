@@ -31,7 +31,8 @@ if [[ -f scripts/mini-app.html && ! -L scripts/mini-app.html ]]; then
 fi
 cat > "$config/stage.env" <<'ENV'
 # Set only after verifying data provenance, permissions and runtime:
-# GOLDENKEF_HISTORY_DB=/home/jetcollector/history.db
+GOLDENKEF_HISTORY_DB=
+# Set to /home/jetcollector/history.db only after review.
 GOLDENKEF_ARCHIVE_DAYS=90
 GOLDENKEF_ROUND_VIEW=/dev/null
 # Replace the preceding setting with the reviewed snapshot path if authorized.
