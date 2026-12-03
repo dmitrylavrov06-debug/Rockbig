@@ -1,6 +1,6 @@
 # Public SEO foundation
 
-The public site generator now publishes twelve canonical informational URLs, including distribution, methodology, and model limitations. Public pages describe recorded observations; they do not establish predictive accuracy.
+The public site generator now publishes twelve Russian public URLs and twenty-two localized informational URLs, including distribution, methodology, and model limitations. Public pages describe recorded observations; they do not establish predictive accuracy.
 
 ## Review before deployment
 
@@ -76,3 +76,7 @@ The audit reads the database without changes and reports aggregate data-quality 
 The public article stylesheet has been consolidated and the continuously animated background replaced by a static background. Narrow screens below 400 CSS pixels now use one-column cards; navigation touch targets have a minimum height of 44 pixels. The main visible images use high fetch priority and asynchronous decoding. Existing WebP assets are retained. The static verifier enforces an initial 64 KiB per public HTML file and 8 KiB for the article stylesheet, disallows external scripts on these pages, and checks image alt attributes and conflicting lazy loading. These are engineering budgets, not measured load times. The archive index may grow with the number of published dates; review the budget if the archive expands.
 
 After deployment, use https://pagespeed.web.dev/ to check the homepage, statistics and a historical date page, separately for mobile and desktop. Good field Core Web Vitals thresholds at the 75th percentile: LCP <= 2.5 s, INP <= 200 ms, CLS <= 0.1. Lighthouse lab results are not equivalent to field results; real-user data may be unavailable. See https://web.dev/articles/vitals and https://developers.google.com/search/docs/appearance/core-web-vitals. No live performance values have been verified. Check actual nginx compression, cache headers and HTTP behavior before modifying production configuration; do not cache authenticated responses as public.
+
+## International informational pages
+
+Eleven existing informational articles have Ukrainian and English adaptations in scripts/public_translations.py. Russian URLs remain unchanged; translated URLs use /uk/<slug>/ and /en/<slug>/. Each article has its own canonical and three reciprocal hreflang references (ru, uk, en), and a visible language selector. All 34 fixed public URLs are included in the sitemap. Dated archive reports, live statistical snapshots, the account landing, profile, Mini App and bot are not translated in this release; localized articles link to the Russian source where relevant. Do not add hreflang to untranslated pages. No automatic locale redirect is installed. Review the translations and legal requirements before publication, and verify nginx serves the nested URLs. Reference: https://developers.google.com/search/docs/specialty/international/localized-versions
