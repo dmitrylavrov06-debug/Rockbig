@@ -64,3 +64,9 @@ After checking those results, review the actual domain server block, effective r
 Open https://search.google.com/search-console/ and add a Domain property named goldenkef.xyz. Copy the unique DNS TXT value provided by Google into the domain provider's DNS configuration and verify ownership. Keep the verification record. When the actual public sitemap returns HTTP 200 and matches the reviewed release, submit https://goldenkef.xyz/sitemap.xml in Sitemaps. Inspect the homepage and principal informational URLs. Verification, submission, crawling and indexing are separate steps; no indexing is guaranteed.
 
 See [content and measurement plan](seo-content-and-measurement.md) for the informational topic map and private CSV reporting. The local report is not deployed to the public document root.
+
+## History transparency and private audit
+
+    python3 scripts/audit-history.py --db /home/jetcollector/history.db --snapshot /var/lib/luckyjet-history/round-view.json
+
+The audit reads the database without changes and reports aggregate data-quality diagnostics. Its gap threshold is a diagnostic, not a count of missing rounds. The publisher removes the obsolete seeded profit field and no longer removes history based on losing cycles. Recent display windows retain up to 100 completed cycles and 20 settled virtual results regardless of outcome. Existing counters remain; old discarded records cannot be recovered from the snapshot. This is not a complete immutable evaluation journal. The Mini App labels the virtual balance and coverage and no longer substitutes a fixed record or payout when actual record data are absent. Forecast accuracy remains unverified. Back up snapshots before deployment and verify actual server code and service paths.
