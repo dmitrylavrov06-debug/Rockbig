@@ -22,7 +22,7 @@ python3 -m unittest discover -s tests -p test_public_site.py -v
 mkdir -p "$HOME/.local/share" "$HOME/.config" "$units"
 mkdir -m 0700 "$state" "$config"
 # Install only the required source files and known public assets, not credentials or .git.
-for file in scripts/build-public-site.py scripts/public_history.py scripts/public_translations.py scripts/verify-public-site.py scripts/stage-seo-release.sh index.html assets/golden-kef.webp assets/stages/welcome.webp; do
+for file in scripts/build-public-site.py scripts/public_history.py scripts/public_translations.py scripts/public_learning.py scripts/verify-public-site.py scripts/stage-seo-release.sh index.html assets/golden-kef.webp assets/stages/welcome.webp; do
     [[ -f "$file" && ! -L "$file" ]] || { echo "Missing regular source: $file" >&2; exit 1; }
     install -D -m 0600 -- "$file" "$state/source/$file"
 done
