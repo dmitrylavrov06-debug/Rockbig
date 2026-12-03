@@ -15,10 +15,10 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://goldenkef.xyz"
 SLUGS = ("", "statistics", "history", "records", "distribution",
-         "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about")
+         "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer")
 
 LOCALIZED = tuple(lang+"/"+slug for lang in ("uk", "en") for slug in SLUGS if slug) + tuple(
-    lang+"/"+slug for lang in ("pt-br", "es") for slug in ("methodology", "model-accuracy", "faq", "about"))
+    lang+"/"+slug for lang in ("pt-br", "es") for slug in ("methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"))
 
 
 class Page(HTMLParser):
@@ -94,6 +94,19 @@ class PublicSiteTests(unittest.TestCase):
                 self.assertNotIn("hreflang=\""+lang+"\"", (out / "statistics/index.html").read_text(encoding="utf-8"))
                 self.assertNotIn("t.me/", html)
                 self.assertNotIn("/app/profile/", html)
+
+    def test_neutral_safety_notices(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            for lang in ("ru", "uk", "en", "pt-br", "es"):
+                for slug in ("regional-restrictions", "responsible-gaming", "disclaimer"):
+                    with self.subTest(lang=lang, slug=slug):
+                        folder = out if lang == "ru" else out / lang
+                        html = (folder / slug / "index.html").read_text(encoding="utf-8")
+                        for text in ("Gametrade", "Transtrade", "legal@goldenkef.xyz", "t.me/", "/app/profile/"):
+                            self.assertNotIn(text, html)
+                        for code in ("ru", "uk", "en", "pt-br", "es"):
+                            self.assertIn(f'hreflang="{code}"', html)
 
     def test_fresh_and_stale_snapshots(self):
         for age, expected in [(0, "Распределение последних 4 наблюдений"),
