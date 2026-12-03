@@ -6,6 +6,8 @@ User-supplied contractual counterparty: LLC «Transtrade», registration number 
 The project contact reports that the service agreement assigns all service responsibilities to this company. The signed agreement, scope of authority, corporate authorization, actual operation and data-controller role have not been inspected or independently verified. These are candidate details for the five language versions, not a public attribution. Retain all operator/controller placeholders until verified. A service agreement does not by itself transfer statutory liability, prove licensing or establish who actually determines processing purposes and means.
 Outstanding: authorized legal/privacy contact, operative contract provisions, actual operator/controller roles, approval of final terms by the company and jurisdiction-specific compliance review.
 
+Proposed shared legal/privacy mailbox (project contact accepted the proposed address): legal@goldenkef.xyz. Not yet provisioned or tested; company approval and access by authorized staff are outstanding. Do not publish as an active contact until inbound mail, responses and the rights-request procedure are verified. Keep public-contact placeholders until then.
+
 ## Release gates (internal, not public)
 - Identify actual operator/controller (legal name, status, registered/contact address, jurisdiction), real privacy contact reachable even from blocked regions, and representative/DPO if required.
 - Verify contracts, partner legal entity and destination domains, compensation mechanism, licenses and advertising restrictions in each served jurisdiction. Suspend commercial referrals and deposit-linked access pending legal clearance. GeoIP restrictions alone are insufficient.
