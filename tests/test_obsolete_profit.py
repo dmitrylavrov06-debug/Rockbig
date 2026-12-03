@@ -47,5 +47,23 @@ class ObsoleteProfitTests(unittest.TestCase):
             self.assertIs(mod.update(db, migrated), migrated)
 
 
+    def test_losing_cycles_are_not_selectively_removed(self):
+        sim = mod.simulate(None, 0, [], None, None, 0)
+        for i in range(5):
+            sim["balance"] = 0
+            mod.close_cycle(sim, "2026-01-01", str(i))
+        self.assertEqual(len(sim["cycles"]), 5)
+        self.assertEqual(sim["history_resets"], 0)
+        self.assertEqual(sim["closed_net"], -5 * mod.START_CENTS)
+
+    def test_recent_limit_is_outcome_neutral(self):
+        sim = mod.simulate(None, 0, [], None, None, 0)
+        for i in range(mod.CYCLE_VIEW_LIMIT + 3):
+            sim["balance"] = 0 if i % 2 else mod.GOAL_CENTS
+            mod.close_cycle(sim, "2026-01-01", str(i))
+        self.assertEqual(len(sim["cycles"]), mod.CYCLE_VIEW_LIMIT)
+        self.assertEqual(sim["cycles"][0]["number"], 4)
+        self.assertEqual(sim["cycles"][-1]["number"], mod.CYCLE_VIEW_LIMIT + 3)
+
 if __name__ == "__main__":
     unittest.main()
