@@ -17,12 +17,8 @@ REQUIRED = {"", "statistics", "history", "records", "distribution",
             "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"}
 
 
-LOCALE_ARTICLES = {"uk": REQUIRED - {""}, "en": REQUIRED - {""},
-                   "pt-br": {"methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"},
-                   "es": {"methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"}}
-SAFETY_ONLY_LANGS = ("de", "fr", "it", "pl", "tr")
-SAFETY_SLUGS = {"regional-restrictions", "responsible-gaming", "disclaimer"}
-LOCALE_ARTICLES.update({lang: SAFETY_SLUGS.copy() for lang in SAFETY_ONLY_LANGS})
+LOCALE_ARTICLES = {lang: REQUIRED - {""} for lang in ("hi", "pt-br")}
+RETIRED_PUBLIC_LANGUAGES = ("uk", "en", "es", "de", "fr", "it", "pl", "tr")
 LOCALIZED = {lang+"/"+slug for lang, articles in LOCALE_ARTICLES.items() for slug in articles}
 LOCALIZED_HOMES = set(LOCALE_ARTICLES)
 
@@ -166,6 +162,10 @@ def verify(root, *, assets=False):
         if not page.viewport or not page.charset:
             raise ValueError(f"Missing viewport or UTF-8 charset: {url}")
         for href in page.links:
+            parsed = urlsplit(href)
+            if not parsed.netloc or parsed.netloc == urlsplit(BASE).netloc:
+                if parsed.path.strip("/").split("/", 1)[0] in RETIRED_PUBLIC_LANGUAGES:
+                    raise ValueError(f"Retired locale link: {url}: {href}")
             verify_local_path(root, href, url)
         for href in page.stylesheets:
             verify_local_path(root, href, url, file_only=True)
@@ -200,20 +200,26 @@ def verify(root, *, assets=False):
                     raise ValueError(f"Missing language switch link: {slug}")
         elif page.alternates:
             raise ValueError(f"Unexpected hreflang on untranslated page: {slug}")
-        if lang in SAFETY_ONLY_LANGS or slug in LOCALIZED_HOMES:
+        if lang in LOCALE_ARTICLES:
             for href in page.links:
                 parsed = urlsplit(href)
                 if parsed.path.startswith("/app/") or parsed.path.startswith("/api/") or parsed.netloc.lower() in {"t.me", "telegram.me"}:
                     raise ValueError(f"Unexpected commercial entry link: {slug}")
     for lang, articles in LOCALE_ARTICLES.items():
-        entry = "about" if "about" in articles else "regional-restrictions"
         if "/" + lang + "/" not in pages[""].links:
             raise ValueError(f"Missing localized homepage link: {lang}")
         for href in ("/", *("/"+code+"/" for code in LOCALIZED_HOMES), *("/"+lang+"/"+item+"/" for item in articles)):
             if href not in pages[lang].links:
                 raise ValueError(f"Missing localized homepage navigation: {lang}: {href}")
-        if "/" + lang + "/" + entry + "/" not in pages[""].links:
-            raise ValueError(f"Missing localized entry link: {lang}")
+
+    for lang in RETIRED_PUBLIC_LANGUAGES:
+        for article in REQUIRED:
+            candidate = root / lang / article / "index.html"
+            if candidate.is_file():
+                html = candidate.read_text(encoding="utf-8")
+                url = BASE + "/" + lang + "/" + (article + "/" if article else "")
+                if f'<html lang="{lang}">' in html and f'<link rel="canonical" href="{url}">' in html and "GOLDEN KEF" in html:
+                    raise ValueError(f"Retired generated locale remains: {url}")
     for slug in ("app", "app/profile"):
         page = Page(root / slug / "index.html")
         if not any("noindex" in x.lower() for x in page.robots):
