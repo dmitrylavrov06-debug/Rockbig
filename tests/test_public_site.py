@@ -171,5 +171,24 @@ class PublicSiteTests(unittest.TestCase):
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("Incorrect hreflang group", failed.stderr)
 
+    def test_schema_matches_metadata_and_rejects_fabricated_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            command = [sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)]
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            page = out / "en/about/index.html"
+            html = page.read_text(encoding="utf-8")
+            self.assertIn('"@type":"AboutPage"', html)
+            self.assertIn('"inLanguage":"en"', html)
+            self.assertIn('"@type":"WebSite"', (out / "index.html").read_text(encoding="utf-8"))
+            page.write_text(html.replace('"inLanguage":"en"', '"inLanguage":"uk"', 1), encoding="utf-8")
+            failed = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("JSON-LD does not match page metadata", failed.stderr)
+            page.write_text(html.replace('"@type":"AboutPage"', '"@type":"AboutPage","aggregateRating":{"ratingValue":5,"ratingCount":100}', 1), encoding="utf-8")
+            failed = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("JSON-LD does not match page metadata", failed.stderr)
+
 if __name__ == "__main__":
     unittest.main()
