@@ -25,7 +25,8 @@ UK = {
         ("Час", "Час останнього запису наведено в UTC і може відрізнятися від часу події."),
         ("Доступність", "Якщо знімка немає або на момент генерації йому понад п'ять хвилин, поточні показники не публікуються."),
         ("Перевірка", "Для оцінки прогнозів потрібен повний журнал прогнозів до результату та всіх спостережень. Поточна статистика не є такою оцінкою.")]),
-    "model-accuracy": ("Чи можна передбачити Lucky Jet?", "Чому минулі коефіцієнти не підтверджують точності прогнозу.", "Чи можна передбачити наступний коефіцієнт?", "Опис завершених раундів не підтверджує можливості передбачення.", [
+    "model-accuracy": ("Сигнали Lucky Jet: чи можна їм довіряти? | GOLDEN KEF", "Що означають сигнали Лакі Джет і чому минулі коефіцієнти не доводять точність прогнозу.", "Сигнали Лакі Джет: перевірка точності", "Опис завершених раундів не підтверджує можливості передбачення.", [
+        ("Що називають сигналом Lucky Jet", "Це розрахункове значення моделі, а не відомий наперед результат раунду. Для сигналів GOLDEN KEF незалежно підтвердженої точності немає."),
         ("Перевірка", "Потрібно фіксувати прогноз до результату й зберігати всі наслідки, включно з помилками. Критерії задають заздалегідь."),
         ("Незалежна вибірка", "Дані налаштування моделі не є незалежною перевіркою."),
         ("Віртуальний баланс", "Симуляція не є реальним доходом. Початкові умови й вилучені записи можуть спотворювати підсумок."),
@@ -46,7 +47,8 @@ UK = {
         ("Помилка гравця", "Очікування високого значення після низьких без доказу залежності необґрунтоване."),
         ("Перевірка", "Випадкові збіги під час пошуку багатьох правил слід перевіряти на нових даних за наперед заданими критеріями."),
         ("Ризики", "Передбачуваність не підтверджена незалежно; історія не є підставою для ставки.")]),
-    "faq": ("Питання про GOLDEN KEF і Lucky Jet", "Відповіді про дані, незалежність і ризики.", "Поширені питання", "Основні відомості про ресурс.", [
+    "faq": ("Лакі Джет та 1win: питання про сигнали | GOLDEN KEF", "Питання про сигнали Lucky Jet, партнерський зв’язок з 1win, дані та ризики.", "Поширені питання", "Основні відомості про ресурс.", [
+        ("Чи є GOLDEN KEF офіційним сервісом 1win?", "Ні. Проєкт використовує партнерську схему з 1win для доступу до окремих функцій. Цей зв’язок не підтверджує точність сигналів."),
         ("Офіційний сайт?", "Ні, GOLDEN KEF — незалежний інформаційний проєкт."),
         ("Чи можна передбачити раунд?", "Минулі коефіцієнти не дають надійного прогнозу."),
         ("Чи можна втратити гроші?", "Так, азартні ігри можуть призвести до втрати всієї ставки. 18+, лише там, де це законно.")]),
@@ -76,7 +78,8 @@ EN = {
         ("Time", "The latest observation time is in UTC and may differ from event time."),
         ("Availability", "Current statistics are omitted if the snapshot is absent or older than five minutes at generation time."),
         ("Verification", "Evaluating forecasts requires a full journal of predictions recorded before outcomes and all observations. Current statistics are not such an evaluation.")]),
-    "model-accuracy": ("Can Lucky Jet be predicted?", "Why historical multipliers cannot establish prediction accuracy.", "Can the next multiplier be predicted?", "Describing completed rounds does not establish predictability.", [
+    "model-accuracy": ("Lucky Jet signals: can they predict outcomes? | GOLDEN KEF", "What Lucky Jet signals mean, why historical multipliers do not establish accuracy, and what independent validation requires.", "Lucky Jet signals: accuracy and limitations", "Describing completed rounds does not establish predictability.", [
+        ("What Lucky Jet signals mean", "A signal is a model-generated value, not advance knowledge of a round outcome. GOLDEN KEF has no independently validated predictive accuracy."),
         ("Evaluation", "Record predictions before outcomes and retain all results, including errors. Define evaluation criteria in advance."),
         ("Independent sample", "Training data cannot independently validate model accuracy."),
         ("Virtual balance", "Simulation is not actual income. Initial assumptions and omitted records can distort results."),
@@ -97,7 +100,8 @@ EN = {
         ("Gambler's fallacy", "Expecting a high result after low results is unjustified without evidence of dependence."),
         ("Testing", "Searching many rules can produce chance patterns. Test on new data using predefined criteria."),
         ("Risks", "Predictability is not independently established. History is not a basis for wagering.")]),
-    "faq": ("GOLDEN KEF and Lucky Jet: FAQ", "Questions about data, independence and risk.", "Frequently asked questions", "Basic information about the resource.", [
+    "faq": ("Lucky Jet and 1win: signals FAQ | GOLDEN KEF", "Questions about Lucky Jet signals, the 1win affiliate arrangement, historical data and gambling risks.", "Frequently asked questions", "Basic information about the resource.", [
+        ("Is GOLDEN KEF an official 1win service?", "No. The project uses a 1win affiliate arrangement for access to certain features. This relationship does not establish signal accuracy."),
         ("Official game website?", "No. GOLDEN KEF is an independent informational project."),
         ("Can the next round be predicted?", "Historical multipliers cannot reliably predict the next outcome."),
         ("Can money be lost?", "Yes. Gambling can result in loss of the entire stake. Adults only where lawful.")]),
@@ -165,9 +169,9 @@ EDITORIAL = {
         "en": ("Why do figures differ, and how should errors be reported?", "The cumulative mean can differ from the recent median because they measure different things in different samples. Archive dates use Kyiv time, while observations may be displayed in UTC. For a suspected error, record the page URL, metric and observation time; do not send passwords, payment information or personal data. Do not replace missing reports with guesses. If gambling interferes with essential expenses or leads to loss of control, stop and seek support."),
     },
     "about": {
-        "ru": ("Редакционные принципы и коммерческий контекст", "GOLDEN KEF предоставляет образовательные пояснения к описательной статистике. Материалы отличают учебные примеры от записанных наблюдений, указывают временные границы и не представляют виртуальные суммы как реальные доходы. Проект также использует партнёрскую схему доступа к отдельным функциям; это коммерческий контекст, а не свидетельство независимой экспертизы или качества игры. Публичные статьи можно читать без регистрации. Внешняя проверка источника наблюдений и прогнозной эффективности пока не завершена. Не указаны вымышленные авторы, профессиональные квалификации или сертификаты."),
-        "uk": ("Редакційні принципи та комерційний контекст", "GOLDEN KEF надає навчальні пояснення описової статистики. Матеріали відрізняють приклади від записаних спостережень, зазначають часові межі й не видають віртуальні суми за реальні доходи. Проєкт також використовує партнерську схему доступу до окремих функцій; це комерційний контекст, а не доказ незалежної експертизи чи якості гри. Публічні статті доступні без реєстрації. Зовнішня перевірка джерела та прогнозної ефективності не завершена. Вигадані автори, кваліфікації й сертифікати не зазначаються."),
-        "en": ("Editorial principles and commercial context", "GOLDEN KEF provides educational explanations of descriptive statistics. Materials distinguish illustrative examples from recorded observations, state time boundaries and do not treat virtual amounts as actual income. The project also uses an affiliate access arrangement for certain features; this is a commercial context, not evidence of independent expertise or game quality. Public articles are accessible without registration. External verification of observation provenance and predictive performance is incomplete. No fictitious authors, qualifications or certifications are claimed."),
+        "ru": ("Редакционные принципы и коммерческий контекст", "GOLDEN KEF предоставляет образовательные пояснения к описательной статистике. Материалы отличают учебные примеры от записанных наблюдений, указывают временные границы и не представляют виртуальные суммы как реальные доходы. Проект также использует партнёрскую схему с 1win для доступа к отдельным функциям; это коммерческий контекст, а не свидетельство независимой экспертизы или качества игры. Публичные статьи можно читать без регистрации. Внешняя проверка источника наблюдений и прогнозной эффективности пока не завершена. Не указаны вымышленные авторы, профессиональные квалификации или сертификаты."),
+        "uk": ("Редакційні принципи та комерційний контекст", "GOLDEN KEF надає навчальні пояснення описової статистики. Матеріали відрізняють приклади від записаних спостережень, зазначають часові межі й не видають віртуальні суми за реальні доходи. Проєкт також використовує партнерську схему з 1win для доступу до окремих функцій; це комерційний контекст, а не доказ незалежної експертизи чи якості гри. Публічні статті доступні без реєстрації. Зовнішня перевірка джерела та прогнозної ефективності не завершена. Вигадані автори, кваліфікації й сертифікати не зазначаються."),
+        "en": ("Editorial principles and commercial context", "GOLDEN KEF provides educational explanations of descriptive statistics. Materials distinguish illustrative examples from recorded observations, state time boundaries and do not treat virtual amounts as actual income. The project also uses a 1win affiliate arrangement for access to certain features; this is a commercial context, not evidence of independent expertise or game quality. Public articles are accessible without registration. External verification of observation provenance and predictive performance is incomplete. No fictitious authors, qualifications or certifications are claimed."),
     },
 }
 
