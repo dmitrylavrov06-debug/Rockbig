@@ -20,6 +20,10 @@ SLUGS = ("", "statistics", "history", "records", "distribution",
 LOCALIZED = tuple(lang+"/"+slug for lang in ("uk", "en") for slug in SLUGS if slug) + tuple(
     lang+"/"+slug for lang in ("pt-br", "es") for slug in ("methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"))
 
+SAFETY_ONLY_LANGS = ("de", "fr", "it", "pl", "tr")
+SAFETY_SLUGS = ("regional-restrictions", "responsible-gaming", "disclaimer")
+LOCALIZED += tuple(lang+"/"+slug for lang in SAFETY_ONLY_LANGS for slug in SAFETY_SLUGS)
+
 
 class Page(HTMLParser):
     def __init__(self, path):
@@ -98,15 +102,31 @@ class PublicSiteTests(unittest.TestCase):
     def test_neutral_safety_notices(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = self.build(tmp, None)
-            for lang in ("ru", "uk", "en", "pt-br", "es"):
+            for lang in ("ru", "uk", "en", "pt-br", "es", *SAFETY_ONLY_LANGS):
                 for slug in ("regional-restrictions", "responsible-gaming", "disclaimer"):
                     with self.subTest(lang=lang, slug=slug):
                         folder = out if lang == "ru" else out / lang
                         html = (folder / slug / "index.html").read_text(encoding="utf-8")
                         for text in ("Gametrade", "Transtrade", "legal@goldenkef.xyz", "t.me/", "/app/profile/"):
                             self.assertNotIn(text, html)
-                        for code in ("ru", "uk", "en", "pt-br", "es"):
+                        for code in ("ru", "uk", "en", "pt-br", "es", *SAFETY_ONLY_LANGS):
                             self.assertIn(f'hreflang="{code}"', html)
+
+    def test_safety_only_locales(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            home = Page(out / "index.html")
+            for lang in SAFETY_ONLY_LANGS:
+                self.assertIn(f"/{lang}/regional-restrictions/", home.links)
+                for missing in ("about", "methodology", "model-accuracy"):
+                    self.assertFalse((out / lang / missing / "index.html").exists())
+                    self.assertNotIn(f'hreflang="{lang}"', (out / missing / "index.html").read_text(encoding="utf-8"))
+                for slug in SAFETY_SLUGS:
+                    page = Page(out / lang / slug / "index.html")
+                    self.assertIn(f"/{lang}/regional-restrictions/", page.links)
+                    self.assertNotIn(f"/{lang}/methodology/", page.links)
+                    self.assertFalse(any(link.startswith(("/app/", "/api/", "https://t.me/")) for link in page.links if link))
+            subprocess.run([sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)], check=True, capture_output=True, text=True)
 
     def test_fresh_and_stale_snapshots(self):
         for age, expected in [(0, "Распределение последних 4 наблюдений"),
