@@ -68,7 +68,7 @@ assert.equal(nodes["[data-mean]"].textContent, "5");
 assert.equal(rows[4].querySelector("meter").value, 0);
 """
         import json
-        subprocess.run(["node", "-"], input="const SOURCE = "+json.dumps(mod.JS)+";\\n"+fixture,
+        subprocess.run(["node", "-"], input="const SOURCE = "+json.dumps(mod.JS)+";\n"+fixture,
                        text=True, check=True, capture_output=True)
 
 
