@@ -190,5 +190,30 @@ class PublicSiteTests(unittest.TestCase):
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("JSON-LD does not match page metadata", failed.stderr)
 
+    def test_private_staging_retains_current_on_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            env = {**os.environ, "HOME": str(home), "GOLDENKEF_ROUND_VIEW": str(home / "missing.json")}
+            env.pop("GOLDENKEF_HISTORY_DB", None)
+            env.pop("GOLDENKEF_ARCHIVE_DAYS", None)
+            command = ["bash", str(ROOT / "scripts/stage-seo-release.sh")]
+            subprocess.run(command, env=env, check=True, capture_output=True, text=True)
+            state = home / ".local/share/goldenkef-seo"
+            current = state / "current"
+            first = current.resolve()
+            self.assertTrue(current.is_symlink())
+            self.assertTrue((current / "sitemap.xml").is_file())
+            self.assertTrue((current / "assets/stages/welcome.webp").is_file())
+            subprocess.run(command, env=env, check=True, capture_output=True, text=True)
+            second = current.resolve()
+            self.assertNotEqual(first, second)
+            self.assertTrue(first.is_dir())
+            env["GOLDENKEF_HISTORY_DB"] = str(home / "missing.db")
+            failed = subprocess.run(command, env=env, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertEqual(current.resolve(), second)
+            self.assertEqual(len(list((state / "releases").iterdir())), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
