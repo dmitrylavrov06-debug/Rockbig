@@ -6,11 +6,28 @@ import sys
 import re
 import os
 import sqlite3
+import json
 from public_history import collect_reports, report_sections, archive_links
 from public_translations import LANGS, LABELS, TRANSLATIONS, UI
 out=Path(sys.argv[1])
 out.mkdir(parents=True,exist_ok=True)
 base="https://goldenkef.xyz"
+
+
+def structured_data(url, title, desc, lang, kind="WebPage"):
+    """Describe only published pages, without invented ratings or dates."""
+    site = {"@type": "WebSite", "@id": base+"/#website",
+            "url": base+"/", "name": "GOLDEN KEF"}
+    page = {"@type": kind, "@id": url+"#webpage", "url": url,
+            "name": title, "description": desc, "inLanguage": lang,
+            "isPartOf": {"@id": site["@id"]}}
+    graph = [site, page] if url == base+"/" else [page]
+    payload = json.dumps({"@context": "https://schema.org", "@graph": graph},
+                         ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    # JSON escapes avoid terminating an HTML script if editorial text changes.
+    payload = payload.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    return '<script type="application/ld+json">'+payload+'</script>'
+
 pages={
 "":("Golden Kef — история коэффициентов Lucky Jet","Независимый информационный ресурс об исторической статистике Lucky Jet.","История в цифрах", "GOLDEN KEF — независимый информационный проект. Изучайте способы описания прошлых раундов, статистические показатели и ограничения исторических данных.", [("Что можно узнать из истории","История показывает уже завершённые раунды. Она не раскрывает результат следующего раунда."),("Как читать статистику","Среднее, медиана и распределение описывают выборку с разных сторон.")]),
 "statistics":("Статистика Lucky Jet: среднее и медиана","Как интерпретировать исторические коэффициенты и размер выборки.","Статистика коэффициентов","Статистические показатели описывают наблюдения, а не гарантируют будущий результат.",[("Среднее","Сумма наблюдений, делённая на их количество. Редкие большие значения могут сильно менять среднее."),("Медиана","Середина упорядоченной выборки. Она менее чувствительна к отдельным экстремальным значениям."),("Размер выборки","При сравнении периодов важно учитывать количество наблюдений и полноту сбора.")]),
@@ -164,7 +181,7 @@ for slug,(title,desc,h1,intro,sections) in pages.items():
  url=base+("/"+slug+"/" if slug else "/")
  links="".join(f'<a href="/{k+"/" if k else ""}"'+(' aria-current="page"' if k==slug else '')+f'>{v}</a>' for k,v in nav)
  cards="".join(f'<article class="card"><h2>{escape(h)}</h2><p>{escape(p)}</p></article>' for h,p in sections)
- html=f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}">{alternates(slug)}<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">GOLDEN <span>KEF</span></a><nav aria-label="Навигация">{links}</nav>{language_links(slug,"ru")}</header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241" fetchpriority="high" decoding="async"><span class="eyebrow">GOLDEN KEF / LUCKY SPACE</span><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="/methodology/">Как получены данные</a></div></section><section class="grid">{cards}</section>{stats if slug in ("statistics","records","distribution") else ""}{archive_html if slug=="history" else ""}<section class="card"><h2>Другие материалы</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · Независимый информационный ресурс. 18+. Исторические данные не гарантируют будущих результатов.</footer></body></html>'
+ html=f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}">{alternates(slug)}{structured_data(url,title,desc,"ru","AboutPage" if slug=="about" else "WebPage")}<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">GOLDEN <span>KEF</span></a><nav aria-label="Навигация">{links}</nav>{language_links(slug,"ru")}</header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241" fetchpriority="high" decoding="async"><span class="eyebrow">GOLDEN KEF / LUCKY SPACE</span><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="/methodology/">Как получены данные</a></div></section><section class="grid">{cards}</section>{stats if slug in ("statistics","records","distribution") else ""}{archive_html if slug=="history" else ""}<section class="card"><h2>Другие материалы</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · Независимый информационный ресурс. 18+. Исторические данные не гарантируют будущих результатов.</footer></body></html>'
  folder=out/slug
  folder.mkdir(exist_ok=True)
  tmp=folder/"index.html.tmp"
@@ -179,7 +196,7 @@ for lang, translations in TRANSLATIONS.items():
         links="".join(f'<a href="{local_path(lang,k)}"'+(' aria-current="page"' if k==slug else "")+f'>{escape(item[2])}</a>' for k,item in translations.items())
         cards="".join(f'<article class="card"><h2>{escape(h)}</h2><p>{escape(p)}</p></article>' for h,p in sections)
         extra=(f'<section class="card"><p>{escape(notice)}</p><a href="{local_path("ru",slug)}" lang="ru" hreflang="ru">{escape(source_label)}</a></section>' if slug in ("statistics","history","records","distribution") else "")
-        html=f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}">{alternates(slug)}<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="{local_path(lang,"about")}">GOLDEN <span>KEF</span></a><nav aria-label="{nav_label}">{links}</nav>{language_links(slug,lang)}</header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241" fetchpriority="high" decoding="async"><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="{local_path(lang,"methodology")}">{method}</a></div></section><section class="grid">{cards}</section>{extra}<section class="card"><h2>{other}</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · {footer}</footer></body></html>'
+        html=f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}">{alternates(slug)}{structured_data(url,title,desc,lang,"AboutPage" if slug=="about" else "WebPage")}<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="{local_path(lang,"about")}">GOLDEN <span>KEF</span></a><nav aria-label="{nav_label}">{links}</nav>{language_links(slug,lang)}</header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241" fetchpriority="high" decoding="async"><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="{local_path(lang,"methodology")}">{method}</a></div></section><section class="grid">{cards}</section>{extra}<section class="card"><h2>{other}</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · {footer}</footer></body></html>'
         folder=out/lang/slug
         folder.mkdir(parents=True,exist_ok=True)
         tmp=folder/"index.html.tmp"
@@ -237,6 +254,7 @@ body{display:grid;align-items:center}.entry{overflow:hidden;border-radius:24px;b
 </article></main>
 <script>document.getElementById('getSignal').onclick=function(){this.hidden=true;this.setAttribute('aria-expanded','true');document.getElementById('paths').hidden=false;document.querySelector('.signup').focus()}</script></body></html>"""
 tmp=out/"index.html.tmp"
+landing=landing.replace("</head>", structured_data(base+"/", "GOLDEN KEF — статистика и история Lucky Jet", "История коэффициентов Lucky Jet, распределение, статистика завершённых раундов и ограничения расчётной модели GOLDEN KEF.", "ru")+"</head>", 1)
 tmp.write_text(landing,encoding="utf-8")
 tmp.replace(out/"index.html")
 
