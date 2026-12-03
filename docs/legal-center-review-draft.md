@@ -1,6 +1,11 @@
 # GOLDEN KEF Legal Center — review draft / НЕ ПУБЛИКОВАТЬ
 Version 2026-12-03. Internal review only. No production integration. Each language below contains the proposed seven sections. These are drafting bases, not approved terms or a legal opinion. Do not treat translations as legally equivalent until reviewed.
 
+## Proposed operator details — internal, unverified
+User-supplied contractual counterparty: LLC «Transtrade», registration number 310961-3301-LLC, Kyrgyz Republic, Bishkek, Leninsky District, 66 Kalyk Akiev Street.
+The project contact reports that the service agreement assigns all service responsibilities to this company. The signed agreement, scope of authority, corporate authorization, actual operation and data-controller role have not been inspected or independently verified. These are candidate details for the five language versions, not a public attribution. Retain all operator/controller placeholders until verified. A service agreement does not by itself transfer statutory liability, prove licensing or establish who actually determines processing purposes and means.
+Outstanding: authorized legal/privacy contact, operative contract provisions, actual operator/controller roles, approval of final terms by the company and jurisdiction-specific compliance review.
+
 ## Release gates (internal, not public)
 - Identify actual operator/controller (legal name, status, registered/contact address, jurisdiction), real privacy contact reachable even from blocked regions, and representative/DPO if required.
 - Verify contracts, partner legal entity and destination domains, compensation mechanism, licenses and advertising restrictions in each served jurisdiction. Suspend commercial referrals and deposit-linked access pending legal clearance. GeoIP restrictions alone are insufficient.
