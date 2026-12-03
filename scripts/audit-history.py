@@ -96,6 +96,7 @@ def audit_simulation(snapshot):
     return {
         "status": "not_independently_verified",
         "predictive_accuracy_verified": False,
+        "obsolete_profit_field_present": "model_profit_cents" in sim,
         "visible_history_rows": visible,
         "settled_counter": settled if type(settled) is int else None,
         "visible_cycles": visible_cycles,
@@ -103,7 +104,7 @@ def audit_simulation(snapshot):
         "history_reset_counter": resets if type(resets) is int else None,
         "history_shorter_than_settled_counter": (
             visible < settled if visible is not None and type(settled) is int else None),
-        "limitations": ["Current repository source seeds model profit with 18400000 cents.",
+        "limitations": ["Old snapshots may contain an obsolete seeded profit field; the updated publisher removes it.",
                         "History is capped and can be trimmed after losing cycles.",
                         "Snapshot is not an immutable or independent evaluation.",
                         "No real earnings or forecast accuracy can be inferred."],
