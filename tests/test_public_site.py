@@ -245,5 +245,27 @@ class PublicSiteTests(unittest.TestCase):
             subprocess.run([sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)],
                            check=True, capture_output=True, text=True)
 
+    def test_final_release_links_and_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            command = [sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)]
+            home = out / "index.html"
+            html = home.read_text(encoding="utf-8")
+            home.write_text(html.replace("</main>", '<a href="/nonexistent/">Broken</a></main>', 1),
+                            encoding="utf-8")
+            failed = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("Missing local target", failed.stderr)
+            home.write_text(html, encoding="utf-8")
+            failed = subprocess.run(command + ["--assets"], capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("Missing local target", failed.stderr)
+            import shutil
+            for asset in ("assets/golden-kef.webp", "assets/stages/welcome.webp"):
+                target = out / asset
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / asset, target)
+            subprocess.run(command + ["--assets"], check=True, capture_output=True, text=True)
+
 if __name__ == "__main__":
     unittest.main()
