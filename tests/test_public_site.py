@@ -215,5 +215,21 @@ class PublicSiteTests(unittest.TestCase):
             self.assertEqual(len(list((state / "releases").iterdir())), 2)
 
 
+    def test_editorial_content_and_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            for slug in (*SLUGS[1:], *LOCALIZED):
+                with self.subTest(slug=slug):
+                    html = (out / slug / "index.html").read_text(encoding="utf-8")
+                    self.assertEqual(html.count('class="card editorial"'), 1)
+            for prefix in ("", "uk/", "en/"):
+                stats = (out / (prefix + "statistics") / "index.html").read_text(encoding="utf-8")
+                self.assertIn("https://www.itl.nist.gov/div898/handbook/eda/section3/eda351.htm", stats)
+                about = (out / (prefix + "about") / "index.html").read_text(encoding="utf-8")
+                self.assertIn("https://www.who.int/news-room/fact-sheets/detail/gambling", about)
+            self.assertIn("Как пользоваться открытыми материалами", (out / "index.html").read_text(encoding="utf-8"))
+            subprocess.run([sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)],
+                           check=True, capture_output=True, text=True)
+
 if __name__ == "__main__":
     unittest.main()
