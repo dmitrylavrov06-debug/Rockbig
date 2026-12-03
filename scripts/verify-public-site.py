@@ -9,6 +9,8 @@ from xml.etree import ElementTree
 
 BASE = "https://goldenkef.xyz"
 NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+MAX_PUBLIC_HTML_BYTES = 64 * 1024
+MAX_CSS_BYTES = 8 * 1024
 REQUIRED = {"", "statistics", "history", "records", "distribution",
             "methodology", "model-accuracy", "mean-median", "sample-quality", "randomness", "faq", "about"}
 
@@ -23,6 +25,8 @@ class Page(HTMLParser):
         self.titles = []
         self.in_title = False
         self.links = set()
+        self.images = []
+        self.external_scripts = []
         self.feed(filename.read_text(encoding="utf-8"))
 
     def handle_starttag(self, tag, attrs):
@@ -37,6 +41,10 @@ class Page(HTMLParser):
             self.robots.append(a.get("content", ""))
         elif tag == "meta" and a.get("name") == "description":
             self.descriptions.append(a.get("content", ""))
+        elif tag == "img":
+            self.images.append(a)
+        elif tag == "script" and a.get("src"):
+            self.external_scripts.append(a["src"])
         elif tag == "a":
             self.links.add(a.get("href", ""))
 
@@ -64,7 +72,17 @@ def verify(root):
             raise ValueError(f"Unexpected sitemap path: {path}")
         if url != BASE + ("/" + slug + "/" if slug else "/"):
             raise ValueError(f"Noncanonical sitemap URL: {url}")
-        page = Page(root / slug / "index.html")
+        filename = root / slug / "index.html"
+        if filename.stat().st_size > MAX_PUBLIC_HTML_BYTES:
+            raise ValueError(f"Public HTML exceeds size budget: {url}")
+        page = Page(filename)
+        if page.external_scripts:
+            raise ValueError(f"Unexpected external scripts on public page: {url}")
+        for img in page.images:
+            if "alt" not in img:
+                raise ValueError(f"Image missing alt attribute: {url}")
+            if img.get("fetchpriority") == "high" and img.get("loading") == "lazy":
+                raise ValueError(f"Critical image is lazy-loaded: {url}")
         if page.canonical != [url] or page.h1 != 1:
             raise ValueError(f"Canonical or H1 mismatch: {url}")
         if not any(page.titles) or len(page.descriptions) != 1 or not page.descriptions[0]:
@@ -89,7 +107,9 @@ def verify(root):
         raise ValueError("Missing sitemap declaration in robots.txt")
     if not (root / "style.css").is_file():
         raise ValueError("Missing stylesheet")
-    print(f"Verified {len(pages)} public URLs, metadata, navigation, and app noindex.")
+    if (root / "style.css").stat().st_size > MAX_CSS_BYTES:
+        raise ValueError("Public CSS exceeds size budget")
+    print(f"Verified {len(pages)} public URLs, metadata, navigation, app noindex, and static size budgets.")
 
 
 if __name__ == "__main__":
