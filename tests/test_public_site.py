@@ -231,5 +231,19 @@ class PublicSiteTests(unittest.TestCase):
             subprocess.run([sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)],
                            check=True, capture_output=True, text=True)
 
+    def test_learning_lab_only_on_intended_articles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            for slug in (*SLUGS, *LOCALIZED):
+                with self.subTest(slug=slug):
+                    html = (out / slug / "index.html").read_text(encoding="utf-8")
+                    expected = int(slug.split("/")[-1] in ("statistics", "mean-median", "distribution"))
+                    self.assertEqual(html.count('id="learning-lab"'), expected)
+                    if expected:
+                        self.assertIn('<input id="learning-last" type="range"', html)
+                        self.assertIn('data-median>2<', html)
+            subprocess.run([sys.executable, str(ROOT / "scripts/verify-public-site.py"), str(out)],
+                           check=True, capture_output=True, text=True)
+
 if __name__ == "__main__":
     unittest.main()
