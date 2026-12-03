@@ -855,3 +855,445 @@ LOCALIZED_HOME = {
         "Hesaplanan sinyallerin tahmin doğruluğu bağımsız olarak doğrulanmamıştır. Sanal bakiyeler gelir değildir."
     ]
 }
+
+# Explicit public-language allowlist; historical translations are retained in source only.
+ACTIVE_PUBLIC_LANGUAGES = ("ru", "hi", "pt-br")
+RETIRED_PUBLIC_LANGUAGES = ("uk", "en", "es", "de", "fr", "it", "pl", "tr")
+TRANSLATIONS["hi"] = {
+    "methodology": [
+        "ऐतिहासिक आँकड़ों की कार्यपद्धति | GOLDEN KEF",
+        "स्रोत, अवलोकन का समय और नमूने की सीमाएँ।",
+        "ऐतिहासिक आँकड़ों की कार्यपद्धति",
+        "प्रकाशित आँकड़े दर्ज किए गए पिछले परिणामों का वर्णन करते हैं, भविष्य का नहीं।",
+        [
+            [
+                "डेटा का स्रोत",
+                "संग्रहकर्ता की luckyjet_real पहचान स्वतंत्र सत्यापन का प्रमाण नहीं है।"
+            ],
+            [
+                "नमूना और समय",
+                "वितरण में अधिकतम 100 हालिया अवलोकन शामिल होते हैं। संचयी औसत अलग नमूने पर आधारित है। दर्ज समय UTC में है और खेल के समय से भिन्न हो सकता है।"
+            ]
+        ]
+    ],
+    "model-accuracy": [
+        "Lucky Jet संकेत: सटीकता और सीमाएँ | GOLDEN KEF",
+        "गणना किए गए संकेतों और पिछले परिणामों की सीमाएँ।",
+        "Lucky Jet संकेतों की सटीकता",
+        "संकेत गणना से प्राप्त मान है, पहले से ज्ञात परिणाम नहीं। स्वतंत्र रूप से इसकी भविष्यवाणी की सटीकता सिद्ध नहीं हुई है।",
+        [
+            [
+                "मॉडल की जाँच",
+                "जाँच के नियम पहले तय करने और सफल तथा असफल सभी अनुमानों को दर्ज करने की आवश्यकता है।"
+            ],
+            [
+                "स्वतंत्र नमूना",
+                "मॉडल बनाने में उपयोग किए गए डेटा से स्वतंत्र पुष्टि नहीं होती।"
+            ]
+        ]
+    ],
+    "faq": [
+        "अक्सर पूछे जाने वाले प्रश्न | GOLDEN KEF",
+        "सेवा, ऐतिहासिक डेटा, व्यावसायिक संबंध और जोखिम।",
+        "अक्सर पूछे जाने वाले प्रश्न",
+        "GOLDEN KEF खेल या 1win की आधिकारिक वेबसाइट नहीं है।",
+        [
+            [
+                "क्या संकेत जीत की गारंटी देते हैं?",
+                "नहीं। पिछले परिणामों से अगला परिणाम विश्वसनीय रूप से ज्ञात नहीं होता।"
+            ],
+            [
+                "क्या व्यावसायिक संबंध है?",
+                "मौजूदा सेवा में 1win से संबद्ध व्यावसायिक व्यवस्था है। यह मॉडल की सटीकता का प्रमाण नहीं है।"
+            ]
+        ]
+    ],
+    "about": [
+        "GOLDEN KEF के बारे में | GOLDEN KEF",
+        "परियोजना के उद्देश्य, व्यावसायिक संदर्भ और सीमाएँ।",
+        "परियोजना के बारे में",
+        "यह सामग्री पिछले अवलोकनों और उनकी व्याख्या के बारे में है।",
+        [
+            [
+                "आधिकारिक संबंध",
+                "GOLDEN KEF खेल या 1win की आधिकारिक सेवा नहीं है। मौजूदा सेवा में 1win से संबद्ध व्यावसायिक व्यवस्था है।"
+            ],
+            [
+                "सीमाएँ",
+                "ऐतिहासिक आँकड़े भविष्यवाणी का प्रमाण नहीं हैं।"
+            ]
+        ]
+    ],
+    "regional-restrictions": [
+        "क्षेत्रीय प्रतिबंध | GOLDEN KEF",
+        "यूक्रेन से वेब पहुँच IP पते के आधार पर सीमित है।",
+        "क्षेत्रीय प्रतिबंध",
+        "GOLDEN KEF के वेब डोमेन उन अनुरोधों को रोकते हैं जिन्हें IP स्थान डेटाबेस यूक्रेन का मानता है।",
+        [
+            [
+                "स्थान की सटीकता",
+                "IP से स्थान का अनुमान गलत हो सकता है। प्रतिबंधों को पार करने का प्रयास न करें।"
+            ],
+            [
+                "उपलब्धता और कानून",
+                "किसी दूसरे देश में वेबसाइट उपलब्ध होने का अर्थ यह नहीं है कि जुआ या संबंधित सेवाएँ वहाँ वैध हैं।"
+            ]
+        ]
+    ],
+    "responsible-gaming": [
+        "जुए के जोखिम | GOLDEN KEF",
+        "आर्थिक नुकसान, नियंत्रण खोने के संकेत और सहायता।",
+        "जुए के जोखिम",
+        "जुआ आर्थिक और स्वास्थ्य संबंधी नुकसान पहुँचा सकता है। इसे आय का स्रोत न मानें।",
+        [
+            [
+                "चेतावनी के संकेत",
+                "नुकसान की भरपाई के लिए खेलना, कर्ज लेना, खर्च छिपाना और रुक न पाना चिंता के संकेत हैं।"
+            ],
+            [
+                "सहायता लें",
+                "यदि जुआ रोजमर्रा के जीवन में बाधा डालता है तो खेलना बंद करें और लत के विशेषज्ञ या स्थानीय सहायता सेवा से संपर्क करें।"
+            ]
+        ]
+    ],
+    "disclaimer": [
+        "गणना मॉडल की सीमाएँ | GOLDEN KEF",
+        "संकेत और आभासी शेष भविष्य की जीत का प्रमाण नहीं हैं।",
+        "गणना मॉडल की सीमाएँ",
+        "GOLDEN KEF के संकेत गणना किए गए मान हैं। स्वतंत्र भविष्यवाणी सत्यापन उपलब्ध नहीं है।",
+        [
+            [
+                "आभासी शेष",
+                "सिमुलेशन की राशि वास्तविक धन, आय या लाभ का प्रमाण नहीं है।"
+            ],
+            [
+                "ऐतिहासिक डेटा",
+                "रिकॉर्ड अधूरे या पुराने हो सकते हैं। पिछले गुणक भविष्य के परिणामों की गारंटी नहीं देते।"
+            ]
+        ]
+    ],
+    "statistics": [
+        "गुणकों के आँकड़े | GOLDEN KEF",
+        "औसत, माध्यिका और नमूने का आकार।",
+        "गुणकों के आँकड़े",
+        "आँकड़े पिछले अवलोकनों का वर्णन करते हैं।",
+        [
+            [
+                "औसत",
+                "सभी मानों का योग उनकी संख्या से भाग देने पर औसत मिलता है। अत्यधिक बड़े मान इसे बदल सकते हैं।"
+            ],
+            [
+                "माध्यिका",
+                "क्रमबद्ध नमूने का मध्य मान अत्यधिक मानों से कम प्रभावित होता है।"
+            ]
+        ]
+    ],
+    "history": [
+        "अवलोकनों का इतिहास | GOLDEN KEF",
+        "दर्ज समय, अनुपस्थित रिकॉर्ड और इतिहास की सीमाएँ।",
+        "राउंड का इतिहास",
+        "इतिहास पहले से पूरे हो चुके अवलोकनों का रिकॉर्ड है।",
+        [
+            [
+                "समय",
+                "दर्ज समय वास्तविक घटना के समय से अलग हो सकता है।"
+            ],
+            [
+                "रिकॉर्ड की कमी",
+                "संग्रह रुकने से कुछ रिकॉर्ड छूट सकते हैं।"
+            ]
+        ]
+    ],
+    "records": [
+        "नमूने के अधिकतम मान | GOLDEN KEF",
+        "पिछले सबसे बड़े गुणकों को समझना।",
+        "अधिकतम मान",
+        "अधिकतम किसी विशेष नमूने का सबसे बड़ा मान है।",
+        [
+            [
+                "समयावधि",
+                "दैनिक अधिकतम और पूरे संग्रह का अधिकतम अलग हैं।"
+            ],
+            [
+                "सीमाएँ",
+                "पिछला बड़ा गुणक अगले परिणाम की संभावना तय नहीं करता।"
+            ]
+        ]
+    ],
+    "distribution": [
+        "गुणकों का वितरण | GOLDEN KEF",
+        "आवृत्तियाँ, अंतराल और उनकी व्याख्या।",
+        "गुणकों का वितरण",
+        "वितरण पिछले नमूने में अलग-अलग अंतरालों की आवृत्ति दिखाता है।",
+        [
+            [
+                "आवृत्ति",
+                "100 में से 30 मान एक अंतराल में हों तो आवृत्ति 30% है। यह शिक्षण उदाहरण है, खेल का डेटा नहीं।"
+            ],
+            [
+                "अंतराल",
+                "निचली सीमा शामिल होती है, ऊपरी नहीं; अंतिम अंतराल की ऊपरी सीमा नहीं है।"
+            ]
+        ]
+    ],
+    "mean-median": [
+        "औसत और माध्यिका के उदाहरण | GOLDEN KEF",
+        "औसत और माध्यिका की शिक्षण गणनाएँ।",
+        "औसत और माध्यिका",
+        "ये माप नमूने के अलग-अलग गुणों का वर्णन करते हैं।",
+        [
+            [
+                "औसत",
+                "उदाहरण 1, 1, 2, 3, 18 का योग 25 और औसत 5 है।"
+            ],
+            [
+                "माध्यिका",
+                "मध्य मान 2 है। 18 को 98 करने पर औसत 21 हो जाता है लेकिन माध्यिका 2 रहती है।"
+            ]
+        ]
+    ],
+    "sample-quality": [
+        "ऐतिहासिक नमूने की गुणवत्ता | GOLDEN KEF",
+        "दोहराव, छूटे रिकॉर्ड और समय की कवरेज।",
+        "नमूने की गुणवत्ता",
+        "केवल रिकॉर्ड की संख्या से पूर्णता सिद्ध नहीं होती।",
+        [
+            [
+                "दोहराव",
+                "एक घटना को दोबारा दर्ज करने से स्वतंत्र अवलोकन नहीं बढ़ता।"
+            ],
+            [
+                "कवरेज",
+                "हर घंटे रिकॉर्ड होने से घंटे के भीतर रिकॉर्ड न छूटने का प्रमाण नहीं मिलता।"
+            ]
+        ]
+    ],
+    "randomness": [
+        "यादृच्छिकता और जुआरी की भ्रांति | GOLDEN KEF",
+        "पिछली शृंखला से भविष्यवाणी क्यों सिद्ध नहीं होती।",
+        "यादृच्छिकता और जुआरी की भ्रांति",
+        "स्वतंत्र घटनाओं की शृंखला में भी पैटर्न दिख सकते हैं।",
+        [
+            [
+                "उदाहरण",
+                "स्वतंत्र निष्पक्ष सिक्का उछालने में पाँच बार पट आने के बाद भी चित की संभावना 1/2 है। यह खेल का मॉडल नहीं है।"
+            ],
+            [
+                "भ्रांति",
+                "लगातार कम परिणामों से अगला बड़ा परिणाम अनिवार्य नहीं होता।"
+            ]
+        ]
+    ]
+}
+TRANSLATIONS["pt-br"].update({
+    "statistics": [
+        "Estatísticas de multiplicadores | GOLDEN KEF",
+        "Como interpretar média, mediana e tamanho da amostra.",
+        "Estatísticas de multiplicadores",
+        "Estatísticas descrevem observações passadas, não resultados futuros.",
+        [
+            [
+                "Média",
+                "A soma das observações dividida pela quantidade. Valores extremos podem alterar muito a média."
+            ],
+            [
+                "Mediana",
+                "O centro da amostra ordenada, menos sensível a extremos."
+            ]
+        ]
+    ],
+    "history": [
+        "Histórico de observações | GOLDEN KEF",
+        "Horário, lacunas e limites dos registros.",
+        "Histórico de rodadas",
+        "O histórico descreve observações já concluídas.",
+        [
+            [
+                "Horário",
+                "O momento do registro pode diferir do momento do evento."
+            ],
+            [
+                "Lacunas",
+                "Interrupções da coleta podem deixar registros ausentes."
+            ]
+        ]
+    ],
+    "records": [
+        "Máximos da amostra | GOLDEN KEF",
+        "Como interpretar os maiores valores observados.",
+        "Recordes e máximos",
+        "O máximo é o maior valor de uma amostra específica.",
+        [
+            [
+                "Período",
+                "O máximo diário não equivale ao máximo acumulado."
+            ],
+            [
+                "Limites",
+                "Um valor extremo anterior não determina a probabilidade do próximo resultado."
+            ]
+        ]
+    ],
+    "distribution": [
+        "Distribuição dos multiplicadores | GOLDEN KEF",
+        "Frequências, intervalos e limites de interpretação.",
+        "Distribuição de multiplicadores",
+        "A distribuição descreve as frequências em uma amostra passada.",
+        [
+            [
+                "Frequências",
+                "Se 30 de 100 valores estão num intervalo, a frequência observada é 30%. Exemplo didático, não dados do jogo."
+            ],
+            [
+                "Intervalos",
+                "O limite inferior é incluído e o superior excluído; a última faixa não tem limite superior."
+            ]
+        ]
+    ],
+    "mean-median": [
+        "Média e mediana: exemplos | GOLDEN KEF",
+        "Exemplos didáticos de média e mediana.",
+        "Média e mediana",
+        "As duas medidas descrevem aspectos diferentes de uma amostra.",
+        [
+            [
+                "Média",
+                "Na amostra ilustrativa 1, 1, 2, 3, 18, a soma é 25 e a média é 5."
+            ],
+            [
+                "Mediana",
+                "O valor central é 2. Trocar 18 por 98 eleva a média a 21, mas a mediana continua 2."
+            ]
+        ]
+    ],
+    "sample-quality": [
+        "Qualidade da amostra histórica | GOLDEN KEF",
+        "Duplicatas, lacunas e cobertura temporal.",
+        "Qualidade da amostra",
+        "A quantidade de registros não comprova a completude.",
+        [
+            [
+                "Duplicatas",
+                "Repetir o mesmo evento não adiciona observações independentes."
+            ],
+            [
+                "Cobertura",
+                "Registros em todas as horas não excluem lacunas dentro delas."
+            ]
+        ]
+    ],
+    "randomness": [
+        "Aleatoriedade e falácia do jogador | GOLDEN KEF",
+        "Por que sequências anteriores não comprovam previsibilidade.",
+        "Aleatoriedade e falácia do jogador",
+        "Uma sequência pode parecer regular sem que seus elementos sejam dependentes.",
+        [
+            [
+                "Exemplo",
+                "Em lançamentos independentes de moeda justa, a chance de cara continua 1/2 após cinco coroas. Não é um modelo do jogo."
+            ],
+            [
+                "Falácia",
+                "Uma série de resultados baixos não demonstra que o próximo será alto."
+            ]
+        ]
+    ]
+})
+for _slug, _entry in {
+    "methodology": [
+        "सत्यापन",
+        "अधूरे या पुराने डेटा से भविष्यवाणी की सटीकता साबित नहीं होती। अनुमान को परिणाम से पहले दर्ज करना और सभी परिणामों को शामिल करना आवश्यक है।"
+    ],
+    "model-accuracy": [
+        "सिमुलेशन",
+        "आभासी राशि वास्तविक कमाई नहीं है। पिछले गुणक अगले परिणाम की गारंटी नहीं देते।"
+    ],
+    "faq": [
+        "क्या नुकसान हो सकता है?",
+        "हाँ। जुए से आर्थिक नुकसान हो सकता है। इस भाषा संस्करण में पंजीकरण उपलब्ध नहीं है।"
+    ],
+    "about": [
+        "उद्देश्य",
+        "यह जानकारी दाँव लगाने की सलाह नहीं है। सेवा की उपलब्धता स्थानीय कानूनी अनुमति का प्रमाण नहीं है।"
+    ],
+    "regional-restrictions": [
+        "Telegram",
+        "वेबसाइट की रोक से Telegram बॉट की रोक सिद्ध नहीं होती।"
+    ],
+    "responsible-gaming": [
+        "आवश्यक खर्च",
+        "जरूरी खर्चों के लिए रखे पैसे से दाँव न लगाएँ।"
+    ],
+    "disclaimer": [
+        "उपयोग",
+        "यह सामग्री दाँव लगाने की सलाह नहीं है।"
+    ],
+    "statistics": [
+        "नमूना",
+        "अलग समयावधियों की तुलना में रिकॉर्ड की संख्या और पूर्णता देखें।"
+    ],
+    "history": [
+        "अभिलेख",
+        "रिपोर्ट न होने से घटनाएँ न होने का प्रमाण नहीं मिलता।"
+    ],
+    "records": [
+        "तुलना",
+        "तुलना से पहले अवधि और डेटा की पूर्णता जाँचें।"
+    ],
+    "distribution": [
+        "सीमाएँ",
+        "पिछली आवृत्ति अगले परिणाम की गारंटी नहीं है।"
+    ],
+    "mean-median": [
+        "व्याख्या",
+        "ये शिक्षण उदाहरण हैं, खेल के रिकॉर्ड या भविष्यवाणी नहीं।"
+    ],
+    "sample-quality": [
+        "सत्यापन",
+        "अभिलेख Kyiv की तारीख और गुणवत्ता फिल्टर उपयोग करता है। स्वतंत्र संदर्भ के बिना पूर्णता ज्ञात नहीं है।"
+    ],
+    "randomness": [
+        "प्रमाण",
+        "निर्भरता साबित करने के लिए स्वतंत्र प्रमाण चाहिए, केवल दिखाई देने वाला पैटर्न नहीं।"
+    ]
+}.items():
+    EDITORIAL.setdefault(_slug, {})["hi"] = _entry
+for _slug, _entry in {
+    "statistics": [
+        "Amostra",
+        "Compare períodos com atenção à quantidade de registros e à cobertura da coleta."
+    ],
+    "history": [
+        "Arquivo",
+        "A ausência de relatório não prova ausência de eventos."
+    ],
+    "records": [
+        "Comparação",
+        "Verifique o período e a cobertura antes de comparar máximos."
+    ],
+    "distribution": [
+        "Limites",
+        "Uma frequência histórica não garante um resultado futuro."
+    ],
+    "mean-median": [
+        "Interpretação",
+        "Esses números são exemplos didáticos, não dados do jogo nem previsões."
+    ],
+    "sample-quality": [
+        "Verificação",
+        "O arquivo usa datas de Kyiv e filtros de qualidade; sem referência independente não se sabe a proporção de eventos coletados."
+    ],
+    "randomness": [
+        "Evidência",
+        "Uma dependência real exige evidências independentes, não apenas padrões visuais."
+    ]
+}.items():
+    EDITORIAL.setdefault(_slug, {})["pt-br"] = _entry
+LABELS["hi"] = "हिन्दी"
+UI["hi"] = ("नेविगेशन", "भाषा", "कार्यपद्धति", "अन्य सामग्री", "सूचनात्मक सामग्री। जुए से नुकसान हो सकता है।", "मौजूदा आँकड़े और तारीखवार रिपोर्ट रूसी स्रोत में हैं।", "डेटा का स्रोत देखें")
+LOCALIZED_HOME["hi"] = ("GOLDEN KEF — सेवा की जानकारी", "Lucky Jet के ऐतिहासिक आँकड़े, मॉडल की सीमाएँ और जुए के जोखिम।", "पंजीकरण", "इस भाषा संस्करण में पंजीकरण अभी उपलब्ध नहीं है।", "सूचना और सामग्री", "संकेतों की सटीकता स्वतंत्र रूप से सिद्ध नहीं हुई है। आभासी शेष वास्तविक आय नहीं है।")
+LANGS = ACTIVE_PUBLIC_LANGUAGES
+LABELS = {lang: LABELS[lang] for lang in LANGS}
+TRANSLATIONS = {lang: TRANSLATIONS[lang] for lang in LANGS if lang != "ru"}
+UI = {lang: UI[lang] for lang in TRANSLATIONS}
+LOCALIZED_HOME = {lang: LOCALIZED_HOME[lang] for lang in TRANSLATIONS}
