@@ -8,6 +8,11 @@ LABELS = {
     "en": ("Statistics learning lab", "Change the last value in the illustrative sample: 1, 1, 2, 3 and your selected number. These are invented numbers, not game results or a forecast.", "Last value", "Mean", "Median", "Sample size", "Distribution by interval", "Observation count", "Share", "Enable JavaScript for interaction; the initial calculation is shown below.", "Reset"),
 }
 
+LABELS.update({
+    "hi": ("सांख्यिकी का अभ्यास", "उदाहरण नमूने 1, 1, 2, 3 और चुनी हुई संख्या का अंतिम मान बदलें। ये काल्पनिक संख्याएँ हैं, खेल के परिणाम या भविष्यवाणी नहीं।", "अंतिम मान", "औसत", "माध्यिका", "नमूने का आकार", "अंतरालों के अनुसार वितरण", "अवलोकनों की संख्या", "हिस्सा", "इंटरैक्टिव उदाहरण के लिए JavaScript चालू करें। नीचे प्रारंभिक गणना है।", "रीसेट करें"),
+    "pt-br": ("Laboratório de estatística", "Altere o último valor da amostra ilustrativa: 1, 1, 2, 3 e o número escolhido. São números fictícios, não resultados do jogo nem uma previsão.", "Último valor", "Média", "Mediana", "Tamanho da amostra", "Distribuição por intervalo", "Número de observações", "Proporção", "Ative o JavaScript para interagir; o cálculo inicial está abaixo.", "Redefinir"),
+})
+
 CSS = """
 .learning{margin:24px 0}.learning-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.learning input{accent-color:#eac780;flex:1;min-width:100px;min-height:44px}.learning button{font:inherit;min-height:44px;padding:6px 14px;background:#352454;color:#f1e8ff;border:1px solid #9275c5;border-radius:10px}.learning button:focus-visible,.learning input:focus-visible{outline:3px solid #ffdc91;outline-offset:3px}.learning-metrics{display:flex;gap:16px;flex-wrap:wrap}.learning-metrics div{flex:1;min-width:90px}.learning-metrics dt{font-size:.85rem}.learning-metrics dd{margin:0;font-size:1.6rem;color:#ffe4a0}.learning table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.learning th,.learning td{padding:8px 4px;text-align:left;border-bottom:1px solid #554576}.learning meter{width:100%;height:1rem;display:block}.learning output{font-weight:bold}
 """
