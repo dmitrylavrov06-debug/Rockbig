@@ -10,6 +10,10 @@ on:
       - 'tests/test_public_site.py'
       - 'tests/test_seo_report.py'
       - 'scripts/seo-report.py'
+      - 'scripts/publish-round-view.py'
+      - 'scripts/audit-history.py'
+      - 'tests/test_history_audit.py'
+      - 'tests/test_obsolete_profit.py'
       - 'index.html'
       - '.github/workflows/public-seo.yml'
   workflow_dispatch:
@@ -25,11 +29,13 @@ jobs:
           persist-credentials: false
       - name: Syntax and offline fixture tests
         run: |
-          python3 -m py_compile scripts/build-public-site.py scripts/public_history.py scripts/verify-public-site.py scripts/seo-report.py
+          python3 -m py_compile scripts/build-public-site.py scripts/public_history.py scripts/verify-public-site.py scripts/seo-report.py scripts/publish-round-view.py scripts/audit-history.py
           bash -n scripts/preview-public-site.sh
           bash -n scripts/check-public-deployment.sh
           python3 -m unittest discover -s tests -p test_public_site.py -v
           python3 -m unittest discover -s tests -p test_seo_report.py -v
+          python3 -m unittest discover -s tests -p test_history_audit.py -v
+          python3 -m unittest discover -s tests -p test_obsolete_profit.py -v
       - name: Build and verify isolated preview
         run: |
           unset GOLDENKEF_HISTORY_DB GOLDENKEF_ARCHIVE_DAYS
