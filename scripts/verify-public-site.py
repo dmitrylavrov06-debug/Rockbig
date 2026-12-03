@@ -20,6 +20,9 @@ REQUIRED = {"", "statistics", "history", "records", "distribution",
 LOCALE_ARTICLES = {"uk": REQUIRED - {""}, "en": REQUIRED - {""},
                    "pt-br": {"methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"},
                    "es": {"methodology", "model-accuracy", "faq", "about", "regional-restrictions", "responsible-gaming", "disclaimer"}}
+SAFETY_ONLY_LANGS = ("de", "fr", "it", "pl", "tr")
+SAFETY_SLUGS = {"regional-restrictions", "responsible-gaming", "disclaimer"}
+LOCALE_ARTICLES.update({lang: SAFETY_SLUGS.copy() for lang in SAFETY_ONLY_LANGS})
 LOCALIZED = {lang+"/"+slug for lang, articles in LOCALE_ARTICLES.items() for slug in articles}
 
 
@@ -196,8 +199,14 @@ def verify(root, *, assets=False):
                     raise ValueError(f"Missing language switch link: {slug}")
         elif page.alternates:
             raise ValueError(f"Unexpected hreflang on untranslated page: {slug}")
-    for lang in LOCALE_ARTICLES:
-        if "/" + lang + "/about/" not in pages[""].links:
+        if lang in SAFETY_ONLY_LANGS:
+            for href in page.links:
+                parsed = urlsplit(href)
+                if parsed.path.startswith("/app/") or parsed.path.startswith("/api/") or parsed.netloc.lower() in {"t.me", "telegram.me"}:
+                    raise ValueError(f"Unexpected commercial entry link: {slug}")
+    for lang, articles in LOCALE_ARTICLES.items():
+        entry = "about" if "about" in articles else "regional-restrictions"
+        if "/" + lang + "/" + entry + "/" not in pages[""].links:
             raise ValueError(f"Missing localized entry link: {lang}")
     for slug in ("app", "app/profile"):
         page = Page(root / slug / "index.html")
