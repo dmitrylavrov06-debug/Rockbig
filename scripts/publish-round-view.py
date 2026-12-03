@@ -30,7 +30,6 @@ def weighted_signal(rows, upper):
 
 START_CENTS = 100000
 GOAL_CENTS = 200000
-MODEL_PROFIT_START_CENTS = 18400000
 
 
 def trim_history(sim):
@@ -59,7 +58,6 @@ def close_cycle(sim, at, rid):
     sim["cycles"] = [*sim["cycles"], event]
     sim["completed_cycles"] += 1
     sim["closed_net"] += net
-    sim["model_profit_cents"] += net
     trim_history(sim)
     sim["loss_stake"] = 0
     sim["balance"] = START_CENTS
@@ -75,7 +73,8 @@ def simulate(previous, added, rows, pick, latest, now):
     legacy = old is not None and "history_resets" not in old
     sim.setdefault("cycles", [])
     sim.setdefault("closed_net", 0)
-    sim.setdefault("model_profit_cents", MODEL_PROFIT_START_CENTS)
+    # Remove the obsolete seeded aggregate from legacy snapshots.
+    sim.pop("model_profit_cents", None)
     sim.setdefault("history_resets", 0)
     sim.setdefault("completed_cycles", len(sim["cycles"]))
     if legacy:
@@ -149,7 +148,8 @@ def update(db, previous):
         rows = [[rid, cents / 100], *rows[:9]]
     today = datetime.now(KYIV).date().isoformat()
     if (previous and "best_win" in previous.get("highs", {}) and previous["highs"]["day"]==today and cursor == previous["cursor"] and previous.get("method") == METHOD
-            and "chart_rounds" in previous and "last100" in previous["average"] and "model_profit_cents" in previous.get("simulation", {})):
+            and "chart_rounds" in previous and "last100" in previous["average"] and "model_profit_cents" not in previous.get("simulation", {})
+            and "history_resets" in previous.get("simulation", {})):
         return previous
     pick = weighted_signal(rows, total // count) if rows else None
     chart_rows = [[rid, cents / 100] for rid,cents in db.execute("""
