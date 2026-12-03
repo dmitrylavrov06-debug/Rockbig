@@ -102,10 +102,11 @@ def audit_simulation(snapshot):
         "visible_cycles": visible_cycles,
         "completed_cycle_counter": completed if type(completed) is int else None,
         "history_reset_counter": resets if type(resets) is int else None,
+        "history_policy": ("recent_by_count_v1" if sim.get("history_policy") == "recent_by_count_v1" else "legacy_or_unknown"),
         "history_shorter_than_settled_counter": (
             visible < settled if visible is not None and type(settled) is int else None),
         "limitations": ["Old snapshots may contain an obsolete seeded profit field; the updated publisher removes it.",
-                        "History is capped and can be trimmed after losing cycles.",
+                        "Legacy snapshots could prune history after losing cycles; the new publisher uses outcome-neutral recent-record limits.",
                         "Snapshot is not an immutable or independent evaluation.",
                         "No real earnings or forecast accuracy can be inferred."],
     }
