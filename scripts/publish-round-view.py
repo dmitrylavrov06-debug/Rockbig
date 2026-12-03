@@ -68,7 +68,6 @@ def simulate(previous, added, rows, pick, latest, now):
     sim["cycles"] = sim["cycles"][-CYCLE_VIEW_LIMIT:]
     sim["history"] = sim["history"][:TRADE_VIEW_LIMIT]
     if legacy:
-        trim_history(sim)
         old_rows = previous.get("rounds", [])
         reset = close_cycle(sim, previous["average"]["latest"], old_rows[0][0] if old_rows else None)
         if not reset and not added and sim["pending"]:
