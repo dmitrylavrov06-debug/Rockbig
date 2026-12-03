@@ -1,6 +1,6 @@
 # Public SEO foundation
 
-The public site generator now publishes nine canonical informational URLs, including distribution, methodology, and model limitations. Public pages describe recorded observations; they do not establish predictive accuracy.
+The public site generator now publishes twelve canonical informational URLs, including distribution, methodology, and model limitations. Public pages describe recorded observations; they do not establish predictive accuracy.
 
 ## Review before deployment
 
@@ -62,3 +62,5 @@ After checking those results, review the actual domain server block, effective r
 ## Search Console
 
 Open https://search.google.com/search-console/ and add a Domain property named goldenkef.xyz. Copy the unique DNS TXT value provided by Google into the domain provider's DNS configuration and verify ownership. Keep the verification record. When the actual public sitemap returns HTTP 200 and matches the reviewed release, submit https://goldenkef.xyz/sitemap.xml in Sitemaps. Inspect the homepage and principal informational URLs. Verification, submission, crawling and indexing are separate steps; no indexing is guaranteed.
+
+See [content and measurement plan](seo-content-and-measurement.md) for the informational topic map and private CSV reporting. The local report is not deployed to the public document root.
