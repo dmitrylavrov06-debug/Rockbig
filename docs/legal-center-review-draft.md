@@ -1,12 +1,10 @@
 # GOLDEN KEF Legal Center — review draft / НЕ ПУБЛИКОВАТЬ
 Version 2026-12-03. Internal review only. No production integration. Each language below contains the proposed seven sections. These are drafting bases, not approved terms or a legal opinion. Do not treat translations as legally equivalent until reviewed.
 
-## Proposed operator details — internal, unverified
-Latest user-supplied proposed contractual counterparty: LLC «Gametrade», registration number 319961-3322-LLC, Kyrgyz Republic, Bishkek, Leninsky District, 64 Kalyk Akiev Street. These details are user-supplied and have not been independently verified against the official register.
-The project contact previously reported that the service agreement assigns all service responsibilities to the counterparty; confirm that this statement and agreement actually apply to the newly named entity. The signed agreement, scope of authority, corporate authorization, actual operation and data-controller role have not been inspected or independently verified. These are candidate details for the five language versions, not a public attribution. Retain all operator/controller placeholders until verified. A service agreement does not by itself transfer statutory liability, prove licensing or establish who actually determines processing purposes and means.
-Outstanding: authorized legal/privacy contact, operative contract provisions, actual operator/controller roles, approval of final terms by the company and jurisdiction-specific compliance review.
-
-Proposed shared legal/privacy mailbox (project contact accepted the proposed address): legal@goldenkef.xyz. Not yet provisioned or tested; company approval and access by authorized staff are outstanding. Do not publish as an active contact until inbound mail, responses and the rights-request procedure are verified. Keep public-contact placeholders until then.
+## Proposed company name — internal, unverified
+User-supplied name: LLC «Gametrade». At the project contact's request, omit previously supplied registration number, address and other unverified identifiers from this draft. The name alone is not verified evidence of corporate existence, contractual authority, operation or data-controller status. Do not publicly attribute the service to this entity until those facts are established. Retain public operator/controller placeholders. Required identity and contact disclosures remain subject to legal review; omission is not a substitute for verification.
+The project contact previously described a comprehensive service agreement; neither that agreement nor its application to this entity has been verified. A service agreement does not itself transfer statutory liability or prove licensing.
+No dedicated legal mailbox is currently planned. Do not publish an untested email address. A functioning, authorized contact channel for legal and privacy requests remains a release requirement.
 
 ## Release gates (internal, not public)
 - Identify actual operator/controller (legal name, status, registered/contact address, jurisdiction), real privacy contact reachable even from blocked regions, and representative/DPO if required.
