@@ -132,5 +132,27 @@ class PublicSiteTests(unittest.TestCase):
             self.assertNotIn(BASE + "/" + slug + "/", (out / "sitemap.xml").read_text())
 
 
+    def test_static_performance_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.build(tmp, None)
+            verifier = ROOT / "scripts/verify-public-site.py"
+            command = [sys.executable, str(verifier), str(out)]
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            css = out / "style.css"
+            original = css.read_text(encoding="utf-8")
+            self.assertNotIn("spaceDrift", original)
+            css.write_text(" " * (8 * 1024 + 1), encoding="utf-8")
+            failed = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("CSS exceeds size budget", failed.stderr)
+            css.write_text(original, encoding="utf-8")
+            home = out / "index.html"
+            home.write_text(home.read_text(encoding="utf-8").replace(
+                "</head>", '<script src="https://example.invalid/external.js"></script></head>', 1),
+                encoding="utf-8")
+            failed = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("Unexpected external scripts", failed.stderr)
+
 if __name__ == "__main__":
     unittest.main()
