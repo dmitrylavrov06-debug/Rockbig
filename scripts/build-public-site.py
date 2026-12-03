@@ -120,7 +120,7 @@ def editorial_content(slug, lang):
     if slug not in EDITORIAL:
         return ""
     title, body = EDITORIAL[slug][lang]
-    source_heading = {"ru":"Источники и дополнительное чтение", "uk":"Джерела та додаткове читання", "en":"Sources and further reading"}[lang]
+    source_heading = {"ru":"Источники и дополнительное чтение", "uk":"Джерела та додаткове читання", "en":"Sources and further reading", "pt-br":"Fontes e leituras adicionais", "es":"Fuentes y lecturas adicionales"}[lang]
     references = REFERENCES.get(slug, ())
     sources = "".join(f'<li><a href="{escape(url, quote=True)}">{escape(label)}</a></li>' for label, url in references)
     extra = f'<h3>{source_heading}</h3><ul>{sources}</ul>' if sources else ""
@@ -174,20 +174,22 @@ for day, report in reports.items():
 archive_html=archive_links(reports)
 
 # Only equivalent informational articles receive hreflang.
-translated_slugs=set(TRANSLATIONS["uk"])
-assert translated_slugs == set(TRANSLATIONS["en"])
+translated_slugs=set().union(*(set(items) for items in TRANSLATIONS.values()))
 assert translated_slugs <= pages.keys()
+assert set(LANGS) == {"ru", *TRANSLATIONS}
+def article_languages(slug):
+    return [code for code in LANGS if code == "ru" or slug in TRANSLATIONS[code]]
 def local_path(lang, slug):
     return ("/" if lang=="ru" else "/"+lang+"/")+slug+"/"
 def alternates(slug):
     if slug not in translated_slugs:
         return ""
-    return "".join(f'<link rel="alternate" hreflang="{lang}" href="{base+local_path(lang,slug)}">' for lang in LANGS)
+    return "".join(f'<link rel="alternate" hreflang="{lang}" href="{base+local_path(lang,slug)}">' for lang in article_languages(slug))
 def language_links(slug, lang):
     if slug not in translated_slugs:
         return ""
     label="Язык" if lang=="ru" else UI[lang][1]
-    links="".join(f'<a href="{local_path(code,slug)}" lang="{code}" hreflang="{code}"'+(' aria-current="page"' if code==lang else "")+f'>{LABELS[code]}</a>' for code in LANGS)
+    links="".join(f'<a href="{local_path(code,slug)}" lang="{code}" hreflang="{code}"'+(' aria-current="page"' if code==lang else "")+f'>{LABELS[code]}</a>' for code in article_languages(slug))
     return f'<nav aria-label="{label}">{links}</nav>'
 
 for slug,(title,desc,h1,intro,sections) in pages.items():
@@ -251,7 +253,7 @@ body{display:grid;align-items:center}.entry{overflow:hidden;border-radius:24px;b
 <article class="guide" aria-label="История, статистика и ограничения">
 <h2>Статистика и история Lucky Jet</h2>
 <p>GOLDEN KEF — независимый ресурс. Исторические коэффициенты не позволяют надёжно предсказать следующий раунд. Расчётная модель не имеет подтверждённой прогнозной эффективности. 18+. Азартные игры могут привести к потере денег.</p>
-<nav aria-label="Языки информационных материалов"><a href="/uk/about/" lang="uk" hreflang="uk">Українська</a> · <a href="/en/about/" lang="en" hreflang="en">English</a></nav>
+<nav aria-label="Языки информационных материалов"><a href="/uk/about/" lang="uk" hreflang="uk">Українська</a> · <a href="/en/about/" lang="en" hreflang="en">English</a> · <a href="/pt-br/about/" lang="pt-br">Português (Brasil)</a> · <a href="/es/about/" lang="es">Español</a></nav>
 <nav aria-label="Информационные разделы"><ul><li><a href="/statistics/">Статистика коэффициентов</a></li><li><a href="/history/">История наблюдений</a></li><li><a href="/records/">Рекорды выборки</a></li><li><a href="/distribution/">Распределение коэффициентов</a></li><li><a href="/methodology/">Методология и источник данных</a></li><li><a href="/model-accuracy/">Сигналы Lucky Jet: точность и ограничения</a></li><li><a href="/mean-median/">Примеры среднего и медианы</a></li><li><a href="/sample-quality/">Качество выборки</a></li><li><a href="/randomness/">Случайность и ошибка игрока</a></li><li><a href="/faq/">Частые вопросы</a></li><li><a href="/about/">О проекте</a></li></ul></nav>
 <h2>Как пользоваться открытыми материалами</h2>
 <p>Начните с <a href="/methodology/">методологии</a>: она объясняет, откуда берутся записи и почему источник пока не подтверждён независимой проверкой. В <a href="/sample-quality/">разделе о качестве выборки</a> разобраны пропуски и дубликаты, а <a href="/mean-median/">примеры среднего и медианы</a> помогают отличить типичное значение от редкого максимума.</p>
