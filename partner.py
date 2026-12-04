@@ -92,6 +92,17 @@ def bot_menu_matches(key,value):
     # Existing keyboards using the original labels remain functional.
     return value in (BOT_COPY[key][1],bot_text(key))
 
+
+def render_bot_stage_copy(text):
+    # Called only after stage selection; original queued notices and action IDs
+    # stay unchanged. Payment amounts and risk warnings remain in the source.
+    keys=("welcome_title","welcome_info","registered_title","registered_info",
+          "deposit_title","deposit_complete","access_title")
+    replacements={BOT_COPY[k][1]:bot_text(k) for k in keys}
+    pattern=re.compile("|".join(re.escape(v) for v in sorted(replacements,key=len,reverse=True)))
+    return pattern.sub(lambda m: replacements[m.group(0)],text)
+
+
 def postback_token(event):
     key = Path("/var/lib/luckyjet-admin/postback.key").read_bytes().strip()
     if not key:
