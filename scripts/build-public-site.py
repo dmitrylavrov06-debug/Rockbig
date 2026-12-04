@@ -6,6 +6,44 @@ import sys
 out=Path(sys.argv[1])
 out.mkdir(parents=True,exist_ok=True)
 base="https://goldenkef.xyz"
+
+# Plain-text overrides stored in the existing application database.
+# The catalog contains defaults only, never credentials or account data.
+import json
+import os
+import sqlite3
+from contextlib import closing
+from html import unescape
+catalog = {}
+overrides = {}
+text_db = Path(os.environ.get("GOLDENKEF_TEXT_DB", "/opt/luckyjet/data.db"))
+if text_db.exists():
+    with closing(sqlite3.connect(text_db.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)) as c:
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_text_override'").fetchone():
+            overrides = dict(c.execute("SELECT key,value FROM site_text_override"))
+
+def editable(key, default, label, locale):
+    catalog[key] = {"default": default, "label": label, "locale": locale}
+    return overrides.get(key, default)
+
+def replace_literal(doc, key, default, label, locale, js=False):
+    value = editable(key, default, label, locale)
+    if js:
+        # JSON string literal; escape HTML script delimiters as well.
+        replacement = json.dumps(value, ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+        return doc.replace("'" + default + "'", replacement)
+    return doc.replace(escape(default), escape(value))
+
+def page_copy(prefix, locale, title, desc, heading, intro, sections):
+    fields = (title, desc, heading, intro)
+    keys = ("title", "description", "heading", "intro")
+    labels = ("SEO: заголовок", "SEO: описание", "Заголовок", "Вступление")
+    values = [editable(prefix+"."+k, v, prefix+" · "+label, locale) for k,v,label in zip(keys,fields,labels)]
+    blocks = [(editable(f"{prefix}.block{i}.heading", h, f"{prefix} · блок {i+1}: заголовок",locale),
+               editable(f"{prefix}.block{i}.body", p, f"{prefix} · блок {i+1}: текст",locale))
+              for i,(h,p) in enumerate(sections)]
+    return (*values, blocks)
+
 pages={
 "":("Golden Kef — история коэффициентов Lucky Jet","Независимый информационный ресурс об исторической статистике Lucky Jet.","История в цифрах", "GOLDEN KEF — независимый информационный проект. Изучайте способы описания прошлых раундов, статистические показатели и ограничения исторических данных.", [("Что можно узнать из истории","История показывает уже завершённые раунды. Она не раскрывает результат следующего раунда."),("Как читать статистику","Среднее, медиана и распределение описывают выборку с разных сторон.")]),
 "statistics":("Статистика Lucky Jet: среднее и медиана","Как интерпретировать исторические коэффициенты и размер выборки.","Статистика коэффициентов","Статистические показатели описывают наблюдения, а не гарантируют будущий результат.",[("Среднее","Сумма наблюдений, делённая на их количество. Редкие большие значения могут сильно менять среднее."),("Медиана","Середина упорядоченной выборки. Она менее чувствительна к отдельным экстремальным значениям."),("Размер выборки","При сравнении периодов важно учитывать количество наблюдений и полноту сбора.")]),
@@ -44,6 +82,7 @@ stats=public_stats()
 for slug,(title,desc,h1,intro,sections) in pages.items():
  if not slug:
   continue
+ title,desc,h1,intro,sections=page_copy("ru."+slug,"ru",title,desc,h1,intro,sections)
  url=base+("/"+slug+"/" if slug else "/")
  links="".join(f'<a href="/{k+"/" if k else ""}"'+(' aria-current="page"' if k==slug else '')+f'>{v}</a>' for k,v in nav)
  cards="".join(f'<article class="card"><h2>{escape(h)}</h2><p>{escape(p)}</p></article>' for h,p in sections)
@@ -87,6 +126,16 @@ body{display:grid;align-items:center}.entry{overflow:hidden;border-radius:24px;b
 <details><summary>Где посмотреть прошлые коэффициенты Lucky Jet?</summary><p>В приложении открой вкладку «Сигнал» и прокрути до истории раундов. Подробности о показателях собраны в разделе <a href="/statistics/">«Статистика коэффициентов»</a>.</p></details>
 </article></main>
 <script>document.getElementById('getSignal').onclick=function(){this.hidden=true;this.setAttribute('aria-expanded','true');document.getElementById('paths').hidden=false;document.querySelector('.signup').focus()}</script></body></html>"""
+# Existing landing copy: only explicit plain-text fields, never links or access logic.
+for key, default, label in [
+    ("seo.title", "GOLDEN KEF — сигналы Lucky Jet, история раундов и коэффициенты на 1win", "SEO: заголовок"),
+    ("seo.description", "Как GOLDEN KEF рассчитывает сигналы Lucky Jet, чем отличаются средние за 10 и 100 раундов и как открыть доступ через сайт или Telegram.", "SEO: описание"),
+    ("intro", "Как менялся коэффициент в последних 10 раундах? Загляни в историю Lucky Jet, сравни её со средней за 100 раундов и посмотри сигнал модели на следующий раунд.", "Вступление"),
+    ("signin", "Уже есть аккаунт? Войти", "Ссылка на вход"),
+    ("faq", "Частые вопросы", "Заголовок FAQ"),
+    ("history", "Что видно в истории раундов", "Заголовок истории"),
+]:
+    landing = replace_literal(landing, "ru.home."+key, default, "Главная · "+label, "ru")
 tmp=out/"index.html.tmp"
 tmp.write_text(landing,encoding="utf-8")
 tmp.replace(out/"index.html")
@@ -138,6 +187,31 @@ el('tab-login').onclick=()=>setMode('login');el('tab-register').onclick=()=>setM
 el('credentials').onsubmit=async e=>{e.preventDefault();el('submit').disabled=true;el('tab-login').disabled=true;el('tab-register').disabled=true;el('submit').innerHTML='<span class="spinner" aria-hidden="true"></span>Обработка…';status('');try{const r=await fetch('/api/site/account/auth/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:el('login').value,password:el('password').value})});if(!r.ok){status(({400:'Проверьте формат логина и пароля',401:'Неверный логин или пароль',409:'Логин недоступен',429:'Слишком много попыток. Повторите через 15 минут.'})[r.status]||'Ошибка сервера');return}el('password').value='';await refresh()}catch(e){status('Ошибка соединения')}finally{el('submit').disabled=false;el('tab-login').disabled=false;el('tab-register').disabled=false;el('submit').textContent=mode==='register'?'Зарегистрироваться':'Войти'}};
 el('logout').onclick=async()=>{el('logout').disabled=true;try{const r=await fetch('/api/site/account/logout',{method:'POST'});if(!r.ok)throw Error();await refresh()}catch(e){status('Не удалось выйти. Повторите попытку.')}finally{el('logout').disabled=false}};
 refresh();setInterval(()=>{if(!document.hidden&&!el('member').hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!el('member').hidden)refresh()});</script></body></html>"""
+for key, default, label in [
+    ("title", "Твой кабинет GOLDEN KEF", "Заголовок кабинета"),
+    ("login", "Логин", "Поле логина"),
+    ("password", "Пароль", "Поле пароля"),
+    ("hint", "Логин: 4–32 символа, пароль: от 8 символов.", "Подсказка формата"),
+    ("home", "На главную", "Ссылка на главную"),
+    ("session", "Проверка сессии…", "Проверка сессии"),
+]:
+    # Only text nodes, except the explicitly selected format hint.
+    catalog_key = "ru.profile."+key
+    value = editable(catalog_key, default, "Кабинет · "+label, "ru")
+    profile_html = profile_html.replace(">"+escape(default)+"<", ">"+escape(value)+"<")
+    if key == "login":
+        profile_html = profile_html.replace(">Логин<input", ">"+escape(value)+"<input")
+    if key == "home":
+        profile_html = profile_html.replace(">← На главную<", ">← "+escape(value)+"<")
+    if key == "hint":
+        profile_html = profile_html.replace(escape(default), escape(value))
+for key, default, label in [
+    ("connection", "Ошибка соединения", "Ошибка соединения"),
+    ("server", "Ошибка сервера", "Ошибка сервера"),
+    ("credentials", "Неверный логин или пароль", "Неверные данные"),
+    ("unavailable", "Сервис недоступен. Обновите страницу.", "Сервис недоступен"),
+]:
+    profile_html = replace_literal(profile_html,"ru.profile.error."+key,default,"Кабинет · "+label,"ru",js=True)
 tmp=profile/"index.html.tmp"
 tmp.write_text(profile_html,encoding="utf-8")
 tmp.replace(profile/"index.html")
@@ -264,6 +338,9 @@ def hi_public_stats():
 hi_write(hi_root / "style.css", hi_css)
 hi_stats = hi_public_stats()
 for slug, (title, desc, heading, intro, sections, next_slug, cta) in hi_pages.items():
+    prefix = "hi."+ (slug or "home")
+    title,desc,heading,intro,sections = page_copy(prefix,"hi-IN",title,desc,heading,intro,sections)
+    cta = editable(prefix+".cta",cta,prefix+" · кнопка навигации","hi-IN")
     route = "/hi-in/" + (slug + "/" if slug else "")
     next_route = "/hi-in/" + (next_slug + "/" if next_slug else "")
     canonical = base + route
@@ -297,3 +374,6 @@ sitemap_path = out / "sitemap.xml"
 sitemap = sitemap_path.read_text(encoding="utf-8")
 hi_urls = "".join("<url><loc>" + base + "/hi-in/" + (slug + "/" if slug else "") + "</loc></url>" for slug in hi_pages)
 hi_write(sitemap_path, sitemap.replace("</urlset>", hi_urls + "</urlset>"))
+
+# Admin reads this server-generated whitelist; it is not served by nginx's dotfile rule.
+hi_write(out / ".site-text-catalog.json", json.dumps(catalog, ensure_ascii=False, sort_keys=True))
