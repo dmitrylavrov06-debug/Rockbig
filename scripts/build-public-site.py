@@ -44,6 +44,117 @@ def page_copy(prefix, locale, title, desc, heading, intro, sections):
               for i,(h,p) in enumerate(sections)]
     return (*values, blocks)
 
+# Extract visible source copy without exposing HTML, JavaScript or URLs for editing.
+# Keys depend on the original text, not the administrator's edited value.
+import re
+import hashlib
+from html.parser import HTMLParser
+
+def copy_key(prefix, kind, default):
+    return prefix+"."+kind+"."+hashlib.sha256(default.encode("utf-8")).hexdigest()[:20]
+
+def visible_copy(prefix, label, default):
+    # Keep risk, security and accuracy disclosures fixed.
+    return (bool(re.search(r"[А-Яа-яЁё]", default)) or default in ("GOLDEN", "KEF", "LUCKY SPACE", "FAQ")) and not re.search(
+        r"18\+|не гарантиру|не прогноз|не предсказ|не рекомендац|риск.*потер|потер.*всей|не отправляй парол|не повторяй платёж|случайный выбор|не говорит о вероятности|симуляци|Модель ставок|Старт — 1%|не игровой баланс|заёмные деньги|мог бы Выиграть|расчётная выплата",
+        default, re.I)
+
+def register_copy(prefix, kind, default, label):
+    return editable(copy_key(prefix,kind,default), default, label+" · "+default[:100], "ru")
+
+# Only the listed JS string literals are UI copy; identifiers, HTML, selectors,
+# endpoints, account state, calculations and events are never translated.
+APP_JS_COPY = (
+    "Космические анимации","Звёзды и световые эффекты","Звуки интерфейса","Тихий звук переключения разделов","Вибрация","Тактильный отклик навигации",
+    "Индикатор событий","Счётчик непрочитанных в меню","Экономичный режим","Отключает декоративные эффекты",
+    "Войдите через Telegram, чтобы посмотреть свои уведомления.","Открыть поддержку","Уведомлений пока нет.","Не удалось загрузить уведомления.","Не удалось отметить уведомления.",
+    "Гость","Вход через Telegram открывает профиль бота.","Войдите через Telegram для просмотра истории.","Пользователь","ID аккаунта: ","● Открыт","● Закрыт",
+    "Подтверждена","Не подтверждена","Смена аккаунта","Нет записей","Не удалось загрузить профиль. Открой раздел повторно.",
+    "Итог текущего цикла: ","Ожидаем первый расчёт.","Цикл ","Прибыль зафиксирована: +","Потеря: ","Баланс при закрытии: ",
+    "История обновлена после четырёх полных потерь.","Завершённых циклов пока нет."," при цели ","Нет активной ставки.","Всего рассчитано: "," · Цель достигнута: "," · Пропущено ставок: ",
+    "Ставки доступны после активации"," · раунд …","Ставка "," · цель "," · итог ","Первый результат появится после нового раунда.",
+    "Выход робота: ","Цель "," не достигнута"," · Ставка "," · Выплата "," · Чистый итог ","Сохранённой ставки робота на этот раунд нет.","Сегодня пока нет записанных прибыльных ставок.",
+    "Чистая прибыль · ставка "," · выход "," · выплата ","Последние "," из выбранных "," раундов","Нет данных","Медиана","Среднее","Минимум","Максимум","До 2×","50× и выше","Показано "," раундов · нажми на точку","Раунд …",
+    "Открыть мой аккаунт ↗","Зарегистрироваться ↗","Ссылка пока недоступна","Открыть игру ↗","Начни с регистрации по своей ссылке. Подтверждение придёт в Telegram.",
+    "Войди через Telegram, чтобы проверить доступ к сигналам.","Войти через Telegram","По всей истории · ","Пока нет статистики","Имя недоступно","Отозвать доступ","Активировать",
+    "Не удалось изменить доступ.","Открой приложение из личного чата Telegram.","Доступ ожидает активации.","Открой приложение заново из Telegram.","Не удалось получить данные. Повторяем подключение…",
+)
+PROFILE_JS_COPY = (
+    "Не удалось войти через Telegram. Попробуйте ещё раз.","Твой пропуск","Регистрация на 1win","Пополнение баланса","Сигналы открыты",
+    "Создать аккаунт","Войти","Доступ приостановлен","Если у тебя есть вопрос по доступу, напиши в поддержку GOLDEN KEF.","🔓 Сигналы открыты!",
+    "Заходи в ленту: там уже можно посмотреть сигнал модели, пролистать историю и сравнить коэффициенты за 10 и 100 раундов.",
+    "✨ Кабинет готов, ","Теперь создай игровой аккаунт по своей ссылке. Так GOLDEN KEF свяжет его с этим кабинетом. Когда 1win подтвердит регистрацию, здесь появится следующий шаг.",
+    "💳 Пополнение учтено","Для доступа учтено "," из 20 $. Осталось ",". Суммы складываются, а доступ открывается автоматически после подтверждения.",
+    "✅ Аккаунт 1win привязан","Для доступа к сигналам нужны подтверждённые пополнения на общую сумму 20 $. Здесь можно следить за суммой — страница обновится автоматически.",
+    "Открыть свой аккаунт 1win ↗","Создать аккаунт на 1win ↗","Сервис недоступен. Обновите страницу.","Скрыть","Показать",
+    "Проверьте формат логина и пароля","Неверный логин или пароль","Логин недоступен","Слишком много попыток. Повторите через 15 минут.",
+    "Ошибка сервера","Ошибка соединения","Зарегистрироваться","Не удалось выйти. Повторите попытку.",
+)
+
+class SiteCopyParser(HTMLParser):
+    attrs_pattern = re.compile(r'''(?P<lead>\b(?:aria-label|placeholder|title|alt|content)\s*=\s*)(?P<q>["'])(?P<value>.*?)(?P=q)''', re.I|re.S)
+
+    def __init__(self, prefix, label, js_copy=()):
+        super().__init__(convert_charrefs=False)
+        self.prefix, self.label = prefix, label
+        self.parts = []
+        self.raw = None
+        self.js_pattern = re.compile("|".join(re.escape("'"+v+"'") for v in sorted(set(js_copy),key=len,reverse=True))) if js_copy else None
+
+    def start(self, tag, attrs):
+        raw = self.get_starttag_text()
+        is_meta = tag == "meta" and dict(attrs).get("name",dict(attrs).get("property")) in ("description","og:title","og:description")
+        def replace_attr(m):
+            if "content" in m.group("lead").lower() and not is_meta:
+                return m.group(0)
+            value = unescape(m.group("value"))
+            if not visible_copy(self.prefix,self.label,value): return m.group(0)
+            new = register_copy(self.prefix,"attr",value,self.label)
+            if new == value: return m.group(0)
+            return m.group("lead")+m.group("q")+escape(new,quote=True)+m.group("q")
+        self.parts.append(self.attrs_pattern.sub(replace_attr,raw))
+        if tag in ("script","style"): self.raw=tag
+
+    def handle_starttag(self,tag,attrs): self.start(tag,attrs)
+    def handle_startendtag(self,tag,attrs): self.start(tag,attrs)
+    def handle_endtag(self,tag):
+        self.parts.append("</"+tag+">")
+        if self.raw==tag: self.raw=None
+    def handle_data(self,data):
+        if self.raw=="script" and self.js_pattern:
+            def replace_js(m):
+                default=m.group(0)[1:-1]
+                new=register_copy(self.prefix,"message",default,self.label+" · сообщение")
+                if default==new: return m.group(0)
+                # Preserve spacing around fragments concatenated with a number/name.
+                if default.startswith(" ") and not new.startswith(" "): new=" "+new
+                if default.endswith(" ") and not new.endswith(" "): new+=" "
+                return json.dumps(new,ensure_ascii=True).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+            self.parts.append(self.js_pattern.sub(replace_js,data))
+        elif self.raw:
+            self.parts.append(data)
+        elif visible_copy(self.prefix,self.label,data.strip()):
+            default=data.strip()
+            new=register_copy(self.prefix,"text",default,self.label)
+            if new==default: self.parts.append(data)
+            else:
+                lead=data[:len(data)-len(data.lstrip())]
+                tail=data[len(data.rstrip()):]
+                self.parts.append(lead+escape(new)+tail)
+        else: self.parts.append(data)
+    def handle_entityref(self,name): self.parts.append("&"+name+";")
+    def handle_charref(self,name): self.parts.append("&#"+name+";")
+    def handle_comment(self,data): self.parts.append("<!--"+data+"-->")
+    def handle_decl(self,decl): self.parts.append("<!"+decl+">")
+    def handle_pi(self,data): self.parts.append("<?"+data+">")
+
+def render_copy(doc,prefix,label,js_copy=()):
+    parser=SiteCopyParser(prefix,label,js_copy)
+    parser.feed(doc)
+    parser.close()
+    return "".join(parser.parts)
+
+
 pages={
 "":("Golden Kef — история коэффициентов Lucky Jet","Независимый информационный ресурс об исторической статистике Lucky Jet.","История в цифрах", "GOLDEN KEF — независимый информационный проект. Изучайте способы описания прошлых раундов, статистические показатели и ограничения исторических данных.", [("Что можно узнать из истории","История показывает уже завершённые раунды. Она не раскрывает результат следующего раунда."),("Как читать статистику","Среднее, медиана и распределение описывают выборку с разных сторон.")]),
 "statistics":("Статистика Lucky Jet: среднее и медиана","Как интерпретировать исторические коэффициенты и размер выборки.","Статистика коэффициентов","Статистические показатели описывают наблюдения, а не гарантируют будущий результат.",[("Среднее","Сумма наблюдений, делённая на их количество. Редкие большие значения могут сильно менять среднее."),("Медиана","Середина упорядоченной выборки. Она менее чувствительна к отдельным экстремальным значениям."),("Размер выборки","При сравнении периодов важно учитывать количество наблюдений и полноту сбора.")]),
@@ -53,6 +164,7 @@ pages={
 "about":("О проекте GOLDEN KEF","Цели и ограничения независимого информационного проекта.","О проекте","Мы объясняем историческую статистику и способы её интерпретации.",[("Независимость","Названия сторонних продуктов используются для описания тематики. Сайт не является официальным ресурсом игры."),("Ответственное использование","Материалы носят информационный характер и не являются рекомендацией делать ставки.")])
 }
 nav=[("","Главная"),("statistics","Статистика"),("history","История"),("records","Рекорды"),("faq","FAQ"),("about","О проекте")]
+nav=[(k,escape(editable("ru.nav."+(k or "home"),v,"Меню · "+v,"ru"))) for k,v in nav]
 css="""*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#36205b,transparent 48%),#100b20;color:#eee8fa;font:16px/1.65 system-ui,sans-serif}a{color:#eac780}header,main,footer{max-width:1100px;margin:auto;padding:24px}header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:.18em;text-decoration:none}nav{display:flex;gap:18px;flex-wrap:wrap}nav a{text-decoration:none;color:#d7c6ed}nav a[aria-current]{color:#ffda8d}h1{font-size:clamp(2.5rem,7vw,5rem);line-height:1.05;color:#ffdc91;margin:20px 0}h2{line-height:1.2;color:#f1d18f}.hero{padding:clamp(24px,6vw,72px);border:1px solid #765399;border-radius:32px;background:radial-gradient(circle at 85% 25%,#a87cf344,transparent 35%),linear-gradient(140deg,#25183e,#140d28);position:relative;overflow:hidden}.eyebrow{letter-spacing:.22em;color:#cbb0f6;font-size:.8rem}.hero p{max-width:650px;font-size:1.2rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin:24px 0}.card{background:#211632;border:1px solid #493362;border-radius:20px;padding:24px}.links{display:flex;gap:16px;flex-wrap:wrap}.links a{padding:10px 18px;border:1px solid #8d70b4;border-radius:12px;text-decoration:none}footer{color:#c3b5d7;border-top:1px solid #493362;font-size:.9rem}a:focus-visible{outline:3px solid #ffdc91;outline-offset:4px}@media(max-width:600px){header,main,footer{padding:16px}nav{gap:12px}}"""
 css += """body{background:radial-gradient(ellipse at 50% 10%,#432477 0,transparent 55%),#100b20}.hero{min-height:330px;background:radial-gradient(ellipse at 85% 45%,#b364ff55,transparent 40%),linear-gradient(145deg,#30204f,#1a1032);box-shadow:0 0 45px #8c42fa20;border-color:#8855ca}.hero:after{content:"";position:absolute;right:-35px;bottom:-90px;width:260px;height:260px;border-radius:50%;border:2px solid #ad7bff66;box-shadow:0 0 35px #a55cff44,inset 0 0 70px #7138be55;pointer-events:none}.hero p,.hero h1,.eyebrow{position:relative;z-index:1}h1{color:#fff;text-shadow:0 0 30px #a85bff77}.brand{color:#fff;text-shadow:0 0 16px #bd77ff}.card{background:linear-gradient(150deg,#2d1c49,#1a122d);border-color:#694397;box-shadow:0 8px 25px #08051055}.links a{background:#38205b;border-color:#8754c7;color:#fff}.links a:hover{background:#58358b}nav a[aria-current]{color:#d8a8ff;border-bottom:2px solid #b878ff}.eyebrow{color:#e1bcff}h2{color:#e6c8ff}header{border-bottom:1px solid #533575}.hero{isolation:isolate}@media(max-width:600px){.hero{min-height:270px}.hero:after{width:150px;height:150px;bottom:-55px}}"""
 css += """:root{color-scheme:dark;--text:#f5f3ff;--dim:#c1b9d9;--line:#51436e}body{color:var(--text);background:radial-gradient(ellipse at 12% 5%,#33205c 0,transparent 45%),radial-gradient(ellipse at 90% 48%,#10294c 0,transparent 55%),#090914}body:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(circle,#fff9 1px,transparent 1.5px),radial-gradient(circle,#ad9cff88 1px,transparent 1.5px);background-size:83px 97px,137px 151px;opacity:.35;animation:spaceDrift 40s linear infinite}@keyframes spaceDrift{to{background-position:83px 97px,137px 151px}}header,main,footer{position:relative}.brand{font:italic 950 clamp(27px,5vw,39px)/1 system-ui,sans-serif;color:#ffd23f;letter-spacing:-.075em;text-shadow:0 0 22px #f8bc5455}.brand span{color:#fff9e5}.hero{background:radial-gradient(ellipse at 50% 10%,#50347a,#17152d 65%);border-color:#8d70bc;text-align:center;padding:0 24px 36px;min-height:0}.hero:after{display:none}.portrait{display:block;width:min(100%,650px);height:auto;aspect-ratio:2.7;object-fit:cover;object-position:center 6%;margin:0 auto 12px;mask-image:linear-gradient(#000 58%,transparent)}.hero p{margin:12px auto;color:#c1b9d9}.hero h1{color:#ffe4a0;text-shadow:0 3px 0 #72512a,0 0 26px #bd8cff80;font-size:clamp(2rem,6vw,4rem);letter-spacing:-.055em}.card{background:linear-gradient(145deg,#1d1834f5,#111729f5);border-color:#554576;border-radius:22px}.card strong{color:#ffe4a0;font-variant-numeric:tabular-nums}.card h2{color:#f0e9ff}.links a,nav a[aria-current]{background:#352454;color:#f1e8ff;border:1px solid #9275c5;border-radius:12px;padding:8px 12px}nav{align-items:center}footer{color:#c1b9d9}@media(max-width:600px){header{justify-content:center}nav{justify-content:center;gap:8px;font-size:13px}.hero{padding:0 16px 24px}.grid{grid-template-columns:1fr 1fr;gap:10px}.card{padding:14px}.card h2{font-size:16px}}@media(prefers-reduced-motion:reduce){body:before{animation:none}}"""
@@ -104,7 +216,7 @@ if not template.exists():
     template=source.parents[1]/"index.html"
 for destination in (app/"index.html",):
     tmp=destination.with_suffix(".html.tmp")
-    tmp.write_bytes(template.read_bytes())
+    tmp.write_text(render_copy(template.read_text(encoding="utf-8"),"ru.app","Интерфейс приложения",APP_JS_COPY),encoding="utf-8")
     tmp.replace(destination)
 
 entry_css=""" .scene{position:relative;isolation:isolate;overflow:hidden;margin:0}.scene::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(14,9,17,.92),rgba(14,9,17,.52) 26%,transparent 66%);pointer-events:none}.scene .caption{position:absolute;z-index:1;inset:auto 16px 12px;margin:0;color:#ffe3a0;text-shadow:0 2px 7px #100a10;font:italic 850 clamp(20px,5.2vw,29px)/1.12 system-ui;letter-spacing:-.035em}.stage-scene{border-radius:16px;margin-bottom:14px}.stage-scene img{display:block;width:100%;height:clamp(104px,18svh,170px);object-fit:cover}.entry .scene h1.caption{font-size:clamp(34px,9vw,58px);bottom:12px}.entry .scene+section{padding-top:6px}*{box-sizing:border-box}html{color-scheme:dark;background:#100f0e}body{min-height:100svh;margin:0;color:#fff6e7;background:radial-gradient(ellipse at 12% 0,#392a1b,transparent 55%),#100f0e;font:16px/1.5 system-ui,sans-serif}main{width:min(100%,510px);margin:auto;padding:clamp(16px,5vw,28px)}button,input,a{font:inherit}a{color:inherit}button{cursor:pointer}button:disabled{opacity:.55}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffe096;outline-offset:3px}[hidden]{display:none!important}.primary,.signup,#getSignal,#unlocked a{display:block;width:100%;text-align:center;border:0;border-radius:12px;padding:15px 16px;color:#211707;background:linear-gradient(110deg,#ffe39c,#ffbb52);font-weight:800;text-decoration:none}.wordmark{font-weight:950;font-style:italic;letter-spacing:-.075em;color:#ffcf68}.wordmark span{color:#fff4df}"""
@@ -126,16 +238,7 @@ body{display:grid;align-items:center}.entry{overflow:hidden;border-radius:24px;b
 <details><summary>Где посмотреть прошлые коэффициенты Lucky Jet?</summary><p>В приложении открой вкладку «Сигнал» и прокрути до истории раундов. Подробности о показателях собраны в разделе <a href="/statistics/">«Статистика коэффициентов»</a>.</p></details>
 </article></main>
 <script>document.getElementById('getSignal').onclick=function(){this.hidden=true;this.setAttribute('aria-expanded','true');document.getElementById('paths').hidden=false;document.querySelector('.signup').focus()}</script></body></html>"""
-# Existing landing copy: only explicit plain-text fields, never links or access logic.
-for key, default, label in [
-    ("seo.title", "GOLDEN KEF — сигналы Lucky Jet, история раундов и коэффициенты на 1win", "SEO: заголовок"),
-    ("seo.description", "Как GOLDEN KEF рассчитывает сигналы Lucky Jet, чем отличаются средние за 10 и 100 раундов и как открыть доступ через сайт или Telegram.", "SEO: описание"),
-    ("intro", "Как менялся коэффициент в последних 10 раундах? Загляни в историю Lucky Jet, сравни её со средней за 100 раундов и посмотри сигнал модели на следующий раунд.", "Вступление"),
-    ("signin", "Уже есть аккаунт? Войти", "Ссылка на вход"),
-    ("faq", "Частые вопросы", "Заголовок FAQ"),
-    ("history", "Что видно в истории раундов", "Заголовок истории"),
-]:
-    landing = replace_literal(landing, "ru.home."+key, default, "Главная · "+label, "ru")
+landing=render_copy(landing,"ru.home","Главная страница")
 tmp=out/"index.html.tmp"
 tmp.write_text(landing,encoding="utf-8")
 tmp.replace(out/"index.html")
@@ -187,31 +290,7 @@ el('tab-login').onclick=()=>setMode('login');el('tab-register').onclick=()=>setM
 el('credentials').onsubmit=async e=>{e.preventDefault();el('submit').disabled=true;el('tab-login').disabled=true;el('tab-register').disabled=true;el('submit').innerHTML='<span class="spinner" aria-hidden="true"></span>Обработка…';status('');try{const r=await fetch('/api/site/account/auth/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:el('login').value,password:el('password').value})});if(!r.ok){status(({400:'Проверьте формат логина и пароля',401:'Неверный логин или пароль',409:'Логин недоступен',429:'Слишком много попыток. Повторите через 15 минут.'})[r.status]||'Ошибка сервера');return}el('password').value='';await refresh()}catch(e){status('Ошибка соединения')}finally{el('submit').disabled=false;el('tab-login').disabled=false;el('tab-register').disabled=false;el('submit').textContent=mode==='register'?'Зарегистрироваться':'Войти'}};
 el('logout').onclick=async()=>{el('logout').disabled=true;try{const r=await fetch('/api/site/account/logout',{method:'POST'});if(!r.ok)throw Error();await refresh()}catch(e){status('Не удалось выйти. Повторите попытку.')}finally{el('logout').disabled=false}};
 refresh();setInterval(()=>{if(!document.hidden&&!el('member').hidden)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!el('member').hidden)refresh()});</script></body></html>"""
-for key, default, label in [
-    ("title", "Твой кабинет GOLDEN KEF", "Заголовок кабинета"),
-    ("login", "Логин", "Поле логина"),
-    ("password", "Пароль", "Поле пароля"),
-    ("hint", "Логин: 4–32 символа, пароль: от 8 символов.", "Подсказка формата"),
-    ("home", "На главную", "Ссылка на главную"),
-    ("session", "Проверка сессии…", "Проверка сессии"),
-]:
-    # Only text nodes, except the explicitly selected format hint.
-    catalog_key = "ru.profile."+key
-    value = editable(catalog_key, default, "Кабинет · "+label, "ru")
-    profile_html = profile_html.replace(">"+escape(default)+"<", ">"+escape(value)+"<")
-    if key == "login":
-        profile_html = profile_html.replace(">Логин<input", ">"+escape(value)+"<input")
-    if key == "home":
-        profile_html = profile_html.replace(">← На главную<", ">← "+escape(value)+"<")
-    if key == "hint":
-        profile_html = profile_html.replace(escape(default), escape(value))
-for key, default, label in [
-    ("connection", "Ошибка соединения", "Ошибка соединения"),
-    ("server", "Ошибка сервера", "Ошибка сервера"),
-    ("credentials", "Неверный логин или пароль", "Неверные данные"),
-    ("unavailable", "Сервис недоступен. Обновите страницу.", "Сервис недоступен"),
-]:
-    profile_html = replace_literal(profile_html,"ru.profile.error."+key,default,"Кабинет · "+label,"ru",js=True)
+profile_html=render_copy(profile_html,"ru.profile","Личный кабинет",PROFILE_JS_COPY)
 tmp=profile/"index.html.tmp"
 tmp.write_text(profile_html,encoding="utf-8")
 tmp.replace(profile/"index.html")
@@ -224,6 +303,7 @@ hi_nav = [
     ("", "होम"), ("learn", "कैसे समझें"), ("statistics", "आँकड़े"),
     ("history", "राउंड का इतिहास"), ("faq", "सहायता"),
 ]
+hi_nav = [(k,editable("hi.nav."+(k or "home"),v,"Меню (хинди) · "+v,"hi-IN")) for k,v in hi_nav]
 hi_pages = {
     "": (
         "GOLDEN KEF — Lucky Jet के ऐतिहासिक आँकड़े हिंदी में",
