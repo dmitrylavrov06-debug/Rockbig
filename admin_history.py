@@ -420,6 +420,7 @@ async def send_invitation(message, persistent_menu=None):
     if offer:
         text, label, url, click_id = offer
         stage = "welcome" if text == partner.stage_text(False, 0, False) else "deposit"
+        text = partner.render_bot_stage_copy(text)
         rows = [[InlineKeyboardButton(text=label, url=url)]]
         add_recovery_button(rows, uid, click_id)
     else:
@@ -430,11 +431,11 @@ async def send_invitation(message, persistent_menu=None):
                 await message.answer("👇", reply_markup=persistent_menu)
             await message.answer_photo(banner("welcome"),
                                        caption=text,
-                                       reply_markup=InlineKeyboardMarkup(inline_keyboard=[[app_button("Открыть приложение")]]))
+                                       reply_markup=InlineKeyboardMarkup(inline_keyboard=[[app_button(partner.bot_text("app_button"))]]))
             return True
         stage = "access"
-        text = "👋 С возвращением в GOLDEN KEF! Доступ открыт. Сигнал модели и последние раунды уже на одном экране."
-        rows = [[app_button("🚀 Открыть сигналы")]]
+        text = partner.bot_text("access_return") + " Сигнал модели и последние раунды уже на одном экране. Исход раунда заранее неизвестен."
+        rows = [[app_button(partner.bot_text("access_button"))]]
     if persistent_menu is not None:
         await message.answer("👇", reply_markup=persistent_menu)
     await message.answer_photo(banner(stage), caption=text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
@@ -457,11 +458,11 @@ async def recover_account(callback):
     if action == "ask":
         token = partner.request_registration_reset(uid, value)
         if not token:
-            await callback.answer("Этот шаг уже неактуален. Открой /start.", show_alert=True)
+            await callback.answer(partner.bot_text("recover_stale"), show_alert=True)
             return
         await callback.answer()
-        rows = [[InlineKeyboardButton(text="Вернуться к регистрации", callback_data="recover:yes:" + token)],
-                [InlineKeyboardButton(text="Оставить текущий аккаунт", callback_data="recover:no:" + token)]]
+        rows = [[InlineKeyboardButton(text=partner.bot_text("recover_back"), callback_data="recover:yes:" + token)],
+                [InlineKeyboardButton(text=partner.bot_text("recover_keep"), callback_data="recover:no:" + token)]]
         await callback.message.answer("Вернуться к регистрации? Бот выдаст новую ссылку. "
                                       "После подтверждения сумма, учтённая для доступа, обнулится. На новом аккаунте отсчёт начнётся с 0 $. Пополнения по старой ссылке больше не будут засчитываться.",
                                       reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
@@ -486,7 +487,7 @@ async def recover_account(callback):
 
 def notice_keyboard(action, uid):
     if action == "signals":
-        button = app_button("🚀 Открыть сигналы")
+        button = app_button(partner.bot_text("access_button"))
     elif action:
         url, _ = partner.status()
         account = partner.find_account(str(uid))
@@ -524,6 +525,7 @@ async def send_partner_notices(bot):
                         stage = "deposit"
                     else:
                         stage = None
+                    text = partner.render_bot_stage_copy(text)
                     if stage:
                         await bot.send_photo(uid, banner(stage), caption=text, reply_markup=keyboard)
                     else:
