@@ -26,14 +26,6 @@ def editable(key, default, label, locale):
     catalog[key] = {"default": default, "label": label, "locale": locale}
     return overrides.get(key, default)
 
-def replace_literal(doc, key, default, label, locale, js=False):
-    value = editable(key, default, label, locale)
-    if js:
-        # JSON string literal; escape HTML script delimiters as well.
-        replacement = json.dumps(value, ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
-        return doc.replace("'" + default + "'", replacement)
-    return doc.replace(escape(default), escape(value))
-
 def page_copy(prefix, locale, title, desc, heading, intro, sections):
     fields = (title, desc, heading, intro)
     keys = ("title", "description", "heading", "intro")
@@ -169,6 +161,11 @@ css="""*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse 
 css += """body{background:radial-gradient(ellipse at 50% 10%,#432477 0,transparent 55%),#100b20}.hero{min-height:330px;background:radial-gradient(ellipse at 85% 45%,#b364ff55,transparent 40%),linear-gradient(145deg,#30204f,#1a1032);box-shadow:0 0 45px #8c42fa20;border-color:#8855ca}.hero:after{content:"";position:absolute;right:-35px;bottom:-90px;width:260px;height:260px;border-radius:50%;border:2px solid #ad7bff66;box-shadow:0 0 35px #a55cff44,inset 0 0 70px #7138be55;pointer-events:none}.hero p,.hero h1,.eyebrow{position:relative;z-index:1}h1{color:#fff;text-shadow:0 0 30px #a85bff77}.brand{color:#fff;text-shadow:0 0 16px #bd77ff}.card{background:linear-gradient(150deg,#2d1c49,#1a122d);border-color:#694397;box-shadow:0 8px 25px #08051055}.links a{background:#38205b;border-color:#8754c7;color:#fff}.links a:hover{background:#58358b}nav a[aria-current]{color:#d8a8ff;border-bottom:2px solid #b878ff}.eyebrow{color:#e1bcff}h2{color:#e6c8ff}header{border-bottom:1px solid #533575}.hero{isolation:isolate}@media(max-width:600px){.hero{min-height:270px}.hero:after{width:150px;height:150px;bottom:-55px}}"""
 css += """:root{color-scheme:dark;--text:#f5f3ff;--dim:#c1b9d9;--line:#51436e}body{color:var(--text);background:radial-gradient(ellipse at 12% 5%,#33205c 0,transparent 45%),radial-gradient(ellipse at 90% 48%,#10294c 0,transparent 55%),#090914}body:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(circle,#fff9 1px,transparent 1.5px),radial-gradient(circle,#ad9cff88 1px,transparent 1.5px);background-size:83px 97px,137px 151px;opacity:.35;animation:spaceDrift 40s linear infinite}@keyframes spaceDrift{to{background-position:83px 97px,137px 151px}}header,main,footer{position:relative}.brand{font:italic 950 clamp(27px,5vw,39px)/1 system-ui,sans-serif;color:#ffd23f;letter-spacing:-.075em;text-shadow:0 0 22px #f8bc5455}.brand span{color:#fff9e5}.hero{background:radial-gradient(ellipse at 50% 10%,#50347a,#17152d 65%);border-color:#8d70bc;text-align:center;padding:0 24px 36px;min-height:0}.hero:after{display:none}.portrait{display:block;width:min(100%,650px);height:auto;aspect-ratio:2.7;object-fit:cover;object-position:center 6%;margin:0 auto 12px;mask-image:linear-gradient(#000 58%,transparent)}.hero p{margin:12px auto;color:#c1b9d9}.hero h1{color:#ffe4a0;text-shadow:0 3px 0 #72512a,0 0 26px #bd8cff80;font-size:clamp(2rem,6vw,4rem);letter-spacing:-.055em}.card{background:linear-gradient(145deg,#1d1834f5,#111729f5);border-color:#554576;border-radius:22px}.card strong{color:#ffe4a0;font-variant-numeric:tabular-nums}.card h2{color:#f0e9ff}.links a,nav a[aria-current]{background:#352454;color:#f1e8ff;border:1px solid #9275c5;border-radius:12px;padding:8px 12px}nav{align-items:center}footer{color:#c1b9d9}@media(max-width:600px){header{justify-content:center}nav{justify-content:center;gap:8px;font-size:13px}.hero{padding:0 16px 24px}.grid{grid-template-columns:1fr 1fr;gap:10px}.card{padding:14px}.card h2{font-size:16px}}@media(prefers-reduced-motion:reduce){body:before{animation:none}}"""
 (out/"style.css").write_text(css,encoding="utf-8")
+ru_stats_copy = {key: editable("ru.stats."+key, default, "Статистика · "+default, "ru") for key,default in (
+    ("stale","Свежие данные временно недоступны."), ("unavailable","Исторические данные временно недоступны."),
+    ("count","Записано раундов"), ("mean","Среднее за весь период"), ("median","Медиана последних наблюдений"),
+    ("maximum","Максимум за весь период"), ("distribution","Распределение последних"), ("observations","наблюдений"), ("last","Последняя запись:"),
+)}
 def public_stats():
     import json, math, statistics
     from datetime import datetime, timezone
@@ -180,14 +177,14 @@ def public_stats():
         latest=datetime.fromisoformat(avg["latest"])
         age=(datetime.now(timezone.utc)-latest).total_seconds()
         if not values or not 0<=age<=300:
-            return '<section class="card">Свежие данные временно недоступны.</section>'
-        metrics=[("Записано раундов",str(int(avg["count"]))),("Среднее за весь период",f'{float(avg["mean"]):.2f}×'),("Медиана последних наблюдений",f'{statistics.median(values):.2f}×'),("Максимум за весь период",f'{float(data["highs"]["all"]["value"]):.2f}×')]
+            return '<section class="card">'+escape(ru_stats_copy["stale"])+'</section>'
+        metrics=[(ru_stats_copy["count"],str(int(avg["count"]))),(ru_stats_copy["mean"],f'{float(avg["mean"]):.2f}×'),(ru_stats_copy["median"],f'{statistics.median(values):.2f}×'),(ru_stats_copy["maximum"],f'{float(data["highs"]["all"]["value"]):.2f}×')]
         cards="".join(f'<article class="card"><h2>{escape(k)}</h2><strong style="font-size:2rem">{escape(v)}</strong></article>' for k,v in metrics)
         bands=[(1,2),(2,5),(5,10),(10,50),(50,math.inf)]
         rows="".join(f'<li>{lo}–{hi if math.isfinite(hi) else "∞"}×: {sum(lo<=v<hi for v in values)} ({100*sum(lo<=v<hi for v in values)/len(values):.1f}%)</li>' for lo,hi in bands)
-        return f'<section class="grid">{cards}</section><section class="card"><h2>Распределение последних {len(values)} наблюдений</h2><ul>{rows}</ul><p>Последняя запись: {escape(latest.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"))}. Только завершённые наблюдения.</p></section>'
+        return f'<section class="grid">{cards}</section><section class="card"><h2>{escape(ru_stats_copy["distribution"])} {len(values)} {escape(ru_stats_copy["observations"])}</h2><ul>{rows}</ul><p>{escape(ru_stats_copy["last"])} {escape(latest.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"))}. Только завершённые наблюдения.</p></section>'
     except (OSError,ValueError,KeyError,TypeError,IndexError,OverflowError):
-        return '<section class="card">Исторические данные временно недоступны.</section>'
+        return '<section class="card">'+escape(ru_stats_copy["unavailable"])+'</section>'
 
 stats=public_stats()
 
@@ -385,6 +382,10 @@ def hi_write(path, content):
     tmp.write_text(content, encoding="utf-8")
     tmp.replace(path)
 
+hi_stats_copy = {key: editable("hi.stats."+key, default, "आँकड़े · "+default, "hi-IN") for key,default in (
+    ("count","दर्ज राउंड"), ("mean","पूरे रिकॉर्ड का औसत"), ("median","हाल के अवलोकनों की मध्यिका"),
+    ("maximum","पूरे रिकॉर्ड का अधिकतम"), ("unavailable","ऐतिहासिक डेटा अभी उपलब्ध नहीं है। कृपया बाद में देखें।"),
+)}
 def hi_public_stats():
     # Only aggregate historical observations; no targets or simulated wagers.
     import json
@@ -404,16 +405,16 @@ def hi_public_stats():
         if not values or count <= 0 or not 0 <= age <= 300 or not all(math.isfinite(v) and v >= 1 for v in (mean, maximum)):
             raise ValueError("Historical data unavailable")
         metrics = [
-            ("दर्ज राउंड", str(count)),
-            ("पूरे रिकॉर्ड का औसत", f"{mean:.2f}×"),
-            ("हाल के अवलोकनों की मध्यिका", f"{statistics.median(values):.2f}×"),
-            ("पूरे रिकॉर्ड का अधिकतम", f"{maximum:.2f}×"),
+            (hi_stats_copy["count"], str(count)),
+            (hi_stats_copy["mean"], f"{mean:.2f}×"),
+            (hi_stats_copy["median"], f"{statistics.median(values):.2f}×"),
+            (hi_stats_copy["maximum"], f"{maximum:.2f}×"),
         ]
         cards = "".join(f'<article class="card"><h2>{escape(label)}</h2><div class="metric">{escape(value)}</div></article>' for label,value in metrics)
         timestamp = latest.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
         return f'<section aria-label="ऐतिहासिक आँकड़ों का सारांश"><div class="grid">{cards}</div><p>अंतिम रिकॉर्ड: {escape(timestamp)}। हाल के नमूने में {len(values)} अवलोकन हैं।</p></section>'
     except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError):
-        return '<p class="notice" role="status">ऐतिहासिक डेटा अभी उपलब्ध नहीं है। कृपया बाद में देखें।</p>'
+        return '<p class="notice" role="status">'+escape(hi_stats_copy["unavailable"])+'</p>'
 
 hi_write(hi_root / "style.css", hi_css)
 hi_stats = hi_public_stats()
@@ -454,6 +455,25 @@ sitemap_path = out / "sitemap.xml"
 sitemap = sitemap_path.read_text(encoding="utf-8")
 hi_urls = "".join("<url><loc>" + base + "/hi-in/" + (slug + "/" if slug else "") + "</loc></url>" for slug in hi_pages)
 hi_write(sitemap_path, sitemap.replace("</urlset>", hi_urls + "</urlset>"))
+
+
+# Reuse the existing support HTML (without importing the running application).
+import ast
+support_source = source.parents[1] / "main.py"
+if not support_source.is_file():
+    support_source = Path("/opt/luckyjet/main.py")
+if support_source.is_file():
+    for statement in ast.parse(support_source.read_text(encoding="utf-8")).body:
+        if isinstance(statement,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="SUPPORT_HTML" for t in statement.targets):
+            support_html = ast.literal_eval(statement.value)
+            support_js = (
+                "Откройте поддержку из Telegram.","Слишком много сообщений. Попробуйте позже.","Ошибка запроса: ",
+                "Фото больше 15 МБ","Фото слишком большое после сжатия","Не удалось загрузить фото",
+                "Всего: "," · Открыто: "," · Закрыто: ","Панель администратора","Центр поддержки","Закрыто","Открыто",
+                "Поддержка","Пользователь","Фото","Новое обращение","Обращение №","Клиент","Закрыть обращение?",
+            )
+            hi_write(out / ".site-support.html", render_copy(support_html,"ru.support","Поддержка",support_js))
+            break
 
 # Admin reads this server-generated whitelist; it is not served by nginx's dotfile rule.
 hi_write(out / ".site-text-catalog.json", json.dumps(catalog, ensure_ascii=False, sort_keys=True))
