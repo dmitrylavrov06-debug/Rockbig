@@ -13,7 +13,7 @@ install -D -m 644 assets/golden-kef.webp "$stage/assets/golden-kef.webp"
 for scene in welcome account registration deposit access; do
  install -D -m 644 "assets/stages/$scene.webp" "$stage/assets/stages/$scene.webp"
 done
-for f in index.html statistics/index.html history/index.html records/index.html faq/index.html about/index.html robots.txt sitemap.xml style.css; do
+for f in index.html statistics/index.html history/index.html records/index.html faq/index.html about/index.html robots.txt sitemap.xml style.css hi-in/index.html hi-in/learn/index.html hi-in/statistics/index.html hi-in/history/index.html hi-in/faq/index.html hi-in/style.css; do
  test -s "$stage/$f"
 done
 install -d -m 755 "$root"
