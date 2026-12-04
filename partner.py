@@ -44,6 +44,10 @@ BOT_COPY = {
     "access_title": ("Доступ · заголовок уведомления", "🔓 Сигналы открыты!", 200),
     "access_return": ("Доступ · приветствие пользователя", "👋 С возвращением в GOLDEN KEF! Доступ открыт.", 300),
     "access_button": ("Доступ · кнопка приложения", "🚀 Открыть сигналы", 64),
+    "partner_register": ("Регистрация · кнопка", "🚀 Зарегистрироваться", 64),
+    "partner_account": ("Аккаунт · кнопка", "💳 Открыть мой аккаунт", 64),
+    "recover_lost": ("Смена аккаунта · кнопка", "Потерял аккаунт", 64),
+    "recover_new": ("Смена аккаунта · новый аккаунт", "↩ Зарегистрировать новый аккаунт", 64),
     "recover_keep": ("Смена аккаунта · оставить текущий", "Оставить текущий аккаунт", 64),
     "recover_back": ("Смена аккаунта · вернуться", "Вернуться к регистрации", 64),
     "recover_stale": ("Смена аккаунта · устаревший запрос", "Этот шаг уже неактуален. Открой /start.", 180),
@@ -90,7 +94,7 @@ def bot_text(key, **values):
 
 def bot_menu_matches(key,value):
     # Existing keyboards using the original labels remain functional.
-    return value in (BOT_COPY[key][1],bot_text(key))
+    return isinstance(value,str) and not value.startswith("/") and value in (BOT_COPY[key][1],bot_text(key))
 
 
 def render_bot_stage_copy(text):
@@ -556,7 +560,7 @@ def registration_reset_label(conn, uid, click_id):
         return None
     registered, total, paid = access_progress(conn, uid)
     if registered and total < 20:
-        return "Потерял аккаунт" if paid else "↩ Зарегистрировать новый аккаунт"
+        return bot_text("recover_lost") if paid else bot_text("recover_new")
     return None
 
 
