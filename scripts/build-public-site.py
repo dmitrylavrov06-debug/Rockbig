@@ -141,3 +141,159 @@ refresh();setInterval(()=>{if(!document.hidden&&!el('member').hidden)refresh()},
 tmp=profile/"index.html.tmp"
 tmp.write_text(profile_html,encoding="utf-8")
 tmp.replace(profile/"index.html")
+
+
+# Hindi (India): independent informational journey, not a money-gaming funnel.
+hi_root = out / "hi-in"
+hi_root.mkdir(exist_ok=True)
+hi_nav = [
+    ("", "होम"), ("learn", "कैसे समझें"), ("statistics", "आँकड़े"),
+    ("history", "राउंड का इतिहास"), ("faq", "सहायता"),
+]
+hi_pages = {
+    "": (
+        "GOLDEN KEF — Lucky Jet के ऐतिहासिक आँकड़े हिंदी में",
+        "पिछले राउंड के गुणक, औसत, मध्यिका और डेटा की सीमाएँ हिंदी में समझें।",
+        "पिछले राउंड, आसान भाषा में",
+        "GOLDEN KEF एक स्वतंत्र सूचना संसाधन है। पुराने गुणकों का अध्ययन करें और समझें कि आँकड़े क्या बताते हैं और क्या नहीं।",
+        [
+            ("राउंड का इतिहास", "समाप्त हो चुके राउंड का डेटा देखें। पिछला परिणाम अगले राउंड का परिणाम नहीं बताता।"),
+            ("औसत और मध्यिका", "छोटे और बड़े नमूनों की तुलना करके समझें कि एक असामान्य मान औसत को कैसे बदल सकता है।"),
+            ("सुरक्षित जानकारी", "यह भारतीय संस्करण केवल जानकारी और शिक्षा के लिए है। इसमें दाँव, जमा, भुगतान या नकद पुरस्कार की सुविधा नहीं है।"),
+        ], "learn", "आँकड़े समझना शुरू करें",
+    ),
+    "learn": (
+        "गुणक और औसत कैसे समझें — GOLDEN KEF",
+        "ऐतिहासिक राउंड के गुणक, औसत और मध्यिका का उदाहरण।",
+        "गुणकों को समझें",
+        "किसी नमूने का औसत अगले राउंड का अनुमान नहीं है। नीचे दिए गए उदाहरण से अंतर समझें।",
+        [
+            ("औसत क्या है?", "सभी मानों का योग, मानों की संख्या से भाग देने पर औसत मिलता है।"),
+            ("मध्यिका क्या है?", "मानों को क्रम में रखने पर बीच का मान मध्यिका कहलाता है। सम संख्या वाले नमूने में बीच के दो मानों का औसत लिया जाता है।"),
+            ("उदाहरण", "मान लें कि दस काल्पनिक राउंड में नौ मान 1× और एक मान 21× है। औसत 3× है, लेकिन मध्यिका 1× है। यह केवल गणित का उदाहरण है, वास्तविक राउंड या भविष्यवाणी नहीं।"),
+        ], "statistics", "ऐतिहासिक आँकड़े देखें",
+    ),
+    "statistics": (
+        "ऐतिहासिक गुणकों के आँकड़े — GOLDEN KEF",
+        "उपलब्ध ऐतिहासिक डेटा का औसत, मध्यिका और अधिकतम मान।",
+        "आँकड़ों की जानकारी",
+        "नीचे उपलब्ध ऐतिहासिक नमूने का सारांश है। ये मान भविष्य के परिणाम या जीत की संभावना नहीं बताते।",
+        [
+            ("नमूने का आकार", "अलग-अलग समयावधियों की तुलना करते समय नमूने का आकार और डेटा की पूर्णता ध्यान में रखें।"),
+            ("अधिकतम मान", "अधिकतम मान केवल उस नमूने का सबसे बड़ा रिकॉर्ड है। इससे अगला परिणाम निर्धारित नहीं होता।"),
+        ], "history", "राउंड का इतिहास समझें",
+    ),
+    "history": (
+        "Lucky Jet का ऐतिहासिक राउंड डेटा — GOLDEN KEF",
+        "पिछले राउंड, रिकॉर्डिंग का समय और अनुपलब्ध डेटा।",
+        "राउंड का इतिहास",
+        "इतिहास में केवल समाप्त हो चुके अवलोकन शामिल होते हैं।",
+        [
+            ("रिकॉर्डिंग का समय", "डेटा दर्ज करने का समय वास्तविक घटना के समय से अलग हो सकता है।"),
+            ("डेटा में अंतराल", "डेटा संग्रह रुकने पर कुछ राउंड छूट सकते हैं। अधूरे रिकॉर्ड को पूरा इतिहास न समझें।"),
+            ("परिणाम की अनिश्चितता", "पिछले मानों के क्रम, औसत या वितरण से अगले राउंड का विश्वसनीय अनुमान नहीं लगाया जा सकता।"),
+        ], "faq", "सवाल और जवाब देखें",
+    ),
+    "faq": (
+        "अक्सर पूछे जाने वाले सवाल — GOLDEN KEF",
+        "परियोजना, डेटा, गोपनीयता और जोखिम के बारे में जानकारी।",
+        "सहायता और सामान्य सवाल",
+        "GOLDEN KEF का यह संस्करण केवल ऐतिहासिक जानकारी देता है।",
+        [
+            ("क्या यह आधिकारिक गेम वेबसाइट है?", "नहीं। GOLDEN KEF एक स्वतंत्र सूचना परियोजना है और गेम का आधिकारिक मंच नहीं है।"),
+            ("क्या अगले राउंड की भविष्यवाणी संभव है?", "पुराने गुणकों से अगले राउंड का परिणाम विश्वसनीय रूप से नहीं बताया जा सकता। कोई भी निश्चित जीत का दावा विश्वसनीय नहीं है।"),
+            ("क्या भारत में जमा या दाँव की सुविधा है?", "नहीं। इस संस्करण में पैसे जमा करने, दाँव लगाने, नकद पुरस्कार पाने या किसी गेमिंग खाते को जोड़ने की सुविधा नहीं है।"),
+            ("क्या मुझे पंजीकरण करना होगा?", "नहीं। जानकारी पढ़ने के लिए खाता बनाने, पासवर्ड देने या भुगतान करने की आवश्यकता नहीं है।"),
+            ("क्या यह डेटा पूर्ण है?", "डेटा संग्रह में रुकावट हो सकती है। ताज़ा जानकारी उपलब्ध न होने पर स्पष्ट संदेश दिखाया जाता है।"),
+        ], "", "होम पर लौटें",
+    ),
+}
+
+hi_css = """
+:root{color-scheme:dark;--ink:#fff6e5;--muted:#d5c8b2;--gold:#ffcf70;--line:#655336}
+*{box-sizing:border-box}html{background:#12100d}body{margin:0;color:var(--ink);font:16px/1.7 system-ui,"Noto Sans Devanagari",sans-serif;background:radial-gradient(ellipse at 50% 0,#44321a,transparent 58%),#12100d;min-height:100svh}
+a{color:var(--gold)}a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+header,main,footer{max-width:960px;margin:auto;padding:20px clamp(16px,4vw,36px)}
+header{border-bottom:1px solid var(--line)}.brand{font-size:28px;font-weight:900;text-decoration:none;color:#ffcf70;letter-spacing:.015em}.brand span{color:var(--ink)}
+nav{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px}nav a{display:inline-flex;align-items:center;min-height:44px;padding:5px 10px;text-decoration:none;color:var(--muted);border-radius:8px}nav a[aria-current=page]{background:#4c3922;color:var(--ink)}
+.hero,.card,.notice{border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,30px);background:#211c15}
+.hero{background:linear-gradient(145deg,#3b2a16,#1c1811);margin:12px 0 20px}.eyebrow{color:var(--gold);font-weight:650;font-size:.9rem}
+h1{font-size:clamp(30px,5.5vw,48px);line-height:1.35;margin:12px 0 16px}h2{font-size:21px;line-height:1.45;margin:0 0 12px}p{margin:0 0 14px;color:var(--muted)}p:last-child{margin-bottom:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin:18px 0}.metric{font-size:28px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;background:var(--gold);color:#211707;font-weight:800;border-radius:12px;text-decoration:none;margin-top:16px}
+.notice{margin:20px 0;padding:16px;color:var(--muted)}footer{border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+@media(max-width:480px){nav{gap:2px}nav a{padding:4px 8px}.cta{width:100%}}
+"""
+
+def hi_write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(path)
+
+def hi_public_stats():
+    # Only aggregate historical observations; no targets or simulated wagers.
+    import json
+    import math
+    import statistics
+    from datetime import datetime, timezone
+    try:
+        data = json.loads(Path("/var/lib/luckyjet-history/round-view.json").read_text(encoding="utf-8"))
+        avg = data["average"]
+        values = [float(row[1]) for row in data["chart_rounds"]]
+        values = [v for v in values if math.isfinite(v) and v >= 1]
+        latest = datetime.fromisoformat(avg["latest"])
+        age = (datetime.now(timezone.utc) - latest).total_seconds()
+        mean = float(avg["mean"])
+        maximum = float(data["highs"]["all"]["value"])
+        count = int(avg["count"])
+        if not values or count <= 0 or not 0 <= age <= 300 or not all(math.isfinite(v) and v >= 1 for v in (mean, maximum)):
+            raise ValueError("Historical data unavailable")
+        metrics = [
+            ("दर्ज राउंड", str(count)),
+            ("पूरे रिकॉर्ड का औसत", f"{mean:.2f}×"),
+            ("हाल के अवलोकनों की मध्यिका", f"{statistics.median(values):.2f}×"),
+            ("पूरे रिकॉर्ड का अधिकतम", f"{maximum:.2f}×"),
+        ]
+        cards = "".join(f'<article class="card"><h2>{escape(label)}</h2><div class="metric">{escape(value)}</div></article>' for label,value in metrics)
+        timestamp = latest.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        return f'<section aria-label="ऐतिहासिक आँकड़ों का सारांश"><div class="grid">{cards}</div><p>अंतिम रिकॉर्ड: {escape(timestamp)}। हाल के नमूने में {len(values)} अवलोकन हैं।</p></section>'
+    except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError):
+        return '<p class="notice" role="status">ऐतिहासिक डेटा अभी उपलब्ध नहीं है। कृपया बाद में देखें।</p>'
+
+hi_write(hi_root / "style.css", hi_css)
+hi_stats = hi_public_stats()
+for slug, (title, desc, heading, intro, sections, next_slug, cta) in hi_pages.items():
+    route = "/hi-in/" + (slug + "/" if slug else "")
+    next_route = "/hi-in/" + (next_slug + "/" if next_slug else "")
+    canonical = base + route
+    nav_html = "".join(
+        '<a href="/hi-in/' + (key + "/" if key else "") + '"' +
+        (' aria-current="page"' if key == slug else "") + '>' + escape(label) + '</a>'
+        for key, label in hi_nav
+    )
+    sections_html = "".join(
+        f'<article class="card"><h2>{escape(h)}</h2><p>{escape(p)}</p></article>' for h,p in sections
+    )
+    doc = f'''<!doctype html><html lang="hi-IN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{escape(title)}</title><meta name="description" content="{escape(desc)}">
+<link rel="canonical" href="{escape(canonical)}"><meta property="og:locale" content="hi_IN">
+<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}">
+<meta property="og:url" content="{escape(canonical)}"><meta property="og:type" content="website">
+<link rel="stylesheet" href="/hi-in/style.css"></head><body>
+<header><a class="brand" href="/hi-in/">GOLDEN <span>KEF</span></a><nav aria-label="मुख्य नेविगेशन">{nav_html}</nav></header>
+<main><section class="hero"><span class="eyebrow">हिंदी · भारत · ऐतिहासिक जानकारी</span>
+<h1>{escape(heading)}</h1><p>{escape(intro)}</p>
+<a class="cta" href="{escape(next_route)}">{escape(cta)}</a></section>
+<div class="grid">{sections_html}</div>{hi_stats if slug == "statistics" else ""}
+<aside class="notice">केवल शैक्षिक जानकारी। कोई दाँव, जमा, नकद पुरस्कार या अगले राउंड की भविष्यवाणी नहीं।</aside>
+</main><footer>GOLDEN KEF · स्वतंत्र सूचना संसाधन · 18+ · ऐतिहासिक डेटा भविष्य के परिणाम की गारंटी नहीं देता।</footer>
+</body></html>'''
+    hi_write(hi_root / slug / "index.html", doc)
+
+# Preserve existing sitemap entries and add the isolated Hindi informational routes.
+sitemap_path = out / "sitemap.xml"
+sitemap = sitemap_path.read_text(encoding="utf-8")
+hi_urls = "".join("<url><loc>" + base + "/hi-in/" + (slug + "/" if slug else "") + "</loc></url>" for slug in hi_pages)
+hi_write(sitemap_path, sitemap.replace("</urlset>", hi_urls + "</urlset>"))
