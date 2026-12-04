@@ -523,9 +523,9 @@ def site_text_catalog():
         items=json.loads(Path('/var/www/goldenkef/.site-text-catalog.json').read_text(encoding='utf-8'))
         if not isinstance(items,dict) or not items:
             raise ValueError()
-        return items
+        return {**items,**partner.bot_text_catalog()}
     except (OSError,ValueError):
-        raise HTTPException(503,'Build the public site first')
+        return partner.bot_text_catalog()
 
 def site_text_schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS site_text_override(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
@@ -560,9 +560,22 @@ def admin_save_site_text(body:SiteTextChange,x_telegram:str=Header('')):
     value=body.value.strip() if body.value is not None else None
     if value is not None and (not value or len(value)>4000 or any(ord(ch)<32 and ch not in ('\\n','\\t') for ch in value)):
         raise HTTPException(422,'Text must contain 1–4000 characters')
+    bot_key=body.key.removeprefix("ru.bot.") if body.key.startswith("ru.bot.") else None
+    if bot_key is not None and value is not None:
+        try:
+            partner.validate_bot_text(bot_key,value)
+        except (ValueError,UnicodeError):
+            raise HTTPException(422,'Invalid bot text or placeholders')
     with closing(sqlite3.connect(DB,timeout=10)) as c,c:
         c.execute('BEGIN IMMEDIATE')
         site_text_schema(c)
+        if bot_key in partner.BOT_MENU_KEYS:
+            new_label=value if value is not None else partner.BOT_COPY[bot_key][1]
+            for other in partner.BOT_MENU_KEYS:
+                if other==bot_key: continue
+                row=c.execute("SELECT value FROM site_text_override WHERE key=?",("ru.bot."+other,)).fetchone()
+                if new_label in (partner.BOT_COPY[other][1],row[0] if row else None):
+                    raise HTTPException(422,'Menu labels must be unique')
         revision=c.execute("SELECT revision FROM site_text_revision WHERE id=1").fetchone()[0]
         if body.revision!=revision: raise HTTPException(409,'Refresh before saving')
         row=c.execute("SELECT value FROM site_text_override WHERE key=?",(body.key,)).fetchone()
@@ -788,7 +801,7 @@ async function loadTexts(version){
  const d=await r.json();if(version!==seq)return;
  const root=$('content');root.replaceChildren();
  const intro=document.createElement('article');
- intro.textContent='Редактор текстов · изменения сохраняются в базе. При работающем таймере публичный сайт обновится примерно за минуту. Ссылки, логика доступа и предупреждения не редактируются.';
+ intro.textContent='Редактор текстов сайта и Telegram-бота · изменения сохраняются в базе. Новые сообщения бота обновляются сразу, публичный сайт — при следующем запуске таймера. Ссылки, логика доступа и предупреждения не редактируются.';
  const locale=document.createElement('select');locale.setAttribute('aria-label','Язык');
  for(const [value,label] of [['ru','Русский'],['hi-IN','हिंदी · Индия']]){const o=document.createElement('option');o.value=value;o.textContent=label;locale.append(o)}
  const group=document.createElement('select');group.setAttribute('aria-label','Раздел сайта');
@@ -800,8 +813,8 @@ async function loadTexts(version){
  const reset=document.createElement('button');reset.textContent='Вернуть исходный текст';
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
  let current=null;
- function display(){current=d.fields.find(f=>f.key===field.value);area.value=current?.value||'';label.textContent=current?(current.custom?'Изменённый текст':'Исходный текст')+' · '+current.key:'Нет полей';preview.hidden=true;save.disabled=!current;reset.disabled=!current?.custom}
- const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Приложение',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',support:'Поддержка',stats:'Динамические показатели'};
+ function display(){current=d.fields.find(f=>f.key===field.value);area.value=current?.value||'';area.maxLength=current?.max_length||4000;label.textContent=current?(current.custom?'Изменённый текст':'Исходный текст')+' · '+current.key+(current.placeholders?.length?' · Сохраните переменные: '+current.placeholders.map(p=>'{'+p+'}').join(', '):''):'Нет полей';preview.hidden=true;save.disabled=!current;reset.disabled=!current?.custom}
+ const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Приложение',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',support:'Поддержка',bot:'Telegram-бот',stats:'Динамические показатели'};
  function options(){const selected=field.value;field.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();const matches=d.fields.filter(f=>f.locale===locale.value&&(!group.value||f.key.split('.')[1]===group.value)&&(!q||[f.label,f.key,f.value,f.default].some(v=>v.toLocaleLowerCase().includes(q))));for(const f of matches){const o=document.createElement('option');o.value=f.key;o.textContent=(f.custom?'● ':'')+f.label;field.append(o)}if(matches.some(f=>f.key===selected))field.value=selected;display()}
  function setGroups(){group.replaceChildren();const all=document.createElement('option');all.value='';all.textContent='Все разделы';group.append(all);for(const key of [...new Set(d.fields.filter(f=>f.locale===locale.value).map(f=>f.key.split('.')[1]))]){const o=document.createElement('option');o.value=key;o.textContent=groups[key]||key;group.append(o)}options()}
  locale.onchange=setGroups;group.onchange=options;filter.oninput=options;field.onchange=display;
@@ -813,10 +826,10 @@ async function loadTexts(version){
    feedback.textContent='';
    try{
      const response=await fetch('/api/admin/site-texts',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({key:current.key,value,revision:d.revision})});
-     if(!response.ok)throw Error(response.status===409?'Другой сеанс изменил тексты. Нажмите Обновить.':response.status===422?'Введите от 1 до 4000 символов.':'Ошибка сохранения: '+response.status);
+     if(!response.ok)throw Error(response.status===409?'Другой сеанс изменил тексты. Нажмите Обновить.':response.status===422?'Проверьте длину, уникальность кнопки и обязательные переменные.':'Ошибка сохранения: '+response.status);
      const result=await response.json();d.revision=result.revision;
      current.value=value===null?current.default:value.trim();current.custom=current.value!==current.default;display();
-     feedback.textContent='Сохранено. Публикация выполняется таймером сайта.';
+     feedback.textContent=current.key.startsWith('ru.bot.')?'Сохранено. Новые сообщения бота используют этот текст. Для обновления меню отправьте /start.':'Сохранено. Публикация выполняется таймером сайта.';
    }catch(e){feedback.textContent=e.message}finally{field.disabled=locale.disabled=group.disabled=filter.disabled=area.disabled=false;save.disabled=!current;reset.disabled=!current?.custom}
  }
  save.onclick=()=>submit(area.value);reset.onclick=()=>submit(null);

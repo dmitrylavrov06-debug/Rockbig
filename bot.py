@@ -1,14 +1,16 @@
 import asyncio,os
 from aiogram import Bot,Dispatcher,F
 from aiogram.filters import CommandStart
+from partner import bot_text, bot_menu_matches
 from aiogram.types import Message,InlineKeyboardMarkup,InlineKeyboardButton,WebAppInfo,ReplyKeyboardMarkup,KeyboardButton,ForceReply
 async def main():
  bot=Bot(os.environ['BOT_TOKEN']); dp=Dispatcher()
  from aiogram.filters import Command
- menu=ReplyKeyboardMarkup(keyboard=[
-  [KeyboardButton(text="🚀 Открыть приложение",style="success")],
-  [KeyboardButton(text="🎧 Поддержка",style="primary"),KeyboardButton(text="🏠 Главное меню",style="danger")]
- ],resize_keyboard=True,is_persistent=True)
+ def menu():
+  return ReplyKeyboardMarkup(keyboard=[
+   [KeyboardButton(text=bot_text("menu_app"),style="success")],
+   [KeyboardButton(text=bot_text("menu_support"),style="primary"),KeyboardButton(text=bot_text("menu_home"),style="danger")]
+  ],resize_keyboard=True,is_persistent=True)
  prompt="🎧 Напишите текст обращения ответом на это сообщение. Не отправляйте пароли, коды или данные карт."
  from contextlib import closing
  from pathlib import Path
@@ -19,7 +21,7 @@ async def main():
  @dp.message(Command("history"))
  async def history(message):
      if message.chat.type != "private" or message.from_user is None:
-         await message.answer("Откройте личный чат с ботом и отправьте /history.")
+         await message.answer(bot_text("history_private"))
          return
 
      try:
@@ -29,20 +31,20 @@ async def main():
                  (message.from_user.id,)
              ).fetchone()
          if allowed is None:
-             await message.answer("История доступна после активации доступа.")
+             await message.answer(bot_text("history_locked"))
              return
 
          rows = json.loads(Path("/var/lib/luckyjet-history/latest.json").read_text())
          values = " · ".join(f"{value:.2f}×" for _, value in rows)
      except (sqlite3.Error, OSError, ValueError, TypeError):
          logging.exception("Ошибка чтения истории Lucky Jet")
-         await message.answer("Не удалось загрузить историю. Попробуйте позже.")
+         await message.answer(bot_text("history_error"))
          return
 
      if values:
-         await message.answer("Последние записанные раунды Lucky Jet\n" + values)
+         await message.answer((bot_text("history_title")+"\n") + values)
      else:
-         await message.answer("В истории пока нет завершённых раундов.")
+         await message.answer(bot_text("history_empty"))
 
  @dp.message(CommandStart())
  async def start(m:Message):
@@ -50,35 +52,35 @@ async def main():
   if m.chat.type == "private":
    partner.visit(m.from_user.id, start_tag=(m.text or "").partition(" ")[2].strip())
    from admin_history import send_invitation
-   if await send_invitation(m, persistent_menu=menu):
+   if await send_invitation(m, persistent_menu=menu()):
     return
-  await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Открыть приложение',web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
+  await m.answer('GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры.',reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=bot_text('app_button'),web_app=WebAppInfo(url='https://'+os.environ['DOMAIN']))]]))
  import support
  from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
- @dp.message(F.text == "🚀 Открыть приложение")
+ @dp.message(lambda m: bot_menu_matches("menu_app",m.text))
  async def open_app(m:Message):
   if m.chat.type == "private":
-   await m.answer("Открыть GOLDEN KEF",reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🚀 Открыть приложение",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]))]]))
- @dp.message(F.text == "🏠 Главное меню")
+   await m.answer(bot_text("app_message"),reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=bot_text("menu_app"),web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]))]]))
+ @dp.message(lambda m: bot_menu_matches("menu_home",m.text))
  async def home(m:Message):
   if m.chat.type != "private":
    return
   from admin_history import send_invitation
-  await send_invitation(m)
- @dp.message(F.text == "🎧 Поддержка")
+  await send_invitation(m,persistent_menu=menu())
+ @dp.message(lambda m: bot_menu_matches("menu_support",m.text))
  async def support_button(m:Message):
   if m.chat.type == "private":
-   await m.answer("🎧 Центр поддержки",reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть поддержку",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/support"))]]))
+   await m.answer(bot_text("support_title"),reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=bot_text("support_button"),web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/support"))]]))
  @dp.message(F.reply_to_message.text == prompt, F.text)
  async def support_reply(m:Message):
   if m.chat.type != "private" or not m.from_user or m.reply_to_message.from_user.id != bot.id:
    return
   body=m.text.strip()
   if not body or len(body)>1200:
-   await m.answer("Введите от 1 до 1200 символов.",reply_markup=menu)
+   await m.answer(bot_text("support_length"),reply_markup=menu())
    return
   ticket=await asyncio.to_thread(support.submit,m.from_user.id,body)
-  await m.answer(f"Обращение №{ticket} принято. Ответ придёт сюда." if ticket else "Лимит обращений: 5 в час. Попробуйте позже.",reply_markup=menu)
+  await m.answer(bot_text("support_received",ticket=ticket) if ticket else bot_text("support_limit"),reply_markup=menu())
  @dp.message(Command("support"))
  async def helpdesk(m:Message):
   if m.chat.type != "private" or not m.from_user:
@@ -88,7 +90,7 @@ async def main():
    await m.answer("🎧 Поддержка\nОтправьте /support и текст обращения (до 1200 символов). Не отправляйте пароли, коды или данные карт.")
    return
   ticket=await asyncio.to_thread(support.submit,m.from_user.id,body)
-  await m.answer(f"Обращение №{ticket} принято. Ответ придёт сюда." if ticket else "Лимит обращений: 5 в час. Попробуйте позже.")
+  await m.answer(bot_text("support_received",ticket=ticket) if ticket else bot_text("support_limit"))
  async def deliver():
   while True:
    try:
@@ -96,7 +98,7 @@ async def main():
      if not await asyncio.to_thread(support.web_claim,mid):
       continue
      try:
-      await bot.send_message(uid,f"🎧 Новый ответ поддержки · №{ticket}",reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть чат",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/support?ticket="+str(ticket)))]]))
+      await bot.send_message(uid,bot_text("support_new_reply",ticket=ticket),reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=bot_text("support_chat"),web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/support?ticket="+str(ticket)))]]))
      except (TelegramForbiddenError,TelegramBadRequest):
       await asyncio.to_thread(support.web_mark,mid,-1)
      except Exception:
@@ -105,7 +107,7 @@ async def main():
       await asyncio.to_thread(support.web_mark,mid,1)
     for ticket,uid,body in await asyncio.to_thread(support.pending,"reply"): 
      try:
-      await bot.send_message(uid,f"🎧 Ответ поддержки · №{ticket}\n\n{body}")
+      await bot.send_message(uid,bot_text("support_reply_title",ticket=ticket)+"\n\n"+body)
      except (TelegramForbiddenError,TelegramBadRequest):
       await asyncio.to_thread(support.mark,ticket,"reply",-1)
      else:
