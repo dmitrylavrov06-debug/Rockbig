@@ -785,6 +785,8 @@ async function loadTexts(version){
  intro.textContent='Редактор текстов · изменения сохраняются в базе. При работающем таймере публичный сайт обновится примерно за минуту. Ссылки, логика доступа и предупреждения не редактируются.';
  const locale=document.createElement('select');locale.setAttribute('aria-label','Язык');
  for(const [value,label] of [['ru','Русский'],['hi-IN','हिंदी · Индия']]){const o=document.createElement('option');o.value=value;o.textContent=label;locale.append(o)}
+ const group=document.createElement('select');group.setAttribute('aria-label','Раздел сайта');
+ const filter=document.createElement('input');filter.type='search';filter.placeholder='Поиск по тексту или названию';filter.setAttribute('aria-label','Поиск текста');
  const field=document.createElement('select');field.setAttribute('aria-label','Поле сайта');
  const label=document.createElement('p'),area=document.createElement('textarea');area.rows=7;area.maxLength=4000;area.setAttribute('aria-label','Новый текст');
  const preview=document.createElement('article');preview.hidden=true;
@@ -793,13 +795,15 @@ async function loadTexts(version){
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
  let current=null;
  function display(){current=d.fields.find(f=>f.key===field.value);area.value=current?.value||'';label.textContent=current?(current.custom?'Изменённый текст':'Исходный текст')+' · '+current.key:'Нет полей';preview.hidden=true;save.disabled=!current;reset.disabled=!current?.custom}
- function options(){field.replaceChildren();for(const f of d.fields.filter(f=>f.locale===locale.value)){const o=document.createElement('option');o.value=f.key;o.textContent=f.label;field.append(o)}display()}
- locale.onchange=options;field.onchange=display;
+ const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Приложение',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',stats:'Динамические показатели'};
+ function options(){const selected=field.value;field.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();const matches=d.fields.filter(f=>f.locale===locale.value&&(!group.value||f.key.split('.')[1]===group.value)&&(!q||[f.label,f.key,f.value,f.default].some(v=>v.toLocaleLowerCase().includes(q))));for(const f of matches){const o=document.createElement('option');o.value=f.key;o.textContent=(f.custom?'● ':'')+f.label;field.append(o)}if(matches.some(f=>f.key===selected))field.value=selected;display()}
+ function setGroups(){group.replaceChildren();const all=document.createElement('option');all.value='';all.textContent='Все разделы';group.append(all);for(const key of [...new Set(d.fields.filter(f=>f.locale===locale.value).map(f=>f.key.split('.')[1]))]){const o=document.createElement('option');o.value=key;o.textContent=groups[key]||key;group.append(o)}options()}
+ locale.onchange=setGroups;group.onchange=options;filter.oninput=options;field.onchange=display;
  const showPreview=document.createElement('button');showPreview.textContent='Предпросмотр';showPreview.onclick=()=>{preview.hidden=false;preview.textContent=area.value};
  area.oninput=()=>{preview.hidden=true};
  async function submit(value){
    if(!current||!confirm(value===null?'Вернуть исходный текст?':'Сохранить изменение?'))return;
-   save.disabled=reset.disabled=field.disabled=locale.disabled=area.disabled=true;
+   save.disabled=reset.disabled=field.disabled=locale.disabled=group.disabled=filter.disabled=area.disabled=true;
    feedback.textContent='';
    try{
      const response=await fetch('/api/admin/site-texts',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({key:current.key,value,revision:d.revision})});
@@ -807,13 +811,13 @@ async function loadTexts(version){
      const result=await response.json();d.revision=result.revision;
      current.value=value===null?current.default:value.trim();current.custom=current.value!==current.default;display();
      feedback.textContent='Сохранено. Публикация выполняется таймером сайта.';
-   }catch(e){feedback.textContent=e.message}finally{field.disabled=locale.disabled=area.disabled=false;save.disabled=!current;reset.disabled=!current?.custom}
+   }catch(e){feedback.textContent=e.message}finally{field.disabled=locale.disabled=group.disabled=filter.disabled=area.disabled=false;save.disabled=!current;reset.disabled=!current?.custom}
  }
  save.onclick=()=>submit(area.value);reset.onclick=()=>submit(null);
- root.append(intro,locale,field,label,area,showPreview,preview,save,reset,feedback);
+ root.append(intro,locale,group,filter,field,label,area,showPreview,preview,save,reset,feedback);
  const audit=document.createElement('article');audit.textContent='Последние изменения';
  for(const e of d.history){const p=document.createElement('p');p.textContent=e.created+' UTC · '+e.key+' · '+(e.reset?'Сброс':'Изменение')+' · админ '+e.actor;audit.append(p)}
- root.append(audit);options()
+ root.append(audit);setGroups()
 }
 
 async function loadNews(v){
@@ -864,7 +868,7 @@ function renderPeriod(p){
  const a=document.createElement('article');const title=document.createElement('strong');title.textContent='Источники трафика (текущая метка)';a.append(title);for(const s of p.sources){const line=document.createElement('p');line.textContent=s.source+' · старт '+s.starts+' · рег. '+s.registrations+' · плательщики '+s.payers+' · USD '+s.usd.toFixed(2);a.append(line)}root.append(a);
 }
 document.querySelectorAll('[data-days]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.days)===days);b.onclick=()=>{days=Number(b.dataset.days);document.querySelectorAll('[data-days]').forEach(x=>x.classList.toggle('selected',Number(x.dataset.days)===days));load()}});
-document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));$('reload').onclick=load;$('search').oninput=()=>{sitePage=0;clearTimeout(timer);timer=setTimeout(load,300)};show(new URLSearchParams(location.search).get('section')==='site'?'site':'stats');
+document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));$('reload').onclick=load;$('search').oninput=()=>{sitePage=0;clearTimeout(timer);timer=setTimeout(load,300)};show(['site','texts'].includes(new URLSearchParams(location.search).get('section'))?new URLSearchParams(location.search).get('section'):'stats');
 </script></body></html>"""
 
 
