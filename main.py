@@ -303,7 +303,7 @@ def support_db():
 @app.get('/support',response_class=HTMLResponse)
 @app.get('/support/admin',response_class=HTMLResponse)
 def support_page():
-    return HTMLResponse(SUPPORT_HTML,headers={'Cache-Control':'no-store'})
+    return HTMLResponse(site_support_html(),headers={'Cache-Control':'no-store'})
 
 @app.get('/api/support/chats')
 def support_chats(x_telegram:str=Header(''),q:str='',status:str='all'):
@@ -433,6 +433,12 @@ def support_close(ticket:int,x_telegram:str=Header('')):
         c.execute('UPDATE support_chat SET closed=1 WHERE id=?',(ticket,))
     return {'ok':True}
 
+def site_support_html():
+    try:
+        return Path('/var/www/goldenkef/.site-support.html').read_text(encoding='utf-8')
+    except OSError:
+        return SUPPORT_HTML
+
 SUPPORT_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
 *{box-sizing:border-box}body{margin:0;background:#101114;color:#eee;font:16px system-ui}main{max-width:650px;margin:auto;padding:16px}h1{color:#e6ba55;font-size:22px;margin:0}small{color:#aaa}header{padding:12px 0 22px}button,textarea{font:inherit;border-radius:12px;padding:12px;border:1px solid #52452c}button{background:#d1a94f;color:#15110a;font-weight:700;cursor:pointer}button:disabled{opacity:.5}textarea{width:100%;background:#202126;color:white;resize:vertical}article{background:#202126;border-radius:14px;padding:15px;margin:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}.mine{background:#44371e;margin-left:35px}.other{margin-right:35px}#list button{display:block;width:100%;text-align:left;margin:8px 0;background:#202126;color:#eee}#error{color:#ffb1a8;white-space:pre-wrap}#messages{min-height:100px}nav{display:flex;gap:8px;margin:12px 0}nav button{flex:1}form button{width:100%;margin-top:8px} [hidden]{display:none!important}
 </style></head><body><main><header><h1>GOLDEN KEF</h1><small id="subtitle">Центр поддержки</small></header><div id="error" role="alert"></div><section id="inbox"><h2>Обращения <span id="unread" style="color:#ff7777"></span></h2><div id="adminTools" hidden><div id="stats" style="background:#202126;padding:12px;border-radius:12px;white-space:pre-line;margin-bottom:12px"></div><input id="search" placeholder="Имя, @username или ID" style="width:100%;padding:12px;background:#202126;color:white;border:1px solid #52452c;border-radius:12px"><select id="filter" style="width:100%;padding:10px;margin:8px 0;background:#202126;color:white"><option value="all">Все обращения</option><option value="open">Открытые</option><option value="closed">Закрытые</option></select></div><div id="list"></div><button id="new">Новое обращение</button></section><section id="dialog" hidden><nav><button id="back">← Назад</button><button id="close">Закрыть</button></nav><h2 id="title"></h2><button id="client" hidden>Карточка клиента</button><div id="profile" hidden style="white-space:pre-line;padding:12px;background:#202126;border-radius:12px"></div><div id="messages"></div><form id="form"><textarea id="body" maxlength="1200" placeholder="Напишите сообщение. Не отправляйте пароли и данные карт."></textarea><label style="display:block;padding:10px;color:#e6ba55">📎 Фото или скриншот <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" style="max-width:100%"></label><button id="send">Отправить</button></form></section></main><script>
@@ -509,6 +515,67 @@ def change_site_account(body:SiteAdminChange,x_telegram:str=Header('')):
                   (body.account,actor,body.action,body.cents,reason))
     return {'ok':True}
 
+
+
+# The website editor uses the same signed Telegram administrator authorization.
+def site_text_catalog():
+    try:
+        items=json.loads(Path('/var/www/goldenkef/.site-text-catalog.json').read_text(encoding='utf-8'))
+        if not isinstance(items,dict) or not items:
+            raise ValueError()
+        return items
+    except (OSError,ValueError):
+        raise HTTPException(503,'Build the public site first')
+
+def site_text_schema(c):
+    c.execute("CREATE TABLE IF NOT EXISTS site_text_override(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+    c.execute("CREATE TABLE IF NOT EXISTS site_text_revision(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL)")
+    c.execute("INSERT OR IGNORE INTO site_text_revision VALUES(1,0)")
+    c.execute("CREATE TABLE IF NOT EXISTS site_text_audit(id INTEGER PRIMARY KEY,actor INTEGER NOT NULL,key TEXT NOT NULL,old_value TEXT,new_value TEXT,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+
+@app.get('/api/admin/site-texts')
+def admin_site_texts(x_telegram:str=Header('')):
+    if support_auth(x_telegram)!=ADMIN: raise HTTPException(403)
+    from contextlib import closing
+    fields=site_text_catalog()
+    with closing(sqlite3.connect(DB,timeout=10)) as c,c:
+        site_text_schema(c)
+        revision=c.execute("SELECT revision FROM site_text_revision WHERE id=1").fetchone()[0]
+        saved=dict(c.execute("SELECT key,value FROM site_text_override"))
+        history=[dict(zip(('key','actor','created','reset'),r)) for r in c.execute("SELECT key,actor,created,new_value IS NULL FROM site_text_audit ORDER BY id DESC LIMIT 30")]
+    return {'revision':revision,'fields':[dict(info,key=k,value=saved.get(k,info['default']),custom=k in saved) for k,info in fields.items()],'history':history}
+
+class SiteTextChange(BaseModel):
+    key:str
+    value:str|None=None
+    revision:int
+
+@app.post('/api/admin/site-texts')
+def admin_save_site_text(body:SiteTextChange,x_telegram:str=Header('')):
+    actor=support_auth(x_telegram)
+    if actor!=ADMIN: raise HTTPException(403)
+    from contextlib import closing
+    fields=site_text_catalog()
+    if body.key not in fields: raise HTTPException(422,'Unknown field')
+    value=body.value.strip() if body.value is not None else None
+    if value is not None and (not value or len(value)>4000 or any(ord(ch)<32 and ch not in ('\\n','\\t') for ch in value)):
+        raise HTTPException(422,'Text must contain 1–4000 characters')
+    with closing(sqlite3.connect(DB,timeout=10)) as c,c:
+        c.execute('BEGIN IMMEDIATE')
+        site_text_schema(c)
+        revision=c.execute("SELECT revision FROM site_text_revision WHERE id=1").fetchone()[0]
+        if body.revision!=revision: raise HTTPException(409,'Refresh before saving')
+        row=c.execute("SELECT value FROM site_text_override WHERE key=?",(body.key,)).fetchone()
+        old=row[0] if row else None
+        if value==fields[body.key]['default']: value=None
+        if old==value: return {'ok':True,'revision':revision}
+        if value is None:
+            c.execute("DELETE FROM site_text_override WHERE key=?",(body.key,))
+        else:
+            c.execute("INSERT INTO site_text_override(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(body.key,value))
+        c.execute("INSERT INTO site_text_audit(actor,key,old_value,new_value) VALUES(?,?,?,?)",(actor,body.key,old,value))
+        c.execute("UPDATE site_text_revision SET revision=revision+1 WHERE id=1")
+    return {'ok':True,'revision':revision+1}
 
 @app.get('/api/admin/report')
 def admin_report(section:str='stats',q:str='',days:int=7,x_telegram:str=Header('')):
@@ -650,9 +717,9 @@ def admin_period(c,days):
 ADMIN_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
 *{box-sizing:border-box}body{background:#101114;color:#eee;font:16px system-ui;margin:0}main{max-width:700px;margin:auto;padding:18px}h1{color:#e6ba55;margin-bottom:4px}small{color:#aaa}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0}button,input,a{font:inherit;padding:12px;border-radius:12px;border:1px solid #63502c}button,a{background:#25221b;color:#e6ba55;cursor:pointer;text-decoration:none;text-align:center}button.selected{background:#d1a94f;color:#101114}input{width:100%;background:#202126;color:white}article{background:#202126;padding:16px;border-radius:14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#error{color:#ff9999}#content button{width:100%;text-align:left;margin:5px 0} [hidden]{display:none!important}
 select,textarea{width:100%;font:inherit;background:#202126;color:white;border:1px solid #63502c;border-radius:12px;padding:12px;margin:6px 0}textarea{resize:vertical}article input{margin:6px 0}
-</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="site">🌐 Сайт GOLDEN KEF</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button data-section="settings">⚙️ Настройки</button><button data-section="news">📣 Объявления</button><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
+</style></head><body><main><h1>GOLDEN KEF ADMIN</h1><small>Центр управления проектом</small><nav><button data-section="stats">📊 Аналитика</button><button data-section="site">🌐 Сайт GOLDEN KEF</button><button data-section="users">👥 Пользователи</button><button data-section="events">📋 Журнал</button><button data-section="server">🛡 Сервер</button><a href="/support/admin">🎧 Поддержка</a><button data-section="settings">⚙️ Настройки</button><button data-section="news">📣 Объявления</button><button data-section="texts">✏️ Тексты сайта</button><button id="reload">↻ Обновить</button></nav><div id="period" style="display:flex;gap:6px;margin-bottom:12px"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button></div><input id="search" hidden placeholder="Имя, username или ID"><div id="error"></div><div id="content"></div></main><script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);let section='stats',client='',seq=0,timer,days=7;
-async function load(){const v=++seq;$('error').textContent='';try{if(section==='site'){await loadSite(v);return}if(section==='news'){await loadNews(v);return}const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.settings){renderSettings(d.settings);return}if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
+async function load(){const v=++seq;$('error').textContent='';try{if(section==='site'){await loadSite(v);return}if(section==='news'){await loadNews(v);return}if(section==='texts'){await loadTexts(v);return}const q=section==='client'?client:$('search').value;const r=await fetch('/api/admin/report?section='+section+'&q='+encodeURIComponent(q)+'&days='+days,{headers:{'X-Telegram':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error(r.status===401||r.status===403?'Доступ только администратору из Telegram.':'Ошибка загрузки: '+r.status);const d=await r.json();if(v!==seq)return;$('content').replaceChildren();if(d.settings){renderSettings(d.settings);return}if(d.period){renderPeriod(d.period)}if(d.client){renderClient(d.client)}if(d.users){for(const u of d.users){const b=document.createElement('button');b.textContent=(u.display_name||'Пользователь')+(u.username?' @'+u.username:'')+' · '+u.id+' · '+(u.active?'Доступ открыт':'Доступ закрыт');b.onclick=()=>{client=String(u.id);show('client')};$('content').append(b)}if(!d.users.length)$('content').textContent='Нет результатов'}else{const a=document.createElement('article');a.textContent=d.report;$('content').append(a)}}catch(e){if(v===seq)$('error').textContent=e.message}}
 function show(s){if(s!=='site'){sitePage=0;siteAccount=0}if((section==='site')!==(s==='site'))$('search').value='';
  section=s;$('period').hidden=s!=='stats'&&!(s==='site'&&!siteAccount);$('search').hidden=s!=='users'&&!(s==='site'&&!siteAccount);$('search').placeholder=s==='site'?'Логин сайта, ID или Sub1':'Имя, username или ID';document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('selected',b.dataset.section===s));load()}
 let sitePage=0, siteAccount=0;
@@ -713,6 +780,52 @@ async function loadSite(version){
  const log=box('Журнал действий');for(const item of d.audit)line(log,item.at+' UTC · '+siteActions[item.action]+(item.cents?' · '+siteMoney(item.cents):'')+' · '+item.reason+' · Админ '+item.actor);if(!d.audit.length)line(log,'Действий пока нет');
 }
 
+
+async function loadTexts(version){
+ const headers={'X-Telegram':tg?.initData||''};
+ const r=await fetch('/api/admin/site-texts',{headers,cache:'no-store'});
+ if(!r.ok)throw Error(r.status===401||r.status===403?'Только для администратора Telegram.':r.status===503?'Сначала установите обновление публичного сайта.':'Ошибка загрузки: '+r.status);
+ const d=await r.json();if(version!==seq)return;
+ const root=$('content');root.replaceChildren();
+ const intro=document.createElement('article');
+ intro.textContent='Редактор текстов · изменения сохраняются в базе. При работающем таймере публичный сайт обновится примерно за минуту. Ссылки, логика доступа и предупреждения не редактируются.';
+ const locale=document.createElement('select');locale.setAttribute('aria-label','Язык');
+ for(const [value,label] of [['ru','Русский'],['hi-IN','हिंदी · Индия']]){const o=document.createElement('option');o.value=value;o.textContent=label;locale.append(o)}
+ const group=document.createElement('select');group.setAttribute('aria-label','Раздел сайта');
+ const filter=document.createElement('input');filter.type='search';filter.placeholder='Поиск по тексту или названию';filter.setAttribute('aria-label','Поиск текста');
+ const field=document.createElement('select');field.setAttribute('aria-label','Поле сайта');
+ const label=document.createElement('p'),area=document.createElement('textarea');area.rows=7;area.maxLength=4000;area.setAttribute('aria-label','Новый текст');
+ const preview=document.createElement('article');preview.hidden=true;
+ const save=document.createElement('button');save.textContent='Сохранить текст';
+ const reset=document.createElement('button');reset.textContent='Вернуть исходный текст';
+ const feedback=document.createElement('p');feedback.setAttribute('role','status');
+ let current=null;
+ function display(){current=d.fields.find(f=>f.key===field.value);area.value=current?.value||'';label.textContent=current?(current.custom?'Изменённый текст':'Исходный текст')+' · '+current.key:'Нет полей';preview.hidden=true;save.disabled=!current;reset.disabled=!current?.custom}
+ const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Приложение',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',support:'Поддержка',stats:'Динамические показатели'};
+ function options(){const selected=field.value;field.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();const matches=d.fields.filter(f=>f.locale===locale.value&&(!group.value||f.key.split('.')[1]===group.value)&&(!q||[f.label,f.key,f.value,f.default].some(v=>v.toLocaleLowerCase().includes(q))));for(const f of matches){const o=document.createElement('option');o.value=f.key;o.textContent=(f.custom?'● ':'')+f.label;field.append(o)}if(matches.some(f=>f.key===selected))field.value=selected;display()}
+ function setGroups(){group.replaceChildren();const all=document.createElement('option');all.value='';all.textContent='Все разделы';group.append(all);for(const key of [...new Set(d.fields.filter(f=>f.locale===locale.value).map(f=>f.key.split('.')[1]))]){const o=document.createElement('option');o.value=key;o.textContent=groups[key]||key;group.append(o)}options()}
+ locale.onchange=setGroups;group.onchange=options;filter.oninput=options;field.onchange=display;
+ const showPreview=document.createElement('button');showPreview.textContent='Предпросмотр';showPreview.onclick=()=>{preview.hidden=false;preview.textContent=area.value};
+ area.oninput=()=>{preview.hidden=true};
+ async function submit(value){
+   if(!current||!confirm(value===null?'Вернуть исходный текст?':'Сохранить изменение?'))return;
+   save.disabled=reset.disabled=field.disabled=locale.disabled=group.disabled=filter.disabled=area.disabled=true;
+   feedback.textContent='';
+   try{
+     const response=await fetch('/api/admin/site-texts',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({key:current.key,value,revision:d.revision})});
+     if(!response.ok)throw Error(response.status===409?'Другой сеанс изменил тексты. Нажмите Обновить.':response.status===422?'Введите от 1 до 4000 символов.':'Ошибка сохранения: '+response.status);
+     const result=await response.json();d.revision=result.revision;
+     current.value=value===null?current.default:value.trim();current.custom=current.value!==current.default;display();
+     feedback.textContent='Сохранено. Публикация выполняется таймером сайта.';
+   }catch(e){feedback.textContent=e.message}finally{field.disabled=locale.disabled=group.disabled=filter.disabled=area.disabled=false;save.disabled=!current;reset.disabled=!current?.custom}
+ }
+ save.onclick=()=>submit(area.value);reset.onclick=()=>submit(null);
+ root.append(intro,locale,group,filter,field,label,area,showPreview,preview,save,reset,feedback);
+ const audit=document.createElement('article');audit.textContent='Последние изменения';
+ for(const e of d.history){const p=document.createElement('p');p.textContent=e.created+' UTC · '+e.key+' · '+(e.reset?'Сброс':'Изменение')+' · админ '+e.actor;audit.append(p)}
+ root.append(audit);setGroups()
+}
+
 async function loadNews(v){
  const headers={'X-Telegram':tg?.initData||''};
  const r=await fetch('/api/admin/news',{headers,cache:'no-store'});if(!r.ok)throw Error('Ошибка загрузки: '+r.status);
@@ -761,7 +874,7 @@ function renderPeriod(p){
  const a=document.createElement('article');const title=document.createElement('strong');title.textContent='Источники трафика (текущая метка)';a.append(title);for(const s of p.sources){const line=document.createElement('p');line.textContent=s.source+' · старт '+s.starts+' · рег. '+s.registrations+' · плательщики '+s.payers+' · USD '+s.usd.toFixed(2);a.append(line)}root.append(a);
 }
 document.querySelectorAll('[data-days]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.days)===days);b.onclick=()=>{days=Number(b.dataset.days);document.querySelectorAll('[data-days]').forEach(x=>x.classList.toggle('selected',Number(x.dataset.days)===days));load()}});
-document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));$('reload').onclick=load;$('search').oninput=()=>{sitePage=0;clearTimeout(timer);timer=setTimeout(load,300)};show(new URLSearchParams(location.search).get('section')==='site'?'site':'stats');
+document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));$('reload').onclick=load;$('search').oninput=()=>{sitePage=0;clearTimeout(timer);timer=setTimeout(load,300)};show(['site','texts'].includes(new URLSearchParams(location.search).get('section'))?new URLSearchParams(location.search).get('section'):'stats');
 </script></body></html>"""
 
 
@@ -994,7 +1107,7 @@ async def website_app(request: Request, call_next):
     if uid is None:
         return JSONResponse({},status_code=401)
     if route == 'support-page' and request.method == 'GET':
-        return HTMLResponse(SUPPORT_HTML.replace("'/api/support/", "'/api/site/app/support/"),
+        return HTMLResponse(site_support_html().replace("'/api/support/", "'/api/site/app/support/"),
                             headers={'Cache-Control':'no-store'})
     token = website_uid.set(uid)
     try:

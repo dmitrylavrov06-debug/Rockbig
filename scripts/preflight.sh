@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v node >/dev/null || { echo "Node.js required for JavaScript validation; install nodejs"; exit 1; }
-python3 -m py_compile ./*.py scripts/monitor-history.py scripts/backup-databases.py scripts/publish-round-view.py
+python3 -m py_compile ./*.py scripts/monitor-history.py scripts/backup-databases.py scripts/publish-round-view.py scripts/build-public-site.py
 python3 - <<'PY'
 import ast, pathlib, subprocess, tempfile
 from html.parser import HTMLParser
@@ -43,3 +43,7 @@ for name,html in pages.items():
     print(name,'JavaScript OK')
 print('Preflight passed')
 PY
+
+# Build the public site using an isolated temporary text database.
+python3 -m unittest discover -s tests -p 'test_hi_in_site.py'
+python3 -m unittest discover -s tests -p 'test_site_text_editor.py'
