@@ -303,7 +303,7 @@ def support_db():
 @app.get('/support',response_class=HTMLResponse)
 @app.get('/support/admin',response_class=HTMLResponse)
 def support_page():
-    return HTMLResponse(SUPPORT_HTML,headers={'Cache-Control':'no-store'})
+    return HTMLResponse(site_support_html(),headers={'Cache-Control':'no-store'})
 
 @app.get('/api/support/chats')
 def support_chats(x_telegram:str=Header(''),q:str='',status:str='all'):
@@ -432,6 +432,12 @@ def support_close(ticket:int,x_telegram:str=Header('')):
         support_allowed(c,ticket,uid)
         c.execute('UPDATE support_chat SET closed=1 WHERE id=?',(ticket,))
     return {'ok':True}
+
+def site_support_html():
+    try:
+        return Path('/var/www/goldenkef/.site-support.html').read_text(encoding='utf-8')
+    except OSError:
+        return SUPPORT_HTML
 
 SUPPORT_HTML="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
 *{box-sizing:border-box}body{margin:0;background:#101114;color:#eee;font:16px system-ui}main{max-width:650px;margin:auto;padding:16px}h1{color:#e6ba55;font-size:22px;margin:0}small{color:#aaa}header{padding:12px 0 22px}button,textarea{font:inherit;border-radius:12px;padding:12px;border:1px solid #52452c}button{background:#d1a94f;color:#15110a;font-weight:700;cursor:pointer}button:disabled{opacity:.5}textarea{width:100%;background:#202126;color:white;resize:vertical}article{background:#202126;border-radius:14px;padding:15px;margin:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}.mine{background:#44371e;margin-left:35px}.other{margin-right:35px}#list button{display:block;width:100%;text-align:left;margin:8px 0;background:#202126;color:#eee}#error{color:#ffb1a8;white-space:pre-wrap}#messages{min-height:100px}nav{display:flex;gap:8px;margin:12px 0}nav button{flex:1}form button{width:100%;margin-top:8px} [hidden]{display:none!important}
@@ -795,7 +801,7 @@ async function loadTexts(version){
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
  let current=null;
  function display(){current=d.fields.find(f=>f.key===field.value);area.value=current?.value||'';label.textContent=current?(current.custom?'Изменённый текст':'Исходный текст')+' · '+current.key:'Нет полей';preview.hidden=true;save.disabled=!current;reset.disabled=!current?.custom}
- const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Приложение',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',stats:'Динамические показатели'};
+ const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Приложение',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',support:'Поддержка',stats:'Динамические показатели'};
  function options(){const selected=field.value;field.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();const matches=d.fields.filter(f=>f.locale===locale.value&&(!group.value||f.key.split('.')[1]===group.value)&&(!q||[f.label,f.key,f.value,f.default].some(v=>v.toLocaleLowerCase().includes(q))));for(const f of matches){const o=document.createElement('option');o.value=f.key;o.textContent=(f.custom?'● ':'')+f.label;field.append(o)}if(matches.some(f=>f.key===selected))field.value=selected;display()}
  function setGroups(){group.replaceChildren();const all=document.createElement('option');all.value='';all.textContent='Все разделы';group.append(all);for(const key of [...new Set(d.fields.filter(f=>f.locale===locale.value).map(f=>f.key.split('.')[1]))]){const o=document.createElement('option');o.value=key;o.textContent=groups[key]||key;group.append(o)}options()}
  locale.onchange=setGroups;group.onchange=options;filter.oninput=options;field.onchange=display;
@@ -1101,7 +1107,7 @@ async def website_app(request: Request, call_next):
     if uid is None:
         return JSONResponse({},status_code=401)
     if route == 'support-page' and request.method == 'GET':
-        return HTMLResponse(SUPPORT_HTML.replace("'/api/support/", "'/api/site/app/support/"),
+        return HTMLResponse(site_support_html().replace("'/api/support/", "'/api/site/app/support/"),
                             headers={'Cache-Control':'no-store'})
     token = website_uid.set(uid)
     try:
