@@ -13,6 +13,85 @@ DB = "/opt/luckyjet/data.db"
 LUCKY_JET_URL = "https://r1wapac.com/v3/lucky-jet-updated?p=la44"
 
 
+
+# Shared admin-managed Telegram copy. Existing DB and deployment paths are reused.
+# Keys are stable; never use editable strings as callback IDs or command names.
+BOT_COPY = {
+    "menu_app": ("Меню · приложение", "🚀 Открыть приложение", 48),
+    "menu_support": ("Меню · поддержка", "🎧 Поддержка", 48),
+    "menu_home": ("Меню · главное меню", "🏠 Главное меню", 48),
+    "app_button": ("Кнопка приложения", "Открыть приложение", 64),
+    "app_message": ("Сообщение открытия приложения", "Открыть GOLDEN KEF", 400),
+    "support_title": ("Заголовок поддержки", "🎧 Центр поддержки", 400),
+    "support_button": ("Кнопка поддержки", "Открыть поддержку", 64),
+    "support_chat": ("Кнопка чата", "Открыть чат", 64),
+    "support_received": ("Подтверждение обращения", "Обращение №{ticket} принято. Ответ придёт сюда.", 400),
+    "support_limit": ("Лимит обращений", "Лимит обращений: 5 в час. Попробуйте позже.", 400),
+    "support_length": ("Проверка длины обращения", "Введите от 1 до 1200 символов.", 400),
+    "support_new_reply": ("Уведомление о новом ответе", "🎧 Новый ответ поддержки · №{ticket}", 400),
+    "support_reply_title": ("Заголовок ответа поддержки", "🎧 Ответ поддержки · №{ticket}", 400),
+    "history_private": ("История · личный чат", "Откройте личный чат с ботом и отправьте /history.", 400),
+    "history_locked": ("История · нет доступа", "История доступна после активации доступа.", 400),
+    "history_error": ("История · ошибка", "Не удалось загрузить историю. Попробуйте позже.", 400),
+    "history_title": ("История · заголовок", "Последние записанные раунды Lucky Jet", 400),
+    "history_empty": ("История · нет данных", "В истории пока нет завершённых раундов.", 400),
+    "welcome_title": ("Приветствие", "🚀 Добро пожаловать в GOLDEN KEF!", 300),
+    "welcome_info": ("Приветствие · описание", "У каждого раунда Lucky Jet своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.", 400),
+    "registered_title": ("Регистрация · заголовок статуса", "✅ Регистрация подтверждена!", 250),
+    "registered_info": ("Регистрация · информация", "Твой игровой аккаунт связан с ботом.", 300),
+    "deposit_title": ("Пополнение · заголовок статуса", "💳 Для доступа учтено:", 100),
+    "deposit_complete": ("Пополнение · подтверждение", "Пополнения подтверждены.", 300),
+    "access_title": ("Доступ · заголовок уведомления", "🔓 Сигналы открыты!", 200),
+    "access_return": ("Доступ · приветствие пользователя", "👋 С возвращением в GOLDEN KEF! Доступ открыт.", 300),
+    "access_button": ("Доступ · кнопка приложения", "🚀 Открыть сигналы", 64),
+    "recover_keep": ("Смена аккаунта · оставить текущий", "Оставить текущий аккаунт", 64),
+    "recover_back": ("Смена аккаунта · вернуться", "Вернуться к регистрации", 64),
+    "recover_stale": ("Смена аккаунта · устаревший запрос", "Этот шаг уже неактуален. Открой /start.", 180),
+}
+BOT_MENU_KEYS = ("menu_app","menu_support","menu_home")
+
+def bot_text_catalog():
+    return {"ru.bot."+key: {"default":default,"label":"Telegram-бот · "+label,"locale":"ru","max_length":limit,
+                            "placeholders":sorted(_bot_placeholders(default))}
+            for key,(label,default,limit) in BOT_COPY.items()}
+
+def _bot_placeholders(value):
+    from string import Formatter
+    names=set()
+    for _,name,spec,conversion in Formatter().parse(value):
+        if name is not None:
+            if not re.fullmatch(r"[a-z_]+",name) or spec or conversion:
+                raise ValueError("Invalid placeholder")
+            names.add(name)
+    return names
+
+def validate_bot_text(key,value):
+    _,default,limit=BOT_COPY[key]
+    if not value or len(value.encode("utf-16-le"))//2>limit:
+        raise ValueError("Invalid length")
+    if _bot_placeholders(value)!=_bot_placeholders(default):
+        raise ValueError("Keep the original placeholders")
+    if key in BOT_MENU_KEYS:
+        if "\n" in value or value.startswith("/") or any(value==BOT_COPY[k][1] for k in BOT_MENU_KEYS if k!=key):
+            raise ValueError("Invalid menu label")
+
+def bot_text(key, **values):
+    default=BOT_COPY[key][1]
+    value=default
+    try:
+        with closing(sqlite3.connect(Path(DB).resolve().as_uri()+"?mode=ro",uri=True,timeout=.25)) as c:
+            row=c.execute("SELECT value FROM site_text_override WHERE key=?",("ru.bot."+key,)).fetchone()
+        if row:
+            validate_bot_text(key,row[0])
+            value=row[0]
+    except (sqlite3.Error,OSError,ValueError):
+        pass
+    return value.format(**values)
+
+def bot_menu_matches(key,value):
+    # Existing keyboards using the original labels remain functional.
+    return value in (BOT_COPY[key][1],bot_text(key))
+
 def postback_token(event):
     key = Path("/var/lib/luckyjet-admin/postback.key").read_bytes().strip()
     if not key:
