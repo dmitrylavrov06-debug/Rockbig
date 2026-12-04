@@ -35,6 +35,7 @@ def keyboard(label, action):
 def menu():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🌐 Управление сайтом", web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/admin?section=site"))],
+        [InlineKeyboardButton(text="✏️ Тексты сайта и бота", web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"/admin?section=texts"))],
         [InlineKeyboardButton(text="Активные пользователи", callback_data="aud:list:0")],
         [InlineKeyboardButton(text="Рассылка активным", callback_data="aud:compose")],
         [InlineKeyboardButton(text="Найти пользователя", callback_data="wallet:search")],
@@ -421,6 +422,7 @@ async def send_invitation(message, persistent_menu=None):
         text, label, url, click_id = offer
         stage = "welcome" if text == partner.stage_text(False, 0, False) else "deposit"
         text = partner.render_bot_stage_copy(text)
+        label = partner.bot_text("partner_register" if label == "🚀 Зарегистрироваться" else "partner_account")
         rows = [[InlineKeyboardButton(text=label, url=url)]]
         add_recovery_button(rows, uid, click_id)
     else:
@@ -478,7 +480,7 @@ async def recover_account(callback):
     if action == "no":
         await callback.message.edit_text("Текущий аккаунт сохранён. Можно продолжить пополнение по прежней ссылке.")
     else:
-        rows = [[InlineKeyboardButton(text="🚀 Зарегистрироваться", url=result)]]
+        rows = [[InlineKeyboardButton(text=partner.bot_text("partner_register"), url=result)]]
         caption = ("Новая ссылка готова. Зарегистрируйся по кнопке ниже. "
                    "Когда партнёр подтвердит регистрацию, я напишу сюда.")
         await callback.message.edit_media(InputMediaPhoto(media=banner("registration"), caption=caption),
@@ -493,7 +495,7 @@ def notice_keyboard(action, uid):
         account = partner.find_account(str(uid))
         if not partner.valid_url(url) or not account or account[1]:
             return None
-        button = InlineKeyboardButton(text="💳 Открыть мой аккаунт", url=partner.tracked_url(url, action))
+        button = InlineKeyboardButton(text=partner.bot_text("partner_account"), url=partner.tracked_url(url, action))
     else:
         return None
     rows = [[button]]
