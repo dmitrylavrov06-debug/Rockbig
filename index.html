@@ -79,45 +79,70 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 .gameSwitch{display:flex;gap:6px;align-items:center;margin:0 0 14px;padding:5px;border:1px solid var(--line);border-radius:14px;background:#151125}
 .gameSwitch a{flex:1;min-height:44px;display:grid;place-items:center;border-radius:10px;text-decoration:none;color:var(--dim);font-size:14px;font-weight:750}
 .gameSwitch a[aria-current=page]{color:#ffe4a0;background:#352454;border:1px solid #9275c5}
-body.aviator{--text:#faf7f8;--dim:#d0bfc5;--line:#63404a;--pink:#ff5269;background:radial-gradient(ellipse at 10% 8%,#541223,transparent 47%),radial-gradient(ellipse at 95% 55%,#2d101b,transparent 55%),#110e12}
-.aviator::before{background-image:radial-gradient(circle,#ff9aa966 1px,transparent 1.5px);opacity:.2}
-.aviator .brand{color:#ff5269;text-shadow:0 0 24px #ff284955}.aviator .brand span{color:#fff}
-.aviator .card{background:linear-gradient(145deg,#28191f,#18151b);border-color:#68414b}
-.aviator .hero{background:radial-gradient(ellipse at 50% 5%,#711529,#20161d 65%);border-color:#a34c5f}
-.aviator .portrait{background-image:none;mask-image:none;margin-bottom:-15px;overflow:hidden}
-.aviator .portrait::after{display:none}
+/* Crimson aviation theme, inspired by the supplied red/white reference. */
+body.aviator{--text:#fff8f9;--dim:#d7c1c6;--line:#66303e;--pink:#fa3759;background:radial-gradient(ellipse at 10% 0,#650d25 0,transparent 43%),radial-gradient(ellipse at 95% 56%,#300e19,transparent 50%),#100d11}
+body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 115px,#f03b5810 116px 117px,transparent 118px 180px);opacity:.5;animation:avBackground 30s linear infinite}
+@keyframes avBackground{to{background-position:180px 0}}
+.aviator .brand{color:#ff526c;text-shadow:none}.aviator .brand span{color:#fff}
+.aviator .card{background:linear-gradient(150deg,#29171e,#1a1419 72%);border-color:#66303e;box-shadow:0 10px 24px #0005}
+.aviator .hero{background:linear-gradient(180deg,#a20931 0%,#780b28 32%,#2c1520 69%,#1c141c 100%);border-color:#ba3654;box-shadow:0 12px 38px #0007}
+.aviator .portrait{background-image:none;mask-image:none;aspect-ratio:2.6;margin-bottom:-7px;overflow:hidden}
+.aviator .hero .portrait::after{display:none}
 #aviatorArt{display:none;width:100%;height:100%;position:absolute;inset:0}
 .aviator #aviatorArt{display:block}
-.aviator .hero .number{color:#ff6277;text-shadow:0 3px 0 #792332,0 0 30px #ff31525c}
+.aviator #avAircraft{transform-box:fill-box;transform-origin:center;animation:avFlight 5s ease-in-out infinite}
+.aviator #avTrail{stroke-dasharray:9 12;animation:avTrail 7s linear infinite}
+.aviator #avPropeller{transform-box:fill-box;transform-origin:center;animation:avPropeller .5s linear infinite}
+.aviator #avClouds{animation:avClouds 20s linear infinite}
+@keyframes avFlight{0%,100%{transform:translate(-5px,5px) rotate(-1deg)}50%{transform:translate(5px,-7px) rotate(1deg)}}
+@keyframes avTrail{to{stroke-dashoffset:-84}}
+@keyframes avPropeller{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.18)}}
+@keyframes avClouds{0%,100%{transform:translateX(0)}50%{transform:translateX(-24px)}}
+.aviator .hero .number{color:#fff4f6;text-shadow:0 2px 0 #75243c,0 0 22px #d73a5c55}
 .aviator .hero h1{color:#fff4f6}
-.aviator .hero::after{background:linear-gradient(90deg,transparent,#ff4a62,transparent)}
-.aviator .avg,.aviator .sim-balance,.aviator .statsMetrics strong,.aviator .depositBlock p{color:#ff8999}
-.aviator button,.aviator .gameSwitch,.aviator .tabs{background:#21171d;border-color:#63404a}
+.aviator .hero::after{background:linear-gradient(90deg,transparent,#fa5371,transparent);animation:none}
+.aviator .avg,.aviator .sim-balance,.aviator .statsMetrics strong,.aviator .depositBlock p{color:#ffb6c5}
+.aviator button,.aviator .gameSwitch,.aviator .tabs{background:#24151d;border-color:#66303e}
 .aviator .tabs button{background:transparent;border-color:transparent}
-.aviator .tabs button[aria-pressed=true],.aviator .gameSwitch a[aria-current=page],.aviator .chartFilters button[aria-pressed=true]{background:#572332;border-color:#e26d81;color:#fff2f4}
-.aviator li,.aviator .statsMetrics>div{background:#38232c;border-color:#6c4651;color:#fff0f3}
-.aviator li:first-child{background:#632c3c;outline-color:#e26d81}
-.aviator #rounds li[data-band=low]{color:#d8c1ca}.aviator #rounds li[data-band=mid]{color:#ffb5c1}.aviator #rounds li[data-band=high]{color:#ff7a90}
-.aviator .statsTrack{background:#44252f}.aviator .statsTrack>div{background:linear-gradient(90deg,#b52544,#ff8598)}
-.aviator .profileHero,.aviator #launchScreen{background:radial-gradient(ellipse at top,#621b2e,#181319 75%)}
+.aviator .tabs button[aria-pressed=true],.aviator .gameSwitch a[aria-current=page],.aviator .chartFilters button[aria-pressed=true]{background:#7a1433;border-color:#ed6380;color:#fff}
+.aviator li,.aviator .statsMetrics>div{background:#34202a;border-color:#653240;color:#fff0f3}
+.aviator li:first-child{background:#662138;outline-color:#e35e7a}
+.aviator #rounds li[data-band=low]{color:#d8c1ca}.aviator #rounds li[data-band=mid]{color:#ffc0ce}.aviator #rounds li[data-band=high]{color:#ff8fa7}
+.aviator .statsTrack{background:#44252f}.aviator .statsTrack>div{background:linear-gradient(90deg,#a20c34,#ef6685)}
+.aviator .profileHero,.aviator #launchScreen{background:radial-gradient(ellipse at top,#8f1031,#181319 75%)}
+.aviator #launchScreen::before{background-image:repeating-linear-gradient(125deg,transparent 0 90px,#fff1 91px 92px);opacity:.4}
+.aviator .launchOrbit{border-color:#ffb3c5;box-shadow:0 0 28px #d8254550;animation:none}
+.aviator .launchOrbit svg:first-child{display:none}
+#avLaunchPlane{display:none}
+.aviator #avLaunchPlane{display:block;animation:avFlight 5s ease-in-out infinite}
+.aviator .launchProgress{background:#572137}.aviator .launchProgress::after{background:linear-gradient(90deg,#b81942,#fff1f5)}
 .aviator .orbitAvatar,.aviator .supportIcon,.aviator .prefRow input:checked{background:#64263a;border-color:#e26d81}
+.aviator .orbitAvatar::after{border-color:#f5a0b4}
 .aviator .launchEdition,.aviator .profileHero>small,.aviator .supportLink>span:last-child{color:#ffb1bd}
 .aviator button:focus-visible,.aviator a:focus-visible{outline:2px solid #ff9caf;outline-offset:2px}
 .aviator .eventRow.unread{background:#42232d;border-color:#ff6277}
 .aviator #helpCenter input{background:#25171e;border-color:#915363}
-.aviator #helpCenter summary,.aviator .helpSupport{color:#ffc6d0}
+.aviator #helpCenter summary,.aviator .helpSupport,.aviator .eventRow a{color:#ffc6d0}
+.aviator .tabs button,.aviator .gameSwitch a,.aviator .chartFilters button{transition:background-color .18s ease,border-color .18s ease}
+.aviator .statsTrack>div{transition:width .3s ease}
+.aviator #roundChart polyline{animation:avChartIn .28s ease-out}
+@keyframes avChartIn{from{opacity:.55}to{opacity:1}}
+/* Do not turn synthetic outcomes into celebratory effects. */
+.aviator .newround .number,.aviator .newround li:first-child{animation:none}
+.aviator.quietMotion *, .aviator.quietMotion *::before,.aviator.quietMotion *::after,body.aviator.quietMotion::before{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){body.aviator::before,.aviator *, .aviator *::before,.aviator *::after{animation:none!important;transition:none!important}}
 #demoNotice{font-size:13px;line-height:1.5;border:1px solid #b85c6d;background:#361b25;padding:12px;border-radius:14px;margin:0 0 14px;color:#fff2f4}
 #demoNotice strong{display:block;color:#ff9bab;letter-spacing:.08em}
 #demoGameLink{width:100%;min-height:44px;margin:-4px 0 15px;color:#ffc6d0}
 </style></head>
-<body><div id="launchScreen" role="status" aria-live="polite"><div class="launchOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" width="86" height="86"><circle cx="50" cy="50" r="31" fill="#30234e" stroke="#b79aff"/><ellipse cx="50" cy="50" rx="44" ry="15" transform="rotate(-30 50 50)" fill="none" stroke="#ffe4a0" stroke-width="2"/><circle cx="84" cy="28" r="4" fill="#ffe4a0"/></svg></div><div class="brand">GOLDEN <span>KEF</span></div><small class="launchEdition">LUCKY SPACE</small><p>Подключение к серверу…</p><div class="launchProgress" aria-hidden="true"></div></div><main>
+<body><div id="launchScreen" role="status" aria-live="polite"><div class="launchOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" width="86" height="86"><circle cx="50" cy="50" r="31" fill="#30234e" stroke="#b79aff"/><ellipse cx="50" cy="50" rx="44" ry="15" transform="rotate(-30 50 50)" fill="none" stroke="#ffe4a0" stroke-width="2"/><circle cx="84" cy="28" r="4" fill="#ffe4a0"/></svg><svg id="avLaunchPlane" viewBox="0 0 100 100" width="86" height="86" aria-hidden="true"><g transform="translate(50 50) rotate(-24)" fill="#fff8fa"><path d="M-40 9L-30-1L-18 3L25-9Q38-12 39 0L28 7L-24 14Z"/><path d="M-28 5L-40-12L-33-14L-12 5ZM0 2L-18-19L-9-22L27-4ZM7 5L-12 22L-3 25L28 6Z"/><path d="M42-19Q47-19 44 0Q47 19 42 19Z"/></g></svg></div><div class="brand">GOLDEN <span>KEF</span></div><small class="launchEdition">LUCKY SPACE</small><p>Подключение к серверу…</p><div class="launchProgress" aria-hidden="true"></div></div><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
 <nav class="gameSwitch" aria-label="Выбор игры"><a id="luckyGame" href="?game=luckyjet">🚀 Lucky Jet</a><a id="aviatorGame" href="?game=aviator">✈ Aviator</a></nav><aside id="demoNotice" hidden><strong>AVIATOR · ДЕМО</strong>Синтетические тестовые числа, не реальные раунды и не прогноз. Баланс и результаты — виртуальные единицы. 18+.</aside>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
 <nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16m16-16a11 11 0 0 1 0 16"/></svg><span>Сигнал</span></button><button id="simTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/></svg><span>Баланс</span></button><button id="recordsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 1v6m-5 2h10"/></svg><span>Рекорды</span></button><button id="eventsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>События</span><b id="eventBadge" hidden></b></button><button id="profileTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Профиль</span></button></nav>
 <div id="live">
-<section class="card hero"><div class="portrait" aria-hidden="true"><svg id="aviatorArt" viewBox="0 0 600 222" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="avfade" x2="0" y2="1"><stop stop-color="#ff3b5b" stop-opacity=".28"/><stop offset="1" stop-color="#26161e" stop-opacity="0"/></linearGradient><radialGradient id="avhalo"><stop stop-color="#ff3554" stop-opacity=".36"/><stop offset="1" stop-color="#ff3554" stop-opacity="0"/></radialGradient></defs><path d="M0 210 Q 155 210 300 108 T600 25 V222H0Z" fill="url(#avfade)"/><ellipse cx="390" cy="85" rx="210" ry="110" fill="url(#avhalo)"/><g fill="none" stroke="#f64c67" opacity=".27"><path d="M0 180H600M0 135H600M0 90H600M100 0V222M200 0V222M300 0V222M400 0V222M500 0V222"/><path d="M40 207Q250 195 410 75" stroke-width="3" stroke-dasharray="8 9"/></g><g transform="translate(395 82) rotate(-27)" fill="#ff5269" stroke="#ffd3d9" stroke-width="1.5"><path d="M-116 0L-30 -10 23 -68 43 -68 16 -10 93 -8Q125 0 93 8L16 10 43 68 23 68 -30 10 -116 0Z"/><path d="M-66 -5L-91 -30 -104 -30 -96 0 -104 30 -91 30 -66 5Z"/></g></svg></div>
+<section class="card hero"><div class="portrait" aria-hidden="true"><svg id="aviatorArt" viewBox="0 0 600 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="avfade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d20a3c"/><stop offset="1" stop-color="#730f29" stop-opacity=".05"/></linearGradient><radialGradient id="avhalo"><stop stop-color="#ff7798" stop-opacity=".27"/><stop offset="1" stop-color="#ff7798" stop-opacity="0"/></radialGradient></defs><path d="M0 0H600V230H0Z" fill="url(#avfade)"/><ellipse cx="310" cy="83" rx="240" ry="130" fill="url(#avhalo)"/><g id="avClouds" fill="none" stroke="#ffb3c8" stroke-width="1" opacity=".16"><path d="M-20 65H120M30 77H160M405 41H610M450 53H600M-20 174H95M430 155H620"/></g><path id="avTrail" d="M-10 202Q125 203 210 145T480 48" fill="none" stroke="#ffb0c2" stroke-width="2" opacity=".5"/><g id="avAircraft"><g transform="translate(304 99) rotate(-18) scale(1.16)" fill="#fff8fa" stroke-linejoin="round"><path d="M-120 24L-102 5L-78 10L-51 22L31 3L70-15Q89-24 99-14L111 2L100 14L64 22L-22 34L-95 38Z"/><path d="M-100 19L-120-8L-108-14L-74 14Z"/><path d="M-8 15L-62-31L-43-37L66-3L46 7Z" stroke="#b30c36" stroke-width="3"/><path d="M19 17L-24 49L-5 53L75 13Z" stroke="#b30c36" stroke-width="2"/><path d="M2 7L15-20Q24-32 43-24L64-12L43 3Z" fill="#9e1234" stroke="#fff8fa" stroke-width="4"/><path d="M31-24L31 3" stroke="#fff8fa" stroke-width="3"/><path d="M-74 25L72 13" stroke="#b30c36" stroke-width="3"/><path d="M104-5H116V4H104Z"/><g transform="translate(118 0)"><g id="avPropeller"><path d="M0-39Q8-38 4-13L1 0L-4 13Q-8 38 0 39Q-7 15-2 0L4-14Q8-36 0-39Z" fill="#fff8fa"/><ellipse rx="3" ry="39" fill="#fff8fa" opacity=".65"/></g><circle r="5"/></g></g></g><text x="300" y="201" text-anchor="middle" font-size="29" font-weight="900" font-style="italic" letter-spacing=".8" fill="#fff8fa">AVIATOR</text><path d="M263 213H337" stroke="#fff8fa" stroke-width="3" stroke-linecap="round" opacity=".75"/></svg></div>
 <h1>Сигнал на следующий раунд</h1><div id="signalSlot" class="signal-slot"><p class="number" id="point">—</p><button id="unlock" type="submit" form="partner" hidden>Получить доступ ↗</button></div><small id="terms" hidden>Зарегистрируйся по ссылке и дождись подтверждения в боте.</small></section>
 <button id="demoGameLink" type="button" hidden>Открыть игру ↗ (демо недоступно)</button><div id="liveGameLink"><form id="partner" class="partner" method="post" action="/api/partner/open" target="_blank" rel="noopener noreferrer" hidden>
 <input type="hidden" name="telegram"><input type="hidden" name="url">
@@ -363,7 +388,7 @@ function drawRoundChart(){
  if(!rows.length)return;
  const add=(tag,attrs,label)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(label)e.textContent=label;svg.append(e);return e};
  const max=Math.max(2,...rows.map(r=>r[1])),top=Math.log(max),x=i=>40+i*268/Math.max(1,rows.length-1),y=v=>140-Math.log(Math.max(1,v))/top*120;
- for(let i=0;i<=3;i++){const v=Math.exp(top*i/3),yy=y(v);add('line',{x1:40,x2:308,y1:yy,y2:yy,stroke:'#51436e','stroke-dasharray':'3 4'});add('text',{x:34,y:yy+3,'text-anchor':'end',fill:'#c1b9d9','font-size':9},new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1,notation:'compact'}).format(v)+'×')}
+ for(let i=0;i<=3;i++){const v=Math.exp(top*i/3),yy=y(v);add('line',{x1:40,x2:308,y1:yy,y2:yy,stroke:aviatorDemo?'#66303e':'#51436e','stroke-dasharray':'3 4'});add('text',{x:34,y:yy+3,'text-anchor':'end',fill:aviatorDemo?'#d7c1c6':'#c1b9d9','font-size':9},new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1,notation:'compact'}).format(v)+'×')}
  add('polyline',{points:rows.map((r,i)=>x(i)+','+y(r[1])).join(' '),fill:'none',stroke:aviatorDemo?'#ff6277':'#b79aff','stroke-width':1.7,'stroke-linejoin':'round'});
  rows.forEach((r,i)=>{const dot=add('circle',{cx:x(i),cy:y(r[1]),r:rows.length>50?2:3,fill:aviatorDemo?'#ff9bab':'#ffe4a0'});const hit=add('circle',{cx:x(i),cy:y(r[1]),r:8,fill:'transparent',tabindex:0,role:'button','aria-label':coefficient(r[1])});const select=()=>{byId('chartDetail').textContent='Раунд …'+String(r[0]).slice(-6)+' · '+coefficient(r[1])};hit.addEventListener('click',select);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}})});
 }

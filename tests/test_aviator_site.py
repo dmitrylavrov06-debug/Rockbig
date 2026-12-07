@@ -32,6 +32,11 @@ class AviatorSiteTest(unittest.TestCase):
                 self.assertIn('id="'+tab+'Tab"', demo)
             self.assertIn("demoDashboard", demo)
             self.assertIn("aviatorArt", demo)
+            for element in ("avAircraft", "avPropeller", "avTrail", "avLaunchPlane"):
+                self.assertIn('id="'+element+'"', demo)
+            self.assertIn("body.aviator.quietMotion::before", demo)
+            self.assertIn("@media(prefers-reduced-motion:reduce)", demo)
+            self.assertIn("Синтетические тестовые числа", demo)
             env["GOLDENKEF_AVIATOR_MODE"] = "real"
             self.assertIn("Данные Aviator пока недоступны", build())
             self.assertIn('href="/aviator/"', (output / "index.html").read_text())
