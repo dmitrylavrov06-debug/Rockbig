@@ -49,3 +49,5 @@ python3 -m unittest discover -s tests -p 'test_hi_in_site.py'
 python3 -m unittest discover -s tests -p 'test_site_text_editor.py'
 
 python3 -m unittest discover -s tests -p 'test_bot_text_editor.py'
+
+python3 -m unittest discover -s tests -p 'test_aviator_site.py'
