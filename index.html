@@ -138,6 +138,12 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 <body><div id="launchScreen" role="status" aria-live="polite"><div class="launchOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" width="86" height="86"><circle cx="50" cy="50" r="31" fill="#30234e" stroke="#b79aff"/><ellipse cx="50" cy="50" rx="44" ry="15" transform="rotate(-30 50 50)" fill="none" stroke="#ffe4a0" stroke-width="2"/><circle cx="84" cy="28" r="4" fill="#ffe4a0"/></svg><svg id="avLaunchPlane" viewBox="0 0 100 100" width="86" height="86" aria-hidden="true"><g transform="translate(50 50) rotate(-24)" fill="#fff8fa"><path d="M-40 9L-30-1L-18 3L25-9Q38-12 39 0L28 7L-24 14Z"/><path d="M-28 5L-40-12L-33-14L-12 5ZM0 2L-18-19L-9-22L27-4ZM7 5L-12 22L-3 25L28 6Z"/><path d="M42-19Q47-19 44 0Q47 19 42 19Z"/></g></svg></div><div class="brand">GOLDEN <span>KEF</span></div><small class="launchEdition">LUCKY SPACE</small><p>Подключение к серверу…</p><div class="launchProgress" aria-hidden="true"></div></div><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
 <nav class="gameSwitch" aria-label="Выбор игры"><a id="luckyGame" href="?game=luckyjet">🚀 Lucky Jet</a><a id="aviatorGame" href="?game=aviator">✈ Aviator</a></nav><aside id="demoNotice" hidden><strong>AVIATOR · ДЕМО</strong>Синтетические тестовые числа, не реальные раунды и не прогноз. Баланс и результаты — виртуальные единицы. 18+.</aside>
+<section id="aviatorHistoryPanel" hidden aria-label="История Aviator">
+<section class="card hero"><h1>AVIATOR · История коэффициентов</h1><p id="avHistoryStatus" role="status" aria-live="polite">Подключение к источнику…</p><p class="number" id="avLastValue">—</p><small>Последний наблюдавшийся коэффициент, не сигнал</small><p class="note">Наблюдения интерфейса при выключенном деморежиме. История может быть неполной; данные не подтверждены оператором и не предсказывают следующие раунды. 18+.</p></section>
+<section class="card"><h2>Статистика последних 100 наблюдений</h2><div class="statsMetrics"><div><small>Всего записей</small><strong id="avTotal">—</strong></div><div><small>В выборке</small><strong id="avCount">—</strong></div><div><small>Среднее</small><strong id="avAverage">—</strong></div><div><small>Минимум</small><strong id="avMinimum">—</strong></div><div><small>Максимум</small><strong id="avMaximum">—</strong></div></div><p class="note" id="avObservedAt"></p></section>
+<section class="card"><h2>График наблюдений</h2><small>От старых к новым · логарифмическая шкала</small><svg id="avHistoryChart" viewBox="0 0 320 160" style="width:100%;height:auto" role="img" aria-label="График исторических коэффициентов"></svg></section>
+<section class="card"><h2>Последние коэффициенты</h2><small>Сначала новые · время наблюдения</small><ol id="avHistoryRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px;padding:0;list-style:none"></ol></section>
+</section>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
 <nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16m16-16a11 11 0 0 1 0 16"/></svg><span>Сигнал</span></button><button id="simTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/></svg><span>Баланс</span></button><button id="recordsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 1v6m-5 2h10"/></svg><span>Рекорды</span></button><button id="eventsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>События</span><b id="eventBadge" hidden></b></button><button id="profileTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Профиль</span></button></nav>
@@ -207,6 +213,7 @@ const coefficient=value=>fmt.format(value)+'×';
 const adminPage=!website&&new URLSearchParams(location.search).get('admin')==='1';
 const selectedGame=new URLSearchParams(location.search).get('game');
 const aviatorDemo=!adminPage&&(selectedGame==='aviator'||(selectedGame!=='luckyjet'&&location.pathname.replace(/\/$/,'')==='/aviator'));
+const aviatorHistory=aviatorDemo&&new URLSearchParams(location.search).get('mode')!=='demo';
 const gameRoot=website?'/app/':location.pathname;
 byId('luckyGame').href=gameRoot+'?game=luckyjet';
 byId('aviatorGame').href=gameRoot+'?game=aviator';
@@ -225,6 +232,11 @@ if(aviatorDemo){
  document.querySelector('#records .card:nth-child(2) h2').textContent='Максимум тестовой выборки';
  document.querySelector('#events h1').textContent='Уведомления аккаунта GOLDEN KEF';
  try{tg?.setHeaderColor?.('#21171d');tg?.setBackgroundColor?.('#110e12');tg?.setBottomBarColor?.('#21171d')}catch{}
+}
+if(aviatorHistory){
+ byId('demoNotice').hidden=true;byId('aviatorHistoryPanel').hidden=false;byId('notice').hidden=true;
+ document.title='GOLDEN KEF · Aviator · История';
+ document.querySelector('.launchEdition').textContent='AVIATOR · ИСТОРИЯ';
 }
 let latestId=null, busy=false;
 async function api(path,body){
@@ -517,8 +529,49 @@ function finishLaunch(){
 }
 const launchTimeout=setTimeout(finishLaunch,8000);
 let nextPoll=0,failures=0;
+function renderAviatorHistory(data){
+ const valid=data?.game==='aviator'&&data.source==='aviator_ui_observed'&&data.operator_verified===false&&data.prediction===false;
+ const status=valid?data.status:'unavailable';
+ const rows=valid&&['recent','stale'].includes(status)&&Array.isArray(data.observations)?data.observations.filter(r=>Number.isFinite(r.multiplier)&&r.multiplier>=1).slice(0,100):[];
+ const values=rows.map(r=>r.multiplier);
+ const label={recent:'История обновляется',stale:'Данные устарели · показаны последние наблюдения',empty:'Пока нет наблюдений',unavailable:'История временно недоступна'}[status]||'История временно недоступна';
+ if(byId('avHistoryStatus').textContent!==label)byId('avHistoryStatus').textContent=label;
+ const set=(id,value)=>{byId(id).textContent=value};
+ set('avLastValue',values.length?coefficient(values[0]):'—');
+ set('avTotal',valid&&Number.isSafeInteger(data.total_observations)?data.total_observations.toLocaleString('ru-RU'):'—');
+ set('avCount',values.length?String(values.length):'—');
+ set('avAverage',values.length?coefficient(values.reduce((a,b)=>a+b,0)/values.length):'—');
+ set('avMinimum',values.length?coefficient(Math.min(...values)):'—');
+ set('avMaximum',values.length?coefficient(Math.max(...values)):'—');
+ const date=rows.length?new Date(data.last_observed_at):null;
+ set('avObservedAt',date&&Number.isFinite(date.getTime())?'Последнее наблюдение: '+date.toLocaleString('ru-RU'):'');
+ const key=JSON.stringify(rows);
+ if(key===avHistoryKey)return;
+ avHistoryKey=key;
+ const list=byId('avHistoryRows');
+ list.replaceChildren(...rows.map(r=>{const li=document.createElement('li'),t=document.createElement('small');li.textContent=coefficient(r.multiplier);t.style.display='block';const date=new Date(r.observed_at);t.textContent=Number.isFinite(date.getTime())?date.toLocaleTimeString('ru-RU'):'';li.append(t);return li}));
+ const svg=byId('avHistoryChart');svg.replaceChildren();
+ if(!values.length)return;
+ const series=[...values].reverse(),top=Math.log(Math.max(2,...series)),x=i=>34+278*i/Math.max(1,series.length-1),y=v=>143-125*Math.log(v)/top;
+ const add=(tag,attrs,content)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(content)e.textContent=content;svg.append(e)};
+ for(let i=0;i<=3;i++){const v=Math.exp(top*i/3);add('line',{x1:34,y1:y(v),x2:312,y2:y(v),stroke:'#66303e','stroke-dasharray':'3 4'});add('text',{x:30,y:y(v)+3,'text-anchor':'end','font-size':9,fill:'#e9cbd1'},new Intl.NumberFormat('ru-RU',{notation:'compact',maximumFractionDigits:1}).format(v)+'×')}
+ add('polyline',{points:series.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:'#ff8fa7','stroke-width':2});
+ series.forEach((v,i)=>add('circle',{cx:x(i),cy:y(v),r:2.5,fill:'#fff2f4'}));
+}
+let avHistoryKey=null;
+async function refreshAviatorHistory(){
+ busy=true;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ try{
+  const response=await fetch(website?'/api/site/aviator-history':'/api/aviator-history',{cache:'no-store',signal:controller.signal});
+  if(!response.ok)throw Error('History unavailable');
+  renderAviatorHistory(await response.json());
+ }catch{renderAviatorHistory(null)}
+ finally{clearTimeout(timer);busy=false;clearTimeout(launchTimeout);finishLaunch();nextPoll=Date.now()+2000}
+}
 async function refresh(){
  if(busy||document.hidden)return;
+ if(aviatorHistory){await refreshAviatorHistory();return}
  if(aviatorDemo){refreshDemo();nextPoll=Date.now()+1000;return}
  if(!website&&!tg?.initData){byId('notice').textContent='Открой приложение из личного чата Telegram.';clearTimeout(launchTimeout);finishLaunch();return}
  busy=true;
@@ -537,7 +590,7 @@ async function refresh(){
   byId('notice').textContent=error.status===403?'Доступ ожидает активации.':error.status===401?'Открой приложение заново из Telegram.':'Не удалось получить данные. Повторяем подключение…';
  }finally{busy=false;clearTimeout(launchTimeout);finishLaunch();nextPoll=Date.now()+(failures?Math.min(30000,2000*2**failures):prefs.economy?6000:byId('live').hidden?5000:2000)}
 }
-if(aviatorDemo){guest=true;byId('readEvents').hidden=true;demoAccount()}
+if(aviatorDemo&&!aviatorHistory){guest=true;byId('readEvents').hidden=true;demoAccount()}
 refresh();setInterval(()=>{if(!document.hidden&&Date.now()>=nextPoll&&(!adminPage||byId('admin').hidden))refresh()},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){nextPoll=0;refresh()}});
 </script><script>(()=>{const input=document.getElementById('helpSearch');const items=[...document.querySelectorAll('#helpItems details')];input.addEventListener('input',()=>{const q=input.value.trim().toLocaleLowerCase('ru');let count=0;for(const item of items){item.hidden=!item.textContent.toLocaleLowerCase('ru').includes(q);if(!item.hidden)count++;}document.getElementById('helpEmpty').hidden=count!==0;});})();</script></body></html>

@@ -31,6 +31,11 @@ class AviatorSiteTest(unittest.TestCase):
             for tab in ("live", "sim", "records", "events", "profile"):
                 self.assertIn('id="'+tab+'Tab"', demo)
             self.assertIn("demoDashboard", demo)
+            self.assertIn('id="aviatorHistoryPanel"', demo)
+            self.assertIn("refreshAviatorHistory", demo)
+            self.assertIn("/api/site/aviator-history", demo)
+            self.assertIn("Последний наблюдавшийся коэффициент, не сигнал", demo)
+            self.assertIn("GOLDEN KEF · Aviator · История", demo)
             self.assertIn("aviatorArt", demo)
             for element in ("avAircraft", "avPropeller", "avTrail", "avLaunchPlane"):
                 self.assertIn('id="'+element+'"', demo)

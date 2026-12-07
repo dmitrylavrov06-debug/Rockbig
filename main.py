@@ -153,6 +153,56 @@ def access(body:Access,x_telegram:str=Header('')):
  with db() as c: c.execute('UPDATE users SET active=? WHERE id=?',(body.active,body.id))
  return {'ok':True}
 
+# Public descriptive history only. No synthetic fallback or prediction.
+@app.get('/api/aviator-history')
+@app.get('/api/site/aviator-history')
+def aviator_history():
+    from datetime import datetime, timezone
+    from math import isfinite
+    from fastapi.responses import JSONResponse
+    now = datetime.now(timezone.utc)
+    result = {"game": "aviator", "source": "aviator_ui_observed",
+              "operator_verified": False, "complete_history": False,
+              "prediction": False, "status": "unavailable",
+              "total_observations": None, "last_observed_at": None,
+              "observations": []}
+    try:
+        with Path("/var/lib/aviator-history/latest.json").open(encoding="utf-8") as f:
+            raw = json.loads(f.read(131073))
+        if raw.get("schema_version") != 1 or raw.get("game") != "aviator" or raw.get("source") != "aviator_ui_observed":
+            raise ValueError("Unknown provenance")
+        if any(raw.get(k) is not False for k in ("operator_verified", "complete_history", "prediction")):
+            raise ValueError("Unexpected provenance flags")
+        def age(value):
+            stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if stamp.tzinfo is None:
+                raise ValueError("Timezone required")
+            return (now - stamp).total_seconds()
+        generated_age = age(raw["generated_at"])
+        if not 0 <= generated_age <= 15 or raw.get("status") not in ("recent", "stale", "empty"):
+            raise ValueError("Exporter unavailable")
+        rows = raw["observations"]
+        total = raw["total_observations"]
+        if not isinstance(rows, list) or len(rows) > 100 or type(total) is not int or total < len(rows):
+            raise ValueError("Invalid sample")
+        previous = float("inf")
+        for row in rows:
+            rid, value, stamp = row["observation_id"], row["multiplier"], row["observed_at"]
+            if type(rid) is not int or not 0 < rid < previous or type(value) not in (int, float) or not isfinite(value) or value < 1 or age(stamp) < 0:
+                raise ValueError("Invalid observation")
+            previous = rid
+        if rows:
+            last = max((row["observed_at"] for row in rows), key=lambda stamp: -age(stamp))
+            result.update(status="recent" if age(last) <= 120 and raw["status"] == "recent" else "stale",
+                          total_observations=total, last_observed_at=last,
+                          observations=[{k: row[k] for k in ("observation_id", "multiplier", "observed_at")} for row in rows])
+        elif total == 0 and raw["status"] == "empty":
+            result.update(status="empty", total_observations=0)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        pass
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
 @app.get('/api/dashboard')
 def dashboard(x_telegram: str = Header('')):
     profile = me(x_telegram)
