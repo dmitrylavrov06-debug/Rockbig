@@ -1,0 +1,21 @@
+[Unit]
+Description=Local Aviator historical UI observation JSON exporter
+After=local-fs.target
+
+[Service]
+Type=simple
+User=jetcollector
+Group=jetcollector
+ExecStart=/usr/bin/python3 /opt/jet-monitor/publish-aviator-history.py
+Restart=always
+RestartSec=10
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/aviator-history
+
+[Install]
+WantedBy=multi-user.target
