@@ -28,10 +28,14 @@ class HistoryTest(unittest.TestCase):
             now=datetime.now(timezone.utc)
             row={"observation_id":1,"multiplier":2.5,"observed_at":(now-timedelta(seconds=1)).isoformat(),"private":"excluded"}
             data={"schema_version":1,"game":"aviator","source":"aviator_ui_observed","operator_verified":False,"complete_history":False,"prediction":False,"status":"recent","generated_at":now.isoformat(),"total_observations":1,"observations":[row]}
+            data["all_average"]=2.5
+            data["highs"]={"today":row,"all":row}
             f.write_text(json.dumps(data))
             result=route()
             self.assertEqual(result["status"],"recent")
             self.assertNotIn("private",result["observations"][0])
+            self.assertEqual(result["all_average"],2.5)
+            self.assertNotIn("private",result["highs"]["all"])
             data["observations"][0]["observed_at"]=(now-timedelta(seconds=121)).isoformat()
             f.write_text(json.dumps(data))
             self.assertEqual(route()["status"],"stale")

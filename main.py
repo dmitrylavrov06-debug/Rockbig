@@ -196,6 +196,15 @@ def aviator_history():
             result.update(status="recent" if age(last) <= 120 and raw["status"] == "recent" else "stale",
                           total_observations=total, last_observed_at=last,
                           observations=[{k: row[k] for k in ("observation_id", "multiplier", "observed_at")} for row in rows])
+            mean = raw.get("all_average")
+            if type(mean) in (int, float) and isfinite(mean) and mean >= 1:
+                result["all_average"] = mean
+            highs = {}
+            for key in ("today", "all"):
+                row = (raw.get("highs") or {}).get(key)
+                if row and type(row.get("observation_id")) is int and row["observation_id"] > 0 and type(row.get("multiplier")) in (int, float) and isfinite(row["multiplier"]) and row["multiplier"] >= 1 and age(row["observed_at"]) >= 0:
+                    highs[key] = {k: row[k] for k in ("observation_id", "multiplier", "observed_at")}
+            result["highs"] = highs
         elif total == 0 and raw["status"] == "empty":
             result.update(status="empty", total_observations=0)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
