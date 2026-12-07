@@ -173,6 +173,14 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 #aviatorHistoryPanel .statsMetrics{margin:10px 0;gap:7px}
 #aviatorHistoryPanel .statsMetrics>div{padding:10px}
 #aviatorHistoryPanel .statsMetrics strong{font-variant-numeric:tabular-nums}
+#avModelCard .avModelValues{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+#avModelCard .avModelValues strong{display:block;font-size:clamp(20px,6vw,30px);color:#ffbccc;overflow-wrap:anywhere}
+#avModelCard .avModelValues small{display:block}
+#avModelCard .avModelMetrics{font-size:13px;line-height:1.65;margin-bottom:10px}
+#avModelTable{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+#avModelTable th,#avModelTable td{text-align:right;padding:9px 3px;border-bottom:1px solid var(--line)}
+#avModelTable th:first-child,#avModelTable td:first-child{text-align:left}
+#avModelCard details{margin-top:12px}#avModelCard summary{cursor:pointer;padding:8px 0}
 </style></head>
 <body><div id="launchScreen" role="status" aria-live="polite"><div class="launchOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" width="86" height="86"><circle cx="50" cy="50" r="31" fill="#30234e" stroke="#b79aff"/><ellipse cx="50" cy="50" rx="44" ry="15" transform="rotate(-30 50 50)" fill="none" stroke="#ffe4a0" stroke-width="2"/><circle cx="84" cy="28" r="4" fill="#ffe4a0"/></svg><svg id="avLaunchPlane" viewBox="0 0 100 100" width="86" height="86" aria-hidden="true"><g transform="translate(50 50) rotate(-24)" fill="#fff8fa"><path d="M-40 9L-30-1L-18 3L25-9Q38-12 39 0L28 7L-24 14Z"/><path d="M-28 5L-40-12L-33-14L-12 5ZM0 2L-18-19L-9-22L27-4ZM7 5L-12 22L-3 25L28 6Z"/><path d="M42-19Q47-19 44 0Q47 19 42 19Z"/></g></svg></div><div class="brand">GOLDEN <span>KEF</span></div><small class="launchEdition">LUCKY SPACE</small><p>Подключение к серверу…</p><div class="launchProgress" aria-hidden="true"></div></div><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
@@ -181,6 +189,7 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 <div class="avHistoryTop"><span id="avHistoryStatus" data-status="unavailable" role="status" aria-live="polite">Подключение…</span><span class="avSource">ИСТОРИЯ · 18+</span></div>
 <div id="avOverview" data-av-view="overview">
 <section class="card hero avHero"><div id="avHistoryArtSlot"></div><h1>Последний коэффициент</h1><p class="number" id="avLastValue">—</p><small>Последний наблюдавшийся коэффициент, не сигнал</small><p id="avObservedAt"></p></section>
+<section class="card" id="avModelCard"><h2>Проверка расчётной модели</h2><small>Только завершённые наблюдения · исторический тест</small><div class="avModelValues"><div><small>Расчёт для последнего проверенного наблюдения</small><strong id="avModelEstimate">—</strong></div><div><small>Фактический коэффициент этого наблюдения</small><strong id="avModelActual">—</strong></div></div><p class="note" id="avModelAt"></p><div class="avModelMetrics" id="avModelMetrics"></div><p class="note" id="avModelEmpty">Для проверки необходимо минимум 11 наблюдений.</p><details><summary>История сравнения</summary><table id="avModelTable"><thead><tr><th scope="col">Запись</th><th scope="col">Расчёт</th><th scope="col">Факт</th><th scope="col">Ошибка</th></tr></thead><tbody id="avModelRows"></tbody></table></details><p class="note">Ретроспективная проверка: каждый расчёт использует только более ранние записи. Не сигнал на будущий раунд. Наблюдения могут содержать пропуски.</p></section>
 <section class="card"><h2>Средний коэффициент</h2><div class="avAverageGrid"><div><small>Вся история</small><strong id="avAverageAll">—</strong><small id="avSampleAll"></small></div><div><small>Последние 100</small><strong id="avAverage100">—</strong><small id="avSample100"></small></div><div><small>Последние 10</small><strong id="avAverage10">—</strong><small id="avSample10"></small></div></div><small id="avOverviewSample"></small></section>
 </div>
 <div id="avGraph" data-av-view="overview"><section class="card"><h2>График наблюдений</h2><small>От старых к новым · логарифмическая шкала</small><div class="chartFilters" aria-label="Количество наблюдений"><button type="button" data-av-range="20" aria-pressed="true">20</button><button type="button" data-av-range="50" aria-pressed="false">50</button><button type="button" data-av-range="100" aria-pressed="false">100</button></div><svg id="avHistoryChart" viewBox="0 0 320 160" role="img" aria-label="График исторических коэффициентов"></svg><p class="note" id="avChartDetail"></p></section></div>
@@ -598,6 +607,36 @@ function finishLaunch(){
 }
 const launchTimeout=setTimeout(finishLaunch,8000);
 let nextPoll=0,failures=0;
+function avHistoricalModel(rows){
+ // Input is newest-first; use only earlier completed observations from this snapshot.
+ const ordered=[...rows].reverse(),entries=[];
+ if(ordered.some((r,i)=>!Number.isSafeInteger(r.observation_id)||!Number.isFinite(r.multiplier)||r.multiplier<1||(i>0&&r.observation_id<=ordered[i-1].observation_id)))return {entries:[],mae:null,baselineMae:null};
+ for(let i=10;i<ordered.length;i++){
+  const prior=ordered.slice(i-10,i).map(r=>r.multiplier);
+  const sorted=[...prior].sort((a,b)=>a-b);
+  const baseline=(sorted[4]+sorted[5])/2;
+  const estimate=Math.round(prior.reduce((sum,v,j)=>sum+(j+1)*v,0)/55*100)/100;
+  const actual=ordered[i].multiplier;
+  entries.push({id:ordered[i].observation_id,at:ordered[i].observed_at,estimate,actual,error:Math.abs(estimate-actual),baselineError:Math.abs(baseline-actual)});
+ }
+ const average=key=>entries.length?entries.reduce((sum,e)=>sum+e[key],0)/entries.length:null;
+ return {entries,mae:average('error'),baselineMae:average('baselineError')};
+}
+function renderAvHistoricalModel(rows){
+ const model=avHistoricalModel(rows),last=model.entries[model.entries.length-1],set=(id,v)=>{byId(id).textContent=v};
+ set('avModelEstimate',last?coefficient(last.estimate):'—');
+ set('avModelActual',last?coefficient(last.actual):'—');
+ set('avModelAt',last?'Наблюдение №'+last.id+' · '+new Date(last.at).toLocaleString('ru-RU'):'');
+ set('avModelMetrics',last?'Проверено: '+model.entries.length+' · средняя абсолютная ошибка: '+coefficient(model.mae)+' · ошибка базового метода (медиана): '+coefficient(model.baselineMae):'');
+ byId('avModelEmpty').hidden=!!last;
+ byId('avModelRows').replaceChildren(...model.entries.slice(-20).reverse().map(e=>{
+  const tr=document.createElement('tr');
+  for(const v of ['№'+e.id,coefficient(e.estimate),coefficient(e.actual),coefficient(e.error)]){
+   const td=document.createElement('td');td.textContent=v;tr.append(td);
+  }
+  return tr;
+ }));
+}
 function avReplay(rows){
  let balance=1000;const entries=[],periods=[];let group=0;
  for(const [i,r] of [...rows].reverse().entries()){
@@ -673,6 +712,7 @@ function renderAviatorHistory(data){
  const key=JSON.stringify([avChartRange,rows]);
  if(key===avHistoryKey)return;
  avHistoryKey=key;
+ renderAvHistoricalModel(rows);
  renderAvRetrospective(rows);
  const bands=byId('avHistoryBands');
  bands.replaceChildren();
