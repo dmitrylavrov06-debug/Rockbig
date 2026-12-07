@@ -1,0 +1,47 @@
+"""Aviator route, separate history, and fail-closed data handling."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class AviatorSiteTest(unittest.TestCase):
+    def test_aviator(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "public"
+            snapshot = root / "aviator.json"
+            env = dict(os.environ, GOLDENKEF_AVIATOR_DATA=str(snapshot),
+                       GOLDENKEF_TEXT_DB=str(root / "missing.db"))
+
+            def build():
+                subprocess.run([sys.executable, str(ROOT / "scripts/build-public-site.py"),
+                                str(output)], env=env, check=True)
+                return (output / "aviator/index.html").read_text(encoding="utf-8")
+
+            self.assertIn("Данные Aviator пока недоступны", build())
+            self.assertIn('href="/aviator/"', (output / "index.html").read_text())
+            self.assertIn("https://goldenkef.xyz/aviator/", (output / "app/index.html").read_text())
+            self.assertIn("https://goldenkef.xyz/aviator/", (output / "sitemap.xml").read_text())
+            data = {"game": "aviator", "updated_at": datetime.now(timezone.utc).isoformat(),
+                    "rounds": [[str(i), i+1] for i in range(100)]}
+            snapshot.write_text(json.dumps(data))
+            doc = build()
+            self.assertIn("5.50×", doc)
+            self.assertIn("50.50×", doc)
+            self.assertIn("Снимок данных на момент сборки", doc)
+            data["game"] = "luckyjet"
+            snapshot.write_text(json.dumps(data))
+            self.assertIn("Данные Aviator пока недоступны", build())
+            data["game"] = "aviator"
+            data["updated_at"] = (datetime.now(timezone.utc)-timedelta(hours=1)).isoformat()
+            snapshot.write_text(json.dumps(data))
+            self.assertIn("Данные устарели", build())
+
+if __name__ == "__main__":
+    unittest.main()
