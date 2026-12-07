@@ -205,6 +205,23 @@ def aviator_history():
                 if row and type(row.get("observation_id")) is int and row["observation_id"] > 0 and type(row.get("multiplier")) in (int, float) and isfinite(row["multiplier"]) and row["multiplier"] >= 1 and age(row["observed_at"]) >= 0:
                     highs[key] = {k: row[k] for k in ("observation_id", "multiplier", "observed_at")}
             result["highs"] = highs
+            check = raw.get("model_check")
+            if isinstance(check, dict) and check.get("method") == "weighted_recent_v1_retrospective":
+                pairs = check.get("entries")
+                count = check.get("count")
+                if isinstance(pairs, list) and len(pairs) <= 20 and type(count) is int and len(pairs) <= count <= 90:
+                    clean = []
+                    known = {row["observation_id"]: row for row in result["observations"]}
+                    for pair in pairs:
+                        row = known.get(pair.get("observation_id"))
+                        estimate, actual, error = (pair.get(k) for k in ("estimate", "actual", "error"))
+                        if not row or any(type(v) not in (int, float) or not isfinite(v) for v in (estimate, actual, error)) or estimate < 1 or actual != row["multiplier"] or error < 0 or abs(error-abs(estimate-actual)) > .011:
+                            break
+                        clean.append({"observation_id":row["observation_id"], "observed_at":row["observed_at"], "estimate":estimate, "actual":actual, "error":error})
+                    else:
+                        mae = check.get("mae")
+                        if (count == 0 and mae is None) or (type(mae) in (int,float) and isfinite(mae) and mae >= 0):
+                            result["model_check"] = {"method":check["method"], "count":count, "mae":mae, "entries":clean}
         elif total == 0 and raw["status"] == "empty":
             result.update(status="empty", total_observations=0)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):

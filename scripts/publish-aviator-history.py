@@ -14,6 +14,39 @@ from pathlib import Path
 
 SOURCE = "aviator_ui_observed"
 
+import math
+from decimal import Decimal, ROUND_HALF_UP
+
+def cents(value):
+    return int((Decimal(str(value))*100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+def weighted_recent(values, upper):
+    # Same ordinary formula as Lucky Jet: newest first, linearly decreasing weights.
+    n = len(values)
+    weights = n*(n+1)//2
+    weighted = sum((n-i)*min(value,upper) for i,value in enumerate(values))
+    return max(100,min(upper,(weighted+weights//2)//weights))
+
+def evaluate(rows):
+    """Newest-first completed observations. No current or future target is emitted."""
+    ordered = list(reversed(rows))
+    entries = []
+    running = 0
+    for i, row in enumerate(ordered):
+        actual = cents(row["multiplier"])
+        if i >= 10:
+            prior = [cents(r["multiplier"]) for r in reversed(ordered[i-10:i])]
+            target = weighted_recent(prior, running//i)
+            entries.append(dict(observation_id=row["observation_id"],
+                                observed_at=row["observed_at"], estimate=target/100,
+                                actual=actual/100, error=abs(target-actual)/100))
+        running += actual
+    return {"method":"weighted_recent_v1_retrospective",
+            "count":len(entries),
+            "mae":sum(r["error"] for r in entries)/len(entries) if entries else None,
+            "entries":list(reversed(entries[-20:]))}
+
+
 def snapshot(database, now=None, stale_after=120):
     now = now or datetime.now(timezone.utc)
     with closing(sqlite3.connect(Path(database).resolve().as_uri()+"?mode=ro", uri=True, timeout=2)) as db:
@@ -57,6 +90,7 @@ def snapshot(database, now=None, stale_after=120):
         "stale_after_seconds": stale_after,
         "status": "empty" if not items else ("stale" if age > stale_after else "recent"),
         "total_observations": total, "all_average": all_average, "highs": highs,
+        "model_check": evaluate(items),
         "statistics": {"scope": "latest_100_observations", "count": len(values),
                        "average": round(sum(values)/len(values),2) if values else None,
                        "minimum": min(values) if values else None,
