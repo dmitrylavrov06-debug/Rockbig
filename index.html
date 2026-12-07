@@ -181,6 +181,7 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 <div class="avHistoryTop"><span id="avHistoryStatus" data-status="unavailable" role="status" aria-live="polite">Подключение…</span><span class="avSource">ИСТОРИЯ · 18+</span></div>
 <div id="avOverview" data-av-view="overview">
 <section class="card hero avHero"><div id="avHistoryArtSlot"></div><h1>Последний коэффициент</h1><p class="number" id="avLastValue">—</p><small>Последний наблюдавшийся коэффициент, не сигнал</small><p id="avObservedAt"></p></section>
+<section class="card" id="avModelCard"><h2>Проверка модели Lucky Jet на Aviator</h2><small>Ретроспектива · только завершённые наблюдения</small><div class="statsMetrics"><div><small>Расчёт для завершённого наблюдения</small><strong id="avModelEstimate">—</strong></div><div><small>Фактический результат</small><strong id="avModelActual">—</strong></div></div><p class="note" id="avModelMetrics"></p><div id="avModelRows"></div><p class="note">Обычная формула Lucky Jet: 10 предыдущих коэффициентов, линейные веса и ограничение средней по доступной предыдущей выборке. Не прогноз следующего раунда; возможны пропуски наблюдений.</p></section>
 <section class="card"><h2>Средний коэффициент</h2><div class="avAverageGrid"><div><small>Вся история</small><strong id="avAverageAll">—</strong><small id="avSampleAll"></small></div><div><small>Последние 100</small><strong id="avAverage100">—</strong><small id="avSample100"></small></div><div><small>Последние 10</small><strong id="avAverage10">—</strong><small id="avSample10"></small></div></div><small id="avOverviewSample"></small></section>
 </div>
 <div id="avGraph" data-av-view="overview"><section class="card"><h2>График наблюдений</h2><small>От старых к новым · логарифмическая шкала</small><div class="chartFilters" aria-label="Количество наблюдений"><button type="button" data-av-range="20" aria-pressed="true">20</button><button type="button" data-av-range="50" aria-pressed="false">50</button><button type="button" data-av-range="100" aria-pressed="false">100</button></div><svg id="avHistoryChart" viewBox="0 0 320 160" role="img" aria-label="График исторических коэффициентов"></svg><p class="note" id="avChartDetail"></p></section></div>
@@ -670,6 +671,11 @@ function renderAviatorHistory(data){
  const date=rows.length?new Date(data.last_observed_at):null;
  set('avObservedAt',date&&Number.isFinite(date.getTime())?'Последнее наблюдение: '+date.toLocaleString('ru-RU'):'');
  renderAvRecords(valid?data:null);
+ const check=valid?data.model_check:null,pairs=Array.isArray(check?.entries)?check.entries:[],last= pairs[0];
+ set('avModelEstimate',last?coefficient(last.estimate):'—');set('avModelActual',last?coefficient(last.actual):'—');
+ set('avModelMetrics',last?'Проверено: '+check.count+' · средняя абсолютная ошибка '+coefficient(check.mae):'Недостаточно данных для проверки или экспортёр не обновлён.');
+ const modelRoot=byId('avModelRows'),modelKey=JSON.stringify(pairs);
+ if(modelRoot.dataset.key!==modelKey){modelRoot.dataset.key=modelKey;modelRoot.replaceChildren(...pairs.map(e=>{const div=document.createElement('div');div.className='trade';div.textContent='№'+e.observation_id+' · расчёт '+coefficient(e.estimate)+' · факт '+coefficient(e.actual)+' · ошибка '+coefficient(e.error);return div}))}
  const key=JSON.stringify([avChartRange,rows]);
  if(key===avHistoryKey)return;
  avHistoryKey=key;
