@@ -74,17 +74,52 @@ button:focus-visible{outline:2px solid #c5afff;outline-offset:3px}
 .prefRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.prefRow strong,.prefRow small{display:block}.prefRow strong{font-size:14px}.prefRow input{appearance:none;flex:none;width:44px;height:26px;border-radius:20px;background:#494158;border:1px solid #74618c;position:relative;cursor:pointer}.prefRow input:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#f1eaff}.prefRow input:checked{background:#7955b9}.prefRow input:checked:before{left:21px}.prefRow input:focus-visible{outline:2px solid #c5afff}#prefReset{width:100%;margin-top:14px}.quietMotion *, .quietMotion *:before,.quietMotion *:after{animation:none!important;transition:none!important}.quietMotion:before{animation:none!important}.quietBadge #eventBadge{display:none!important}
 #launchScreen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 35%,#352052,transparent 60%),#090914;text-align:center;padding:24px}#launchScreen:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,#fff9 1px,transparent 1.5px);background-size:71px 89px;opacity:.35}.launchOrbit{width:112px;height:112px;display:grid;place-items:center;position:relative;border:1px dashed #b79aff80;border-radius:50%;box-shadow:0 0 35px #a478ff44;animation:launchSpin 12s linear infinite}.launchEdition{letter-spacing:.35em;color:#c5a6ff}.launchProgress{width:min(180px,70vw);height:4px;background:#342849;border-radius:8px;overflow:hidden}.launchProgress:after{content:"";display:block;width:40%;height:100%;background:linear-gradient(90deg,#b79aff,#ffe4a0);border-radius:8px;animation:launchMove 1.4s ease-in-out infinite alternate}@keyframes launchSpin{to{transform:rotate(360deg)}}@keyframes launchMove{to{transform:translateX(150%)}}#launchScreen p{font-size:13px;color:var(--dim)}
 .statsMetrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.statsMetrics>div{background:#241b3b;border:1px solid #55416e;border-radius:12px;padding:12px}.statsMetrics strong{display:block;color:#ffe4a0;font-size:20px;margin-top:5px}.statsBand{margin:12px 0;font-size:12px}.statsTrack{height:8px;background:#342849;border-radius:10px;overflow:hidden;margin-top:6px}.statsTrack>div{height:100%;background:linear-gradient(90deg,#7955b9,#c5a6ff);border-radius:10px}
-</style><style>#helpCenter input{box-sizing:border-box;width:100%;margin:12px 0;padding:12px;border:1px solid #8266b1;border-radius:12px;background:#160f2b;color:#fff;font:inherit}#helpCenter details{padding:12px 0;border-bottom:1px solid #ffffff20}#helpCenter summary{cursor:pointer;font-weight:600;color:#e9dafa}#helpCenter details p{margin:8px 0 0;line-height:1.5}#helpCenter details small{display:block;margin-top:8px;color:#c5a9ee}#helpCenter [hidden]{display:none!important}.helpSupport{display:block;margin-top:14px;color:#f0cd80;text-decoration:none}</style></head>
+</style><style>#helpCenter input{box-sizing:border-box;width:100%;margin:12px 0;padding:12px;border:1px solid #8266b1;border-radius:12px;background:#160f2b;color:#fff;font:inherit}#helpCenter details{padding:12px 0;border-bottom:1px solid #ffffff20}#helpCenter summary{cursor:pointer;font-weight:600;color:#e9dafa}#helpCenter details p{margin:8px 0 0;line-height:1.5}#helpCenter details small{display:block;margin-top:8px;color:#c5a9ee}#helpCenter [hidden]{display:none!important}.helpSupport{display:block;margin-top:14px;color:#f0cd80;text-decoration:none}</style><style>
+/* Aviator visual skin: shared layout, no Lucky Jet artwork or colors in demo. */
+.gameSwitch{display:flex;gap:6px;align-items:center;margin:0 0 14px;padding:5px;border:1px solid var(--line);border-radius:14px;background:#151125}
+.gameSwitch a{flex:1;min-height:44px;display:grid;place-items:center;border-radius:10px;text-decoration:none;color:var(--dim);font-size:14px;font-weight:750}
+.gameSwitch a[aria-current=page]{color:#ffe4a0;background:#352454;border:1px solid #9275c5}
+body.aviator{--text:#faf7f8;--dim:#d0bfc5;--line:#63404a;--pink:#ff5269;background:radial-gradient(ellipse at 10% 8%,#541223,transparent 47%),radial-gradient(ellipse at 95% 55%,#2d101b,transparent 55%),#110e12}
+.aviator::before{background-image:radial-gradient(circle,#ff9aa966 1px,transparent 1.5px);opacity:.2}
+.aviator .brand{color:#ff5269;text-shadow:0 0 24px #ff284955}.aviator .brand span{color:#fff}
+.aviator .card{background:linear-gradient(145deg,#28191f,#18151b);border-color:#68414b}
+.aviator .hero{background:radial-gradient(ellipse at 50% 5%,#711529,#20161d 65%);border-color:#a34c5f}
+.aviator .portrait{background-image:none;mask-image:none;margin-bottom:-15px;overflow:hidden}
+.aviator .portrait::after{display:none}
+#aviatorArt{display:none;width:100%;height:100%;position:absolute;inset:0}
+.aviator #aviatorArt{display:block}
+.aviator .hero .number{color:#ff6277;text-shadow:0 3px 0 #792332,0 0 30px #ff31525c}
+.aviator .hero h1{color:#fff4f6}
+.aviator .hero::after{background:linear-gradient(90deg,transparent,#ff4a62,transparent)}
+.aviator .avg,.aviator .sim-balance,.aviator .statsMetrics strong,.aviator .depositBlock p{color:#ff8999}
+.aviator button,.aviator .gameSwitch,.aviator .tabs{background:#21171d;border-color:#63404a}
+.aviator .tabs button{background:transparent;border-color:transparent}
+.aviator .tabs button[aria-pressed=true],.aviator .gameSwitch a[aria-current=page],.aviator .chartFilters button[aria-pressed=true]{background:#572332;border-color:#e26d81;color:#fff2f4}
+.aviator li,.aviator .statsMetrics>div{background:#38232c;border-color:#6c4651;color:#fff0f3}
+.aviator li:first-child{background:#632c3c;outline-color:#e26d81}
+.aviator #rounds li[data-band=low]{color:#d8c1ca}.aviator #rounds li[data-band=mid]{color:#ffb5c1}.aviator #rounds li[data-band=high]{color:#ff7a90}
+.aviator .statsTrack{background:#44252f}.aviator .statsTrack>div{background:linear-gradient(90deg,#b52544,#ff8598)}
+.aviator .profileHero,.aviator #launchScreen{background:radial-gradient(ellipse at top,#621b2e,#181319 75%)}
+.aviator .orbitAvatar,.aviator .supportIcon,.aviator .prefRow input:checked{background:#64263a;border-color:#e26d81}
+.aviator .launchEdition,.aviator .profileHero>small,.aviator .supportLink>span:last-child{color:#ffb1bd}
+.aviator button:focus-visible,.aviator a:focus-visible{outline:2px solid #ff9caf;outline-offset:2px}
+.aviator .eventRow.unread{background:#42232d;border-color:#ff6277}
+.aviator #helpCenter input{background:#25171e;border-color:#915363}
+.aviator #helpCenter summary,.aviator .helpSupport{color:#ffc6d0}
+#demoNotice{font-size:13px;line-height:1.5;border:1px solid #b85c6d;background:#361b25;padding:12px;border-radius:14px;margin:0 0 14px;color:#fff2f4}
+#demoNotice strong{display:block;color:#ff9bab;letter-spacing:.08em}
+#demoGameLink{width:100%;min-height:44px;margin:-4px 0 15px;color:#ffc6d0}
+</style></head>
 <body><div id="launchScreen" role="status" aria-live="polite"><div class="launchOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" width="86" height="86"><circle cx="50" cy="50" r="31" fill="#30234e" stroke="#b79aff"/><ellipse cx="50" cy="50" rx="44" ry="15" transform="rotate(-30 50 50)" fill="none" stroke="#ffe4a0" stroke-width="2"/><circle cx="84" cy="28" r="4" fill="#ffe4a0"/></svg></div><div class="brand">GOLDEN <span>KEF</span></div><small class="launchEdition">LUCKY SPACE</small><p>Подключение к серверу…</p><div class="launchProgress" aria-hidden="true"></div></div><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
+<nav class="gameSwitch" aria-label="Выбор игры"><a id="luckyGame" href="?game=luckyjet">🚀 Lucky Jet</a><a id="aviatorGame" href="?game=aviator">✈ Aviator</a></nav><aside id="demoNotice" hidden><strong>AVIATOR · ДЕМО</strong>Синтетические тестовые числа, не реальные раунды и не прогноз. Баланс и результаты — виртуальные единицы. 18+.</aside>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
 <nav class="tabs" aria-label="Разделы"><button id="liveTab" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16m16-16a11 11 0 0 1 0 16"/></svg><span>Сигнал</span></button><button id="simTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/></svg><span>Баланс</span></button><button id="recordsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 1v6m-5 2h10"/></svg><span>Рекорды</span></button><button id="eventsTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>События</span><b id="eventBadge" hidden></b></button><button id="profileTab" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Профиль</span></button></nav>
 <div id="live">
-<section class="card" aria-label="Выбор игры"><div class="between"><strong>Lucky Jet</strong><a href="https://goldenkef.xyz/aviator/" style="color:#ffe4a0;padding:12px;display:inline-block">✈ Aviator ↗</a></div></section>
-<section class="card hero"><div class="portrait" aria-hidden="true"></div>
+<section class="card hero"><div class="portrait" aria-hidden="true"><svg id="aviatorArt" viewBox="0 0 600 222" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="avfade" x2="0" y2="1"><stop stop-color="#ff3b5b" stop-opacity=".28"/><stop offset="1" stop-color="#26161e" stop-opacity="0"/></linearGradient><radialGradient id="avhalo"><stop stop-color="#ff3554" stop-opacity=".36"/><stop offset="1" stop-color="#ff3554" stop-opacity="0"/></radialGradient></defs><path d="M0 210 Q 155 210 300 108 T600 25 V222H0Z" fill="url(#avfade)"/><ellipse cx="390" cy="85" rx="210" ry="110" fill="url(#avhalo)"/><g fill="none" stroke="#f64c67" opacity=".27"><path d="M0 180H600M0 135H600M0 90H600M100 0V222M200 0V222M300 0V222M400 0V222M500 0V222"/><path d="M40 207Q250 195 410 75" stroke-width="3" stroke-dasharray="8 9"/></g><g transform="translate(395 82) rotate(-27)" fill="#ff5269" stroke="#ffd3d9" stroke-width="1.5"><path d="M-116 0L-30 -10 23 -68 43 -68 16 -10 93 -8Q125 0 93 8L16 10 43 68 23 68 -30 10 -116 0Z"/><path d="M-66 -5L-91 -30 -104 -30 -96 0 -104 30 -91 30 -66 5Z"/></g></svg></div>
 <h1>Сигнал на следующий раунд</h1><div id="signalSlot" class="signal-slot"><p class="number" id="point">—</p><button id="unlock" type="submit" form="partner" hidden>Получить доступ ↗</button></div><small id="terms" hidden>Зарегистрируйся по ссылке и дождись подтверждения в боте.</small></section>
-<div id="liveGameLink"><form id="partner" class="partner" method="post" action="/api/partner/open" target="_blank" rel="noopener noreferrer" hidden>
+<button id="demoGameLink" type="button" hidden>Открыть игру ↗ (демо недоступно)</button><div id="liveGameLink"><form id="partner" class="partner" method="post" action="/api/partner/open" target="_blank" rel="noopener noreferrer" hidden>
 <input type="hidden" name="telegram"><input type="hidden" name="url">
 <button type="submit">Открыть Игру ↗</button></form></div>
 <section class="card"><h2>Средний коэффициент</h2><div class="averages">
@@ -145,6 +180,27 @@ function navigationFeedback(){
 const fmt=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const coefficient=value=>fmt.format(value)+'×';
 const adminPage=!website&&new URLSearchParams(location.search).get('admin')==='1';
+const selectedGame=new URLSearchParams(location.search).get('game');
+const aviatorDemo=!adminPage&&(selectedGame==='aviator'||(selectedGame!=='luckyjet'&&location.pathname.replace(/\/$/,'')==='/aviator'));
+const gameRoot=website?'/app/':location.pathname;
+byId('luckyGame').href=gameRoot+'?game=luckyjet';
+byId('aviatorGame').href=gameRoot+'?game=aviator';
+byId(aviatorDemo?'aviatorGame':'luckyGame').setAttribute('aria-current','page');
+if(aviatorDemo){
+ document.body.classList.add('aviator');byId('demoNotice').hidden=false;
+ document.title='GOLDEN KEF · Aviator · ДЕМО';
+ document.querySelector('.launchEdition').textContent='AVIATOR · ДЕМО';
+ document.querySelector('#live .hero h1').textContent='Демо-сигнал (случайный пример)';
+ document.querySelector('#sim h1').textContent='Виртуальный баланс робота · ДЕМО';
+ byId('demoGameLink').hidden=false;
+ byId('demoGameLink').disabled=true;
+ document.querySelector('#sim .card small').textContent='Учебная модель · старт 1 000 виртуальных ед. · без реальных денег';
+ document.querySelector('#simPlan + small').textContent='Виртуальный расчёт по синтетическим данным. Не рекомендация для игры.';
+ document.querySelector('#records h2').textContent='Крупнейший виртуальный результат за день';
+ document.querySelector('#records .card:nth-child(2) h2').textContent='Максимум тестовой выборки';
+ document.querySelector('#events h1').textContent='Уведомления аккаунта GOLDEN KEF';
+ try{tg?.setHeaderColor?.('#21171d');tg?.setBackgroundColor?.('#110e12');tg?.setBottomBarColor?.('#21171d')}catch{}
+}
 let latestId=null, busy=false;
 async function api(path,body){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
@@ -200,7 +256,7 @@ async function loadProfile(){
  if(!p.events.length)list.textContent='Нет записей';
  }catch{byId('profileHistory').textContent='Не удалось загрузить профиль. Открой раздел повторно.'}
 }
-const money=cents=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'USD'}).format(cents/100);
+const money=cents=>aviatorDemo?fmt.format(cents/100)+' ед.':new Intl.NumberFormat('ru-RU',{style:'currency',currency:'USD'}).format(cents/100);
 function renderSimulation(sim, locked){
  const net=sim?sim.balance-100000:0;
  byId('simBalance').textContent=sim?money(sim.balance):'—';
@@ -237,7 +293,8 @@ function renderSimulation(sim, locked){
 }
 function renderRecord(container, record){
  const box=byId(container);
- if(!record || record.value<=58171.68){
+ if(aviatorDemo&&!record){box.textContent='Нет тестовых записей';return}
+ if(!aviatorDemo&&(!record || record.value<=58171.68)){
   const value=document.createElement('p'), details=document.createElement('p');
   value.className='sim-balance';value.textContent='×58 171,68';
   details.textContent='выход на ×431,89 при ставке 200 $: расчётная выплата 86 378 $ · чистый итог +86 178 $';
@@ -307,14 +364,14 @@ function drawRoundChart(){
  const add=(tag,attrs,label)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(label)e.textContent=label;svg.append(e);return e};
  const max=Math.max(2,...rows.map(r=>r[1])),top=Math.log(max),x=i=>40+i*268/Math.max(1,rows.length-1),y=v=>140-Math.log(Math.max(1,v))/top*120;
  for(let i=0;i<=3;i++){const v=Math.exp(top*i/3),yy=y(v);add('line',{x1:40,x2:308,y1:yy,y2:yy,stroke:'#51436e','stroke-dasharray':'3 4'});add('text',{x:34,y:yy+3,'text-anchor':'end',fill:'#c1b9d9','font-size':9},new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1,notation:'compact'}).format(v)+'×')}
- add('polyline',{points:rows.map((r,i)=>x(i)+','+y(r[1])).join(' '),fill:'none',stroke:'#b79aff','stroke-width':1.7,'stroke-linejoin':'round'});
- rows.forEach((r,i)=>{const dot=add('circle',{cx:x(i),cy:y(r[1]),r:rows.length>50?2:3,fill:'#ffe4a0'});const hit=add('circle',{cx:x(i),cy:y(r[1]),r:8,fill:'transparent',tabindex:0,role:'button','aria-label':coefficient(r[1])});const select=()=>{byId('chartDetail').textContent='Раунд …'+String(r[0]).slice(-6)+' · '+coefficient(r[1])};hit.addEventListener('click',select);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}})});
+ add('polyline',{points:rows.map((r,i)=>x(i)+','+y(r[1])).join(' '),fill:'none',stroke:aviatorDemo?'#ff6277':'#b79aff','stroke-width':1.7,'stroke-linejoin':'round'});
+ rows.forEach((r,i)=>{const dot=add('circle',{cx:x(i),cy:y(r[1]),r:rows.length>50?2:3,fill:aviatorDemo?'#ff9bab':'#ffe4a0'});const hit=add('circle',{cx:x(i),cy:y(r[1]),r:8,fill:'transparent',tabindex:0,role:'button','aria-label':coefficient(r[1])});const select=()=>{byId('chartDetail').textContent='Раунд …'+String(r[0]).slice(-6)+' · '+coefficient(r[1])};hit.addEventListener('click',select);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}})});
 }
 for(const b of document.querySelectorAll('[data-range]'))b.onclick=()=>{chartRange=Number(b.dataset.range);for(const t of document.querySelectorAll('[data-range]'))t.setAttribute('aria-pressed',String(t===b));drawRoundChart()};
 let lastSimKey='',lastHighKey='';
 byId('siteLogout').onclick=async()=>{const r=await fetch('/api/site/logout',{method:'POST'});if(r.ok)location.reload()};
 function render(data){
- updateOutcome(data);
+ if(!aviatorDemo)updateOutcome(data);else hideOutcome();
  const highKey=JSON.stringify(data.highs||null);
  if(highKey!==lastHighKey){renderBestWin(data.highs?.best_win);renderRecord("allRecord",data.highs?.all);lastHighKey=highKey}
  const simKey=JSON.stringify([data.simulation,data.active]);
@@ -338,7 +395,7 @@ function render(data){
  partnerForm.hidden=!data.partner_url;
  partnerForm.elements.url.value=data.partner_url||'';
  partnerForm.elements.telegram.value=(tg?.initData||'');
- if(website){
+ if(website&&!aviatorDemo){
   byId('siteAccount').hidden=false;byId('siteLogout').hidden=guest||siteAccount;
   byId('readEvents').hidden=guest;
   for(const a of document.querySelectorAll('a[href="/support"],a[data-support]')){a.dataset.support='1';a.href=supportURL()}
@@ -353,7 +410,7 @@ function render(data){
  byId('mean').textContent=avg?.count?coefficient(avg.mean):'—';
  byId('mean100').textContent=Number.isFinite(avg?.last100)?coefficient(avg.last100):'—';
  byId('mean10').textContent=Number.isFinite(avg?.last10)?coefficient(avg.last10):'—';
- byId('sample').textContent=avg?.count?'По всей истории · '+avg.count.toLocaleString('ru-RU')+' раундов':'Пока нет статистики';
+ byId('sample').textContent=avg?.count?(aviatorDemo?'Демо-выборка · ':'По всей истории · ')+avg.count.toLocaleString('ru-RU')+' раундов':'Пока нет статистики';
  chartRows=data.chart_rounds||rows;drawRoundChart();
  const list=byId('rounds');
  if(id!==latestId||list.children.length!==rows.length){
@@ -372,6 +429,61 @@ async function showAdmin(){
  }));
  byId('admin').hidden=false;
 }
+// All Aviator demo values are local synthetic data, never Lucky Jet API output.
+function demoSample(index){
+ let state=((index%2147483646)+2147483646)%2147483646+1;
+ for(let i=0;i<3;i++)state=state*48271%2147483647;
+ return 100+state%901;
+}
+function demoDashboard(slot){
+ const example=i=>demoSample(i+1000000);
+ const chart=Array.from({length:100},(_,i)=>['demo-'+(slot-i),demoSample(slot-i)/100]);
+ const dayStart=Math.floor(slot/4320)*4320;
+ const time=i=>new Date(i*20000).toISOString();
+ const average=a=>a.reduce((sum,r)=>sum+r[1],0)/a.length;
+ const sim={balance:100000,settled:0,wins:0,skipped:0,history:[],cycles:[],history_resets:0,pending:null};
+ // Exercise the existing balance/cycle rendering with virtual units only.
+ // One fixed virtual unit per synthetic round; no real stake sizing advice.
+ let best=null;
+ for(let i=dayStart;i<=slot;i++){
+  const target=example(i-1),actual=demoSample(i),stake=Math.min(100,sim.balance);
+  if(!stake)break;
+  const net=(actual>=target?Math.floor(stake*target/100):0)-stake;
+  sim.balance+=net;sim.settled++;sim.wins+=Number(net>=0);
+  const trade={round_id:'demo-'+i,actual,target,stake,net,balance:sim.balance,observed:time(i)};
+  sim.history.unshift(trade);if(sim.history.length>20)sim.history.pop();
+  if(net>0&&(!best||net>best.net))best=trade;
+  if(sim.balance===0||sim.balance>=200000){
+   sim.cycles.push({number:sim.cycles.length+1,ending:sim.balance,net:sim.balance-100000,at:time(i),round_id:trade.round_id});
+   sim.balance=100000;
+  }
+ }
+ sim.pending={stake:Math.min(100,sim.balance),target:example(slot),at:slot*20};
+ const maximum=chart.reduce((a,b)=>b[1]>a[1]?b:a);
+ return {active:true,partner_url:null,rounds:chart.slice(0,10),chart_rounds:chart,signal:example(slot)/100,
+  average:{count:chart.length,mean:average(chart),last100:average(chart),last10:average(chart.slice(0,10))},
+  simulation:sim,highs:{best_win:best,all:{value:maximum[1],observed:time(Number(maximum[0].slice(5)))}}};
+}
+let demoSlot=null;
+async function demoAccount(){
+ if(!website&&!tg?.initData){guest=true;byId('readEvents').hidden=true;return}
+ try{
+  const data=await api('dashboard');
+  guest=website&&data.guest===true;siteAccount=website&&data.site_account===true;
+  byId('siteAccount').hidden=!website;byId('siteLogout').hidden=!website||guest||siteAccount;
+  byId('readEvents').hidden=guest;
+  for(const a of document.querySelectorAll('a[href="/support"],a[data-support]')){a.dataset.support='1';a.href=supportURL()}
+  if(!guest)loadEvents();
+ }catch{guest=true;byId('readEvents').hidden=true}
+ if(!byId('profile').hidden)loadProfile();
+ if(!byId('events').hidden)loadEvents();
+}
+function refreshDemo(){
+ const slot=Math.floor(Date.now()/20000);
+ if(slot!==demoSlot){demoSlot=slot;render(demoDashboard(slot))}
+ byId('notice').textContent='';byId('panel').hidden=false;
+ clearTimeout(launchTimeout);finishLaunch();
+}
 let recordedOpen=false;
 let launchFinished=false;
 function finishLaunch(){
@@ -382,6 +494,7 @@ const launchTimeout=setTimeout(finishLaunch,8000);
 let nextPoll=0,failures=0;
 async function refresh(){
  if(busy||document.hidden)return;
+ if(aviatorDemo){refreshDemo();nextPoll=Date.now()+1000;return}
  if(!website&&!tg?.initData){byId('notice').textContent='Открой приложение из личного чата Telegram.';clearTimeout(launchTimeout);finishLaunch();return}
  busy=true;
  try{
@@ -399,6 +512,7 @@ async function refresh(){
   byId('notice').textContent=error.status===403?'Доступ ожидает активации.':error.status===401?'Открой приложение заново из Telegram.':'Не удалось получить данные. Повторяем подключение…';
  }finally{busy=false;clearTimeout(launchTimeout);finishLaunch();nextPoll=Date.now()+(failures?Math.min(30000,2000*2**failures):prefs.economy?6000:byId('live').hidden?5000:2000)}
 }
+if(aviatorDemo){guest=true;byId('readEvents').hidden=true;demoAccount()}
 refresh();setInterval(()=>{if(!document.hidden&&Date.now()>=nextPoll&&(!adminPage||byId('admin').hidden))refresh()},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){nextPoll=0;refresh()}});
 </script><script>(()=>{const input=document.getElementById('helpSearch');const items=[...document.querySelectorAll('#helpItems details')];input.addEventListener('input',()=>{const q=input.value.trim().toLocaleLowerCase('ru');let count=0;for(const item of items){item.hidden=!item.textContent.toLocaleLowerCase('ru').includes(q);if(!item.hidden)count++;}document.getElementById('helpEmpty').hidden=count!==0;});})();</script></body></html>

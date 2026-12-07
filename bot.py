@@ -70,6 +70,7 @@ async def main():
   summary=await asyncio.to_thread(aviator_bot_summary)
   await m.answer(summary,reply_markup=InlineKeyboardMarkup(inline_keyboard=[
    [InlineKeyboardButton(text="Обновить /aviator",callback_data="aviator:refresh")],
+    [InlineKeyboardButton(text="✈ Открыть Aviator · ДЕМО",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"?game=aviator"))],
     [InlineKeyboardButton(text="Aviator на сайте ↗",url="https://goldenkef.xyz/aviator/")]
   ]))
 

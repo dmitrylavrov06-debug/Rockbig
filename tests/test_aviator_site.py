@@ -25,12 +25,17 @@ class AviatorSiteTest(unittest.TestCase):
                 return (output / "aviator/index.html").read_text(encoding="utf-8")
 
             env["GOLDENKEF_AVIATOR_MODE"] = "demo"
-            self.assertIn("ДЕМО · случайные тестовые данные", build())
-            self.assertIn("Не реальные раунды", build())
+            demo = build()
+            self.assertIn("AVIATOR · ДЕМО", demo)
+            self.assertIn("Синтетические тестовые числа", demo)
+            for tab in ("live", "sim", "records", "events", "profile"):
+                self.assertIn('id="'+tab+'Tab"', demo)
+            self.assertIn("demoDashboard", demo)
+            self.assertIn("aviatorArt", demo)
             env["GOLDENKEF_AVIATOR_MODE"] = "real"
             self.assertIn("Данные Aviator пока недоступны", build())
             self.assertIn('href="/aviator/"', (output / "index.html").read_text())
-            self.assertIn("https://goldenkef.xyz/aviator/", (output / "app/index.html").read_text())
+            self.assertIn("?game=aviator", (output / "app/index.html").read_text())
             self.assertIn("https://goldenkef.xyz/aviator/", (output / "sitemap.xml").read_text())
             data = {"game": "aviator", "updated_at": datetime.now(timezone.utc).isoformat(),
                     "rounds": [[str(i), i+1] for i in range(100)]}
