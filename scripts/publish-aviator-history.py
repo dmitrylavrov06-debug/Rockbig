@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Local historical UI observations only, not operator-verified rounds or predictions."""
 import argparse
+import random
+from collections import deque
+from decimal import Decimal, ROUND_HALF_UP
 import json
 import math
 import os
@@ -13,6 +16,94 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 
 SOURCE = "aviator_ui_observed"
+
+MODEL_METHOD = "luckyjet_reference_replay_v1"
+START = 100000
+GOAL = 200000
+LIMIT = 20000
+
+def to_cents(value):
+    return int((Decimal(str(value))*100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+def reference_pick(recent, total, count):
+    """Original ordinary formula and reproducible random branch; never publish an unsettled value."""
+    if count % 20 == 0:
+        return random.Random("aviator-replay-v1:" + str(count)).randint(6000, 20000), True
+    n = len(recent)
+    weights = n*(n+1)//2
+    upper = total//count
+    weighted = sum((n-i)*min(value,upper) for i,value in enumerate(recent))
+    return max(100,min(upper,(weighted+weights//2)//weights)), False
+
+def reference_replay(rows, now):
+    """Evaluate completed observations only. No actual stakes, no pending target."""
+    day = now.astimezone(ZoneInfo("Europe/Kyiv")).date()
+    recent = deque(maxlen=10)
+    history = deque(maxlen=20)
+    cycles = deque(maxlen=20)
+    balance, previous_loss, total, count = START, 0, 0, 0
+    settled = wins = skipped = closed = loss_cycles = closed_net = 0
+    error_total = 0
+    previous_at = None
+    best_day = None
+    for seq,value,stamp in rows:
+        at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        if at.tzinfo is None or at > now or not math.isfinite(value) or value < 1:
+            raise ValueError("Invalid model observation")
+        actual = to_cents(value)
+        if count:
+            gap = (at-previous_at).total_seconds()
+            if 0 < gap <= 900:
+                target, elevated = reference_pick(recent,total,count)
+                requested = previous_loss*2 if previous_loss else max(1,balance//100)
+                stake = min(LIMIT,balance,requested)
+                win = actual >= target
+                payout = stake*target//100 if win else 0
+                net = payout-stake
+                balance += net
+                previous_loss = stake if net < 0 else 0
+                settled += 1
+                wins += int(win)
+                error_total += abs(actual-target)
+                trade = dict(observation_id=seq, observed_at=at.isoformat(),
+                             target=target, actual=actual, stake=stake, net=net,
+                             balance=balance, elevated=elevated)
+                history.appendleft(trade)
+                if net>0 and at.astimezone(ZoneInfo("Europe/Kyiv")).date()==day and (best_day is None or net>best_day["net"]):
+                    best_day=trade
+                if balance==0 or balance>=GOAL:
+                    closed += 1
+                    loss_cycles += int(balance==0)
+                    closed_net += balance-START
+                    cycles.appendleft(dict(number=closed, observation_id=seq,
+                                           observed_at=at.isoformat(), ending=balance,
+                                           net=balance-START))
+                    balance,previous_loss=START,0
+            else:
+                skipped += 1
+                # No settlement across a known time discontinuity.
+        recent.appendleft(actual)
+        total += actual
+        count += 1
+        previous_at=at
+    return dict(method=MODEL_METHOD,mode="retrospective",currency="virtual_units",
+                observations=count,balance=balance,settled=settled,wins=wins,
+                skipped=skipped,closed_cycles=closed,loss_cycles=loss_cycles,
+                closed_net=closed_net,total_net=closed_net+balance-START,
+                mae=error_total/(settled*100) if settled else None,
+                history=list(history),cycles=list(cycles),best_day=best_day)
+
+# Cache a replay on an append-only snapshot until a new observation or Kyiv date.
+_replay_cache = None
+
+def replay_snapshot(db,database,total,latest_seq,now):
+    global _replay_cache
+    key=(str(Path(database).resolve()),total,latest_seq,now.astimezone(ZoneInfo("Europe/Kyiv")).date())
+    if _replay_cache is None or _replay_cache[0]!=key:
+        rows=db.execute("SELECT seq,multiplier,observed_at FROM observations WHERE source=? ORDER BY seq",(SOURCE,))
+        _replay_cache=(key,reference_replay(rows,now))
+    return _replay_cache[1]
+
 
 def snapshot(database, now=None, stale_after=120):
     now = now or datetime.now(timezone.utc)
@@ -39,6 +130,7 @@ def snapshot(database, now=None, stale_after=120):
         rows = db.execute(
             "SELECT seq,multiplier,observed_at FROM observations WHERE source=? ORDER BY seq DESC LIMIT 100",
             (SOURCE,)).fetchall()
+        replay = replay_snapshot(db,database,total,rows[0][0] if rows else None,now)
     items = []
     for seq, value, stamp in rows:
         timestamp = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
@@ -57,6 +149,7 @@ def snapshot(database, now=None, stale_after=120):
         "stale_after_seconds": stale_after,
         "status": "empty" if not items else ("stale" if age > stale_after else "recent"),
         "total_observations": total, "all_average": all_average, "highs": highs,
+        "reference_replay": replay,
         "statistics": {"scope": "latest_100_observations", "count": len(values),
                        "average": round(sum(values)/len(values),2) if values else None,
                        "minimum": min(values) if values else None,

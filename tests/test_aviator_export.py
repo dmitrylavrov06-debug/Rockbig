@@ -39,6 +39,23 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(json.loads(target.read_text()),data)
             self.assertEqual(target.stat().st_mode & 0o777,0o640)
 
+    def test_reference_replay(self):
+        now=datetime(2026,12,8,12,tzinfo=timezone.utc)
+        rows=[(i, 10.0 if i<=20 else 1.01, (now-timedelta(seconds=30*(31-i))).isoformat()) for i in range(1,31)]
+        result=p.reference_replay(rows,now)
+        self.assertEqual(result,p.reference_replay(rows,now))
+        self.assertEqual(result["settled"],29)
+        trades={r["observation_id"]:r for r in result["history"]}
+        self.assertTrue(trades[21]["elevated"])
+        self.assertTrue(6000<=trades[21]["target"]<=20000)
+        self.assertEqual(trades[22]["stake"],min(p.LIMIT,trades[21]["stake"]*2))
+        self.assertLess(trades[21]["net"],0)
+        self.assertNotIn("pending",result)
+        self.assertEqual(result["total_net"],result["closed_net"]+result["balance"]-p.START)
+        self.assertEqual(p.reference_replay([],now)["balance"],p.START)
+        gaprows=[(1,3.0,(now-timedelta(seconds=1000)).isoformat()),(2,1.01,now.isoformat())]
+        self.assertEqual(p.reference_replay(gaprows,now)["skipped"],1)
+
     def test_missing_db_not_created(self):
         with tempfile.TemporaryDirectory() as d:
             db=Path(d)/"missing.db"

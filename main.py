@@ -205,6 +205,37 @@ def aviator_history():
                 if row and type(row.get("observation_id")) is int and row["observation_id"] > 0 and type(row.get("multiplier")) in (int, float) and isfinite(row["multiplier"]) and row["multiplier"] >= 1 and age(row["observed_at"]) >= 0:
                     highs[key] = {k: row[k] for k in ("observation_id", "multiplier", "observed_at")}
             result["highs"] = highs
+            replay = raw.get("reference_replay")
+            if isinstance(replay,dict) and replay.get("method") == "luckyjet_reference_replay_v1" and replay.get("mode") == "retrospective" and replay.get("currency") == "virtual_units":
+                def integer_fields(obj, fields):
+                    if not isinstance(obj,dict) or any(type(obj.get(k)) is not int for k in fields):
+                        raise ValueError("Invalid replay integers")
+                    return {k:obj[k] for k in fields}
+                def replay_trade(obj):
+                    clean=integer_fields(obj,("observation_id","target","actual","stake","net","balance"))
+                    if clean["observation_id"]<=0 or clean["target"]<100 or clean["actual"]<100 or not 0<clean["stake"]<=20000 or clean["balance"]<0 or age(obj["observed_at"])<0 or type(obj.get("elevated")) is not bool:
+                        raise ValueError("Invalid replay trade")
+                    return dict(clean,observed_at=obj["observed_at"],elevated=obj["elevated"])
+                def replay_cycle(obj):
+                    clean=integer_fields(obj,("number","observation_id","ending","net"))
+                    if clean["number"]<=0 or clean["observation_id"]<=0 or clean["ending"]<0 or age(obj["observed_at"])<0:
+                        raise ValueError("Invalid replay cycle")
+                    return dict(clean,observed_at=obj["observed_at"])
+                try:
+                    clean=integer_fields(replay,("observations","balance","settled","wins","skipped","closed_cycles","loss_cycles","closed_net","total_net"))
+                    if clean["observations"]!=total or not 0<=clean["wins"]<=clean["settled"] or not 0<=clean["loss_cycles"]<=clean["closed_cycles"] or clean["balance"]<0:
+                        raise ValueError("Invalid replay totals")
+                    for key,parse in (("history",replay_trade),("cycles",replay_cycle)):
+                        if not isinstance(replay[key],list) or len(replay[key])>20:
+                            raise ValueError("Invalid replay history")
+                        clean[key]=[parse(row) for row in replay[key]]
+                    clean["best_day"]=replay_trade(replay["best_day"]) if replay.get("best_day") else None
+                    mae=replay.get("mae")
+                    if mae is not None and (type(mae) not in (int,float) or not isfinite(mae) or mae<0):
+                        raise ValueError("Invalid replay error")
+                    result["reference_replay"]=dict(clean,method=replay["method"],mode="retrospective",currency="virtual_units",mae=mae)
+                except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+                    pass
         elif total == 0 and raw["status"] == "empty":
             result.update(status="empty", total_observations=0)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):

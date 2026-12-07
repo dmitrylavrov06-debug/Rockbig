@@ -37,7 +37,9 @@ class AviatorSiteTest(unittest.TestCase):
             self.assertLess(demo.index('id="avGraph"'), demo.index('id="avHistory"'))
             self.assertLess(demo.index('id="avHistory"'), demo.index('id="avStats"'))
             self.assertIn("pane.hidden=pane.dataset.avView!==view", demo)
-            self.assertIn("function avReplay(rows)", demo)
+            self.assertIn("function renderAvRetrospective(replay)", demo)
+            self.assertIn('id="avModelValue"', demo)
+            self.assertIn("data.reference_replay", demo)
             self.assertIn("byId('avProfile').append(byId('profile'))", demo)
             for view in ("overview", "balance", "records", "events", "profile"):
                 self.assertIn('data-av-view="'+view+'"', demo)

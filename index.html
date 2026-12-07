@@ -180,18 +180,18 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 <section id="aviatorHistoryPanel" hidden aria-label="История Aviator">
 <div class="avHistoryTop"><span id="avHistoryStatus" data-status="unavailable" role="status" aria-live="polite">Подключение…</span><span class="avSource">ИСТОРИЯ · 18+</span></div>
 <div id="avOverview" data-av-view="overview">
-<section class="card hero avHero"><div id="avHistoryArtSlot"></div><h1>Последний коэффициент</h1><p class="number" id="avLastValue">—</p><small>Последний наблюдавшийся коэффициент, не сигнал</small><p id="avObservedAt"></p></section>
+<section class="card hero avHero"><div id="avHistoryArtSlot"></div><h1>Расчёт модели · завершённое наблюдение</h1><p class="number" id="avModelValue">—</p><small id="avModelDetail">Историческая проверка, не сигнал на следующий раунд</small><p class="note">Последний наблюдавшийся коэффициент, не сигнал: <strong id="avLastValue">—</strong></p><p id="avObservedAt"></p></section>
 <section class="card"><h2>Средний коэффициент</h2><div class="avAverageGrid"><div><small>Вся история</small><strong id="avAverageAll">—</strong><small id="avSampleAll"></small></div><div><small>Последние 100</small><strong id="avAverage100">—</strong><small id="avSample100"></small></div><div><small>Последние 10</small><strong id="avAverage10">—</strong><small id="avSample10"></small></div></div><small id="avOverviewSample"></small></section>
 </div>
 <div id="avGraph" data-av-view="overview"><section class="card"><h2>График наблюдений</h2><small>От старых к новым · логарифмическая шкала</small><div class="chartFilters" aria-label="Количество наблюдений"><button type="button" data-av-range="20" aria-pressed="true">20</button><button type="button" data-av-range="50" aria-pressed="false">50</button><button type="button" data-av-range="100" aria-pressed="false">100</button></div><svg id="avHistoryChart" viewBox="0 0 320 160" role="img" aria-label="График исторических коэффициентов"></svg><p class="note" id="avChartDetail"></p></section></div>
 <div id="avHistory" data-av-view="overview"><section class="card"><h2>Последние коэффициенты</h2><small>До 100 наблюдений · сначала новые · местное время</small><ol id="avHistoryRows"></ol><p class="note" id="avHistoryEmpty" hidden>Нет доступных наблюдений.</p></section></div>
 <div id="avStats" data-av-view="overview"><section class="card"><h2>Статистика выборки</h2><small id="avStatsSample"></small><div class="statsMetrics"><div><small>Всего записей</small><strong id="avTotal">—</strong></div><div><small>В выборке</small><strong id="avCount">—</strong></div><div><small>Среднее</small><strong id="avAverage">—</strong></div><div><small>Минимум</small><strong id="avMinimum">—</strong></div><div><small>Максимум</small><strong id="avMaximum">—</strong></div><div><small>Медиана</small><strong id="avMedian">—</strong></div></div><h2>Распределение выборки</h2><div id="avHistoryBands"></div></section></div>
 <div id="avBalance" data-av-view="balance" hidden>
-<section class="card"><h1>Виртуальный баланс · ретроспектива</h1><p class="sim-balance" id="avSimBalance">—</p><p id="avSimNet"></p><small>Последние доступные 100 наблюдений. Старт — 1 000 условных единиц. Это не денежный баланс, не исполненные ставки и не прогноз.</small></section>
-<section class="card"><h2>Правила учебного расчёта</h2><p class="note">Фиксированная 1 виртуальная единица на наблюдение, условный порог 2×, без повышения суммы после потерь. Ретроспективный пример, не рекомендация. Каждый новый снимок пересчитывает выборку.</p></section>
-<section class="card"><h2>История периодов</h2><small>Группы по 20 наблюдений текущей выборки</small><div id="avSimCycles"></div></section>
+<section class="card"><h1>Виртуальный баланс · ретроспектива</h1><p class="sim-balance" id="avSimBalance">—</p><p id="avSimNet"></p><small>Ретроспективный расчёт по всей доступной истории Aviator. Старт — 1 000 условных единиц. Это не денежный баланс, не исполненные ставки и не прогноз.</small></section>
+<section class="card"><h2>Правила учебного расчёта</h2><p class="note">Учебная модель воспроизводит правила Lucky Jet: 1% виртуального баланса, удвоение после потери, предел 200 единиц, закрытие цикла при нуле или 2 000. Повышенное псевдослучайное значение после каждого 20-го наблюдения. Все закрытые циклы учитываются, включая убыточные. Это не рекомендация.</p></section>
+<section class="card"><h2>История циклов</h2><small>Последние 20 закрытых циклов · общие итоги включают все циклы</small><div id="avSimCycles"></div></section>
 <section class="card"><h2>Последние виртуальные результаты</h2><small id="avSimCount"></small><div id="avSimTrades"></div></section></div>
-<div id="avRecords" data-av-view="records" hidden><section class="card"><h2>Максимум за день</h2><p class="sim-balance" id="avDayRecord">—</p><small id="avDayRecordAt"></small></section><section class="card"><h2>Рекорд за всю наблюдаемую историю</h2><p class="sim-balance" id="avAllRecord">—</p><small id="avAllRecordAt"></small><p class="note">Коэффициенты наблюдений, не суммы выигрышей.</p></section></div>
+<div id="avRecords" data-av-view="records" hidden><section class="card"><h2>Наибольший виртуальный результат за день</h2><p class="sim-balance" id="avBestVirtual">—</p><small id="avBestVirtualDetail"></small><p class="note">Ретроспективный расчёт, не выигрыш.</p></section><section class="card"><h2>Максимум за день</h2><p class="sim-balance" id="avDayRecord">—</p><small id="avDayRecordAt"></small></section><section class="card"><h2>Рекорд за всю наблюдаемую историю</h2><p class="sim-balance" id="avAllRecord">—</p><small id="avAllRecordAt"></small><p class="note">Коэффициенты наблюдений, не суммы выигрышей.</p></section></div>
 <div id="avEvents" data-av-view="events" hidden></div><div id="avProfile" data-av-view="profile" hidden></div>
 <p class="avDisclosure">Наблюдения интерфейса при выключенном деморежиме. История может быть неполной; данные не подтверждены оператором и не предсказывают следующие раунды.</p>
 <nav class="tabs avHistoryNav" aria-label="Разделы Aviator">
@@ -598,24 +598,21 @@ function finishLaunch(){
 }
 const launchTimeout=setTimeout(finishLaunch,8000);
 let nextPoll=0,failures=0;
-function avReplay(rows){
- let balance=1000;const entries=[],periods=[];let group=0;
- for(const [i,r] of [...rows].reverse().entries()){
-  const net=r.multiplier>=2?1:-1;balance+=net;group+=net;
-  entries.push({id:r.observation_id,at:r.observed_at,value:r.multiplier,net});
-  if((i+1)%20===0||i===rows.length-1){periods.push({number:periods.length+1,net:group,balance,count:(i%20)+1});group=0}
- }
- return {balance,entries,periods};
-}
-function renderAvRetrospective(rows){
- const set=(id,value)=>{byId(id).textContent=value},fmtUnits=value=>(value>0?'+':'')+fmt.format(value)+' ед.';
- const replay=avReplay(rows);
- set('avSimBalance',rows.length?fmt.format(replay.balance)+' ед.':'—');
- set('avSimNet',rows.length?'Итог выборки: '+fmtUnits(replay.balance-1000):'Нет наблюдений для расчёта.');
- set('avSimCount','В выборке: '+rows.length+' · условный порог достигнут: '+replay.entries.filter(r=>r.net>0).length);
+function renderAvRetrospective(replay){
+ const set=(id,value)=>{byId(id).textContent=value},units=v=>fmt.format(v/100)+' ед.',signed=v=>(v>0?'+':'')+units(v);
+ const valid=replay?.method==='luckyjet_reference_replay_v1'&&replay.mode==='retrospective'&&replay.currency==='virtual_units';
+ const r=valid?replay:null,last=r?.history?.[0];
+ set('avModelValue',last?coefficient(last.target/100):'—');
+ set('avModelDetail',last?'Запись №'+last.observation_id+' · факт '+coefficient(last.actual/100)+(last.elevated?' · повышенное случайное значение':'')+' · не прогноз':'Историческая проверка, не сигнал на следующий раунд');
+ set('avSimBalance',r?units(r.balance):'—');
+ set('avSimNet',r?'Итог текущего цикла: '+signed(r.balance-100000)+' · общий итог: '+signed(r.total_net):'Нет доступного расчёта.');
+ set('avSimCount',r?'Рассчитано: '+r.settled+' · порог достигнут: '+r.wins+' · пропущено: '+r.skipped+' · циклов: '+r.closed_cycles+' (потерь: '+r.loss_cycles+') · средняя абсолютная ошибка: '+(Number.isFinite(r.mae)?coefficient(r.mae):'—'):'');
+ const best=r?.best_day;
+ set('avBestVirtual',best?signed(best.net):'—');
+ set('avBestVirtualDetail',best?'Условный расчёт · '+new Date(best.observed_at).toLocaleString('ru-RU')+' · факт '+coefficient(best.actual/100):'Нет положительных виртуальных результатов за день.');
  const draw=(id,entries,describe)=>{const root=byId(id);root.replaceChildren(...entries.map(item=>{const row=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('small');row.className='trade';title.className=item.net>=0?'gain':'loss';const [a,b]=describe(item);title.textContent=a;detail.textContent=b;row.append(title,detail);return row}));if(!entries.length)root.textContent='Нет данных.'};
- draw('avSimCycles',[...replay.periods].reverse(),p=>['Период '+p.number+' · '+fmtUnits(p.net),p.count+' наблюдений · виртуальный баланс '+fmt.format(p.balance)+' ед.']);
- draw('avSimTrades',replay.entries.slice(-20).reverse(),r=>[fmtUnits(r.net)+' · наблюдение №'+r.id,'Коэффициент '+coefficient(r.value)+' · '+new Date(r.at).toLocaleString('ru-RU')]);
+ draw('avSimCycles',r?.cycles||[],p=>['Цикл '+p.number+' · '+signed(p.net),'Баланс при закрытии: '+units(p.ending)+' · '+new Date(p.observed_at).toLocaleString('ru-RU')]);
+ draw('avSimTrades',r?.history||[],p=>[signed(p.net)+' · наблюдение №'+p.observation_id,'Виртуальная сумма '+units(p.stake)+' · расчёт '+coefficient(p.target/100)+' · факт '+coefficient(p.actual/100)+(p.elevated?' · случайное повышенное значение':'')]);
 }
 function renderAvRecords(data){
  for(const [key,id] of [['today','avDayRecord'],['all','avAllRecord']]){
@@ -670,10 +667,12 @@ function renderAviatorHistory(data){
  const date=rows.length?new Date(data.last_observed_at):null;
  set('avObservedAt',date&&Number.isFinite(date.getTime())?'Последнее наблюдение: '+date.toLocaleString('ru-RU'):'');
  renderAvRecords(valid?data:null);
+ const replay=valid&&['recent','stale'].includes(status)?data.reference_replay:null;
+ const replayKey=JSON.stringify(replay);
+ if(replayKey!==avReplayKey){avReplayKey=replayKey;renderAvRetrospective(replay);}
  const key=JSON.stringify([avChartRange,rows]);
  if(key===avHistoryKey)return;
  avHistoryKey=key;
- renderAvRetrospective(rows);
  const bands=byId('avHistoryBands');
  bands.replaceChildren();
  for(const [label,lo,hi] of [['До 2×',0,2],['2–5×',2,5],['5–10×',5,10],['10–50×',10,50],['50× и выше',50,Infinity]]){
@@ -698,7 +697,7 @@ function renderAviatorHistory(data){
   hit.addEventListener('click',select);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}});
  });
 }
-let avHistoryKey=null,avHistoryData=null,avChartRange=20;
+let avHistoryKey=null,avHistoryData=null,avChartRange=20,avReplayKey=null;
 for(const button of document.querySelectorAll('[data-av-range]'))button.onclick=()=>{
  avChartRange=Number(button.dataset.avRange);
  for(const other of document.querySelectorAll('[data-av-range]'))other.setAttribute('aria-pressed',String(other===button));
