@@ -33,6 +33,15 @@ class AviatorSiteTest(unittest.TestCase):
             self.assertIn("demoDashboard", demo)
             self.assertIn('id="aviatorHistoryPanel"', demo)
             self.assertIn("refreshAviatorHistory", demo)
+            for view in ("overview", "graph", "history", "stats"):
+                self.assertIn('data-av-view="'+view+'"', demo)
+                self.assertIn('data-av-tab="'+view+'"', demo)
+            for element in ("avAverage10", "avAverage100", "avMedian", "avHistoryArtSlot", "avHistoryStatus", "avHistoryBands"):
+                self.assertIn('id="'+element+'"', demo)
+            for size in ("20", "50", "100"):
+                self.assertIn('data-av-range="'+size+'"', demo)
+            self.assertIn("avHistoryArtSlot').append(byId('aviatorArt').parentElement)", demo)
+            self.assertIn("if(aviatorHistory){await refreshAviatorHistory();return}", demo)
             self.assertIn("/api/site/aviator-history", demo)
             self.assertIn("Последний наблюдавшийся коэффициент, не сигнал", demo)
             self.assertIn("GOLDEN KEF · Aviator · История", demo)
