@@ -149,13 +149,14 @@ def render_copy(doc,prefix,label,js_copy=()):
 
 pages={
 "":("Golden Kef — история коэффициентов Lucky Jet","Независимый информационный ресурс об исторической статистике Lucky Jet.","История в цифрах", "GOLDEN KEF — независимый информационный проект. Изучайте способы описания прошлых раундов, статистические показатели и ограничения исторических данных.", [("Что можно узнать из истории","История показывает уже завершённые раунды. Она не раскрывает результат следующего раунда."),("Как читать статистику","Среднее, медиана и распределение описывают выборку с разных сторон.")]),
+"aviator":("Aviator — демонстрационный режим | GOLDEN KEF","Демонстрационные коэффициенты Aviator и статистика тестовой выборки. Не прогноз результатов игры.","Aviator", "Отдельный раздел Aviator. Проверяйте режим данных на карточке ниже: демонстрационные значения не являются результатами игры.",[("Что показывает раздел","В деморежиме используются синтетические числа для проверки интерфейса. Они не отражают вероятность выигрыша."),("Отдельная история","Данные Aviator не смешиваются с Lucky Jet. Реальный источник требует отдельного подключения.")]),
 "statistics":("Статистика Lucky Jet: среднее и медиана","Как интерпретировать исторические коэффициенты и размер выборки.","Статистика коэффициентов","Статистические показатели описывают наблюдения, а не гарантируют будущий результат.",[("Среднее","Сумма наблюдений, делённая на их количество. Редкие большие значения могут сильно менять среднее."),("Медиана","Середина упорядоченной выборки. Она менее чувствительна к отдельным экстремальным значениям."),("Размер выборки","При сравнении периодов важно учитывать количество наблюдений и полноту сбора.")]),
 "history":("История раундов Lucky Jet — как читать данные","Что означает история коэффициентов, время наблюдения и пропуски.","История раундов","История — последовательность завершённых наблюдений.",[("Время наблюдения","Время записи может отличаться от времени самого события."),("Пропуски","При остановке сбора часть раундов может отсутствовать. Не следует считать неполную историю полной.")]),
 "records":("Рекорды коэффициентов Lucky Jet — методология","Как определять максимумы в исторической выборке.","Рекорды и максимумы","Максимум — наибольшее значение в конкретной выборке.",[("Период","Рекорд за сутки и рекорд за всё время наблюдений — разные показатели."),("Ограничения","Высокий прошлый коэффициент не свидетельствует о вероятности такого результата в следующем раунде.")]),
 "faq":("Вопросы о Golden Kef и статистике Lucky Jet","Ответы о данных, независимости проекта и рисках.","Частые вопросы","Ответы на основные вопросы.",[("Это официальный сайт игры?","Нет. GOLDEN KEF — независимый информационный проект."),("Можно ли предсказать следующий раунд?","Исторические коэффициенты не позволяют надёжно предсказать следующий результат."),("Есть ли риск потери денег?","Да. Азартные игры могут привести к потере всей ставки. Только для совершеннолетних там, где это законно.")]),
 "about":("О проекте GOLDEN KEF","Цели и ограничения независимого информационного проекта.","О проекте","Мы объясняем историческую статистику и способы её интерпретации.",[("Независимость","Названия сторонних продуктов используются для описания тематики. Сайт не является официальным ресурсом игры."),("Ответственное использование","Материалы носят информационный характер и не являются рекомендацией делать ставки.")])
 }
-nav=[("","Главная"),("statistics","Статистика"),("history","История"),("records","Рекорды"),("faq","FAQ"),("about","О проекте")]
+nav=[("","Главная"),("aviator","Aviator"),("statistics","Статистика"),("history","История"),("records","Рекорды"),("faq","FAQ"),("about","О проекте")]
 nav=[(k,escape(editable("ru.nav."+(k or "home"),v,"Меню · "+v,"ru"))) for k,v in nav]
 css="""*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#36205b,transparent 48%),#100b20;color:#eee8fa;font:16px/1.65 system-ui,sans-serif}a{color:#eac780}header,main,footer{max-width:1100px;margin:auto;padding:24px}header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:.18em;text-decoration:none}nav{display:flex;gap:18px;flex-wrap:wrap}nav a{text-decoration:none;color:#d7c6ed}nav a[aria-current]{color:#ffda8d}h1{font-size:clamp(2.5rem,7vw,5rem);line-height:1.05;color:#ffdc91;margin:20px 0}h2{line-height:1.2;color:#f1d18f}.hero{padding:clamp(24px,6vw,72px);border:1px solid #765399;border-radius:32px;background:radial-gradient(circle at 85% 25%,#a87cf344,transparent 35%),linear-gradient(140deg,#25183e,#140d28);position:relative;overflow:hidden}.eyebrow{letter-spacing:.22em;color:#cbb0f6;font-size:.8rem}.hero p{max-width:650px;font-size:1.2rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin:24px 0}.card{background:#211632;border:1px solid #493362;border-radius:20px;padding:24px}.links{display:flex;gap:16px;flex-wrap:wrap}.links a{padding:10px 18px;border:1px solid #8d70b4;border-radius:12px;text-decoration:none}footer{color:#c3b5d7;border-top:1px solid #493362;font-size:.9rem}a:focus-visible{outline:3px solid #ffdc91;outline-offset:4px}@media(max-width:600px){header,main,footer{padding:16px}nav{gap:12px}}"""
 css += """body{background:radial-gradient(ellipse at 50% 10%,#432477 0,transparent 55%),#100b20}.hero{min-height:330px;background:radial-gradient(ellipse at 85% 45%,#b364ff55,transparent 40%),linear-gradient(145deg,#30204f,#1a1032);box-shadow:0 0 45px #8c42fa20;border-color:#8855ca}.hero:after{content:"";position:absolute;right:-35px;bottom:-90px;width:260px;height:260px;border-radius:50%;border:2px solid #ad7bff66;box-shadow:0 0 35px #a55cff44,inset 0 0 70px #7138be55;pointer-events:none}.hero p,.hero h1,.eyebrow{position:relative;z-index:1}h1{color:#fff;text-shadow:0 0 30px #a85bff77}.brand{color:#fff;text-shadow:0 0 16px #bd77ff}.card{background:linear-gradient(150deg,#2d1c49,#1a122d);border-color:#694397;box-shadow:0 8px 25px #08051055}.links a{background:#38205b;border-color:#8754c7;color:#fff}.links a:hover{background:#58358b}nav a[aria-current]{color:#d8a8ff;border-bottom:2px solid #b878ff}.eyebrow{color:#e1bcff}h2{color:#e6c8ff}header{border-bottom:1px solid #533575}.hero{isolation:isolate}@media(max-width:600px){.hero{min-height:270px}.hero:after{width:150px;height:150px;bottom:-55px}}"""
@@ -186,6 +187,96 @@ def public_stats():
     except (OSError,ValueError,KeyError,TypeError,IndexError,OverflowError):
         return '<section class="card">'+escape(ru_stats_copy["unavailable"])+'</section>'
 
+def aviator_demo_html():
+    return """<section class="card" id="aviator-demo">
+<h2>ДЕМО · случайные тестовые данные</h2>
+<p><strong>Не реальные раунды. Не прогноз и не рекомендация делать ставки.</strong></p>
+<div class="grid">
+<article class="card"><h2>Демо-сигнал (случайный пример)</h2><strong id="av-example" style="font-size:2rem">—</strong></article>
+<article class="card"><h2>Среднее 10 демо-значений</h2><strong id="av-mean10">—</strong></article>
+<article class="card"><h2>Среднее 100 демо-значений</h2><strong id="av-mean100">—</strong></article>
+</div>
+<h2>Синтетическая история</h2><p id="av-history">—</p>
+<p>Новые тестовые значения каждые 20 секунд. 18+.</p>
+<noscript>Для отображения демонстрационных значений нужен JavaScript.</noscript>
+</section><script>
+(() => {
+  const mod = (a,m) => ((a % m) + m) % m;
+  function sample(index) {
+    let state = mod(index,2147483646)+1;
+    for(let i=0;i<3;i++) state = state*48271 % 2147483647;
+    return 100 + state % 901;
+  }
+  const fmt = cents => (cents/100).toFixed(2) + '×';
+  let previous = null;
+  function update() {
+    const slot = Math.floor(Date.now()/20000);
+    if(slot === previous) return;
+    previous=slot;
+    const values = Array.from({length:100}, (_,i)=>sample(slot-i));
+    const mean = a => a.reduce((sum,v)=>sum+v,0)/a.length;
+    document.getElementById('av-example').textContent=fmt(sample(slot+1000000));
+    document.getElementById('av-mean10').textContent=fmt(mean(values.slice(0,10)));
+    document.getElementById('av-mean100').textContent=fmt(mean(values));
+    document.getElementById('av-history').textContent=values.slice(0,10).map(fmt).join(' · ');
+  }
+  update(); setInterval(update,1000);
+})();
+</script>"""
+
+
+def aviator_stats():
+    """Read a separate, explicitly identified snapshot of completed Aviator rounds."""
+    import math
+    import statistics
+    from datetime import datetime, timezone
+    if os.environ.get("GOLDENKEF_AVIATOR_MODE", "demo") != "real":
+        return aviator_demo_html()
+    unavailable = '<section class="card" role="status"><h2>Сигнал модели Aviator</h2><strong style="font-size:2rem">—</strong><p>Данные Aviator пока недоступны. Ожидается отдельный источник завершённых раундов.</p></section>'
+    try:
+        path = Path(os.environ.get("GOLDENKEF_AVIATOR_DATA", "/var/lib/aviator-history/round-view.json"))
+        if path.stat().st_size > 2_000_000:
+            return unavailable
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data["game"] != "aviator" or not isinstance(data["rounds"], list):
+            return unavailable
+        latest = datetime.fromisoformat(data["updated_at"].replace("Z", "+00:00"))
+        if latest.tzinfo is None:
+            return unavailable
+        age = (datetime.now(timezone.utc) - latest).total_seconds()
+        if not 0 <= age <= 300:
+            return '<section class="card" role="status"><h2>Сигнал модели Aviator</h2><strong style="font-size:2rem">—</strong><p>Данные устарели. Дождитесь обновления истории Aviator.</p></section>'
+        values = []
+        seen = set()
+        for row in data["rounds"][:100]:
+            if not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str) or not row[0] or row[0] in seen:
+                return unavailable
+            if isinstance(row[1], bool) or not isinstance(row[1], (int, float)):
+                return unavailable
+            v = float(row[1])
+            if not math.isfinite(v) or v < 1:
+                return unavailable
+            seen.add(row[0])
+            values.append(v)
+        if not values:
+            return unavailable
+        def fmt(v):
+            return f"{v:.2f}×"
+        signal = fmt(statistics.median(values[:10])) if len(values) >= 10 else "—"
+        mean10 = fmt(statistics.mean(values[:10])) if len(values) >= 10 else "—"
+        mean100 = fmt(statistics.mean(values[:100])) if len(values) >= 100 else "—"
+        cards = "".join(f'<article class="card"><h2>{label}</h2><strong style="font-size:2rem">{value}</strong></article>' for label, value in (
+            ("Сигнал модели Aviator (демонстрационный)", signal),
+            ("Среднее последних 10", mean10),
+            ("Среднее последних 100", mean100),
+            ("Раундов в выборке", str(len(values))),
+        ))
+        rows = "".join(f'<li>{fmt(v)}</li>' for v in values[:20])
+        stamp = latest.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        return f'<section class="grid">{cards}</section><section class="card"><h2>История раундов Aviator</h2><p>Последняя запись: {stamp}. Снимок данных на момент сборки страницы, не онлайн-поток.</p><p>Ориентир описывает прошлую выборку и не предсказывает следующий результат. 18+.</p><ol>{rows}</ol></section>'
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return unavailable
+
 stats=public_stats()
 
 for slug,(title,desc,h1,intro,sections) in pages.items():
@@ -195,7 +286,7 @@ for slug,(title,desc,h1,intro,sections) in pages.items():
  url=base+("/"+slug+"/" if slug else "/")
  links="".join(f'<a href="/{k+"/" if k else ""}"'+(' aria-current="page"' if k==slug else '')+f'>{v}</a>' for k,v in nav)
  cards="".join(f'<article class="card"><h2>{escape(h)}</h2><p>{escape(p)}</p></article>' for h,p in sections)
- html=f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}"><meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">GOLDEN <span>KEF</span></a><nav aria-label="Навигация">{links}</nav></header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241"><span class="eyebrow">GOLDEN KEF / LUCKY SPACE</span><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="/app/">Открыть платформу</a></div></section><section class="grid">{cards}</section>{stats if slug in ("","statistics","records") else ""}<section class="card"><h2>Другие материалы</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · Независимый информационный ресурс. 18+. Исторические данные не гарантируют будущих результатов.</footer></body></html>'
+ html=f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title><meta name="description" content="{escape(desc)}"><link rel="canonical" href="{url}"><meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><link rel="stylesheet" href="/style.css"></head><body><header><a class="brand" href="/">GOLDEN <span>KEF</span></a><nav aria-label="Навигация">{links}</nav></header><main><section class="hero"><img class="portrait" src="/assets/golden-kef.webp" alt="GOLDEN KEF" width="650" height="241"><span class="eyebrow">GOLDEN KEF / LUCKY SPACE</span><h1>{escape(h1)}</h1><p>{escape(intro)}</p><div class="links" style="justify-content:center"><a href="/app/">Открыть платформу</a></div></section><section class="grid">{cards}</section>{aviator_stats() if slug == "aviator" else stats if slug in ("","statistics","records") else ""}<section class="card"><h2>Другие материалы</h2><div class="links">{links}</div></section></main><footer>GOLDEN KEF · Независимый информационный ресурс. 18+. Исторические данные не гарантируют будущих результатов.</footer></body></html>'
  folder=out/slug
  folder.mkdir(exist_ok=True)
  tmp=folder/"index.html.tmp"
@@ -216,10 +307,20 @@ for destination in (app/"index.html",):
     tmp.write_text(render_copy(template.read_text(encoding="utf-8"),"ru.app","Интерфейс приложения",APP_JS_COPY),encoding="utf-8")
     tmp.replace(destination)
 
+# In demo mode publish the exact shared Mini App shell at the public Aviator route.
+# Keep the static real-history route available when real mode is explicitly configured.
+if os.environ.get("GOLDENKEF_AVIATOR_MODE", "demo") != "real":
+    aviator_shell = (app/"index.html").read_text(encoding="utf-8")
+    aviator_shell = aviator_shell.replace("<title>GOLDEN KEF · Раунды</title>", '<title>GOLDEN KEF · Aviator · ДЕМО</title><meta name="description" content="Демонстрационный интерфейс Aviator с синтетической историей, графиком и виртуальным балансом. Не прогноз."><link rel="canonical" href="https://goldenkef.xyz/aviator/">', 1)
+    tmp = out/"aviator/index.html.tmp"
+    tmp.write_text(aviator_shell,encoding="utf-8")
+    tmp.replace(out/"aviator/index.html")
+
 entry_css=""" .scene{position:relative;isolation:isolate;overflow:hidden;margin:0}.scene::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(14,9,17,.92),rgba(14,9,17,.52) 26%,transparent 66%);pointer-events:none}.scene .caption{position:absolute;z-index:1;inset:auto 16px 12px;margin:0;color:#ffe3a0;text-shadow:0 2px 7px #100a10;font:italic 850 clamp(20px,5.2vw,29px)/1.12 system-ui;letter-spacing:-.035em}.stage-scene{border-radius:16px;margin-bottom:14px}.stage-scene img{display:block;width:100%;height:clamp(104px,18svh,170px);object-fit:cover}.entry .scene h1.caption{font-size:clamp(34px,9vw,58px);bottom:12px}.entry .scene+section{padding-top:6px}*{box-sizing:border-box}html{color-scheme:dark;background:#100f0e}body{min-height:100svh;margin:0;color:#fff6e7;background:radial-gradient(ellipse at 12% 0,#392a1b,transparent 55%),#100f0e;font:16px/1.5 system-ui,sans-serif}main{width:min(100%,510px);margin:auto;padding:clamp(16px,5vw,28px)}button,input,a{font:inherit}a{color:inherit}button{cursor:pointer}button:disabled{opacity:.55}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffe096;outline-offset:3px}[hidden]{display:none!important}.primary,.signup,#getSignal,#unlocked a{display:block;width:100%;text-align:center;border:0;border-radius:12px;padding:15px 16px;color:#211707;background:linear-gradient(110deg,#ffe39c,#ffbb52);font-weight:800;text-decoration:none}.wordmark{font-weight:950;font-style:italic;letter-spacing:-.075em;color:#ffcf68}.wordmark span{color:#fff4df}"""
-landing="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GOLDEN KEF — сигналы Lucky Jet, история раундов и коэффициенты на 1win</title><meta name="description" content="Как GOLDEN KEF рассчитывает сигналы Lucky Jet, чем отличаются средние за 10 и 100 раундов и как открыть доступ через сайт или Telegram."><link rel="canonical" href="https://goldenkef.xyz/"><style>"""+entry_css+"""
+landing="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GOLDEN KEF — сигналы Lucky Jet и Aviator, история коэффициентов</title><meta name="description" content="Сигналы модели Lucky Jet и Aviator, история коэффициентов и средние за 10 и 100 раундов. Историческая статистика не гарантирует результат."><link rel="canonical" href="https://goldenkef.xyz/"><style>"""+entry_css+"""
 body{display:grid;align-items:center}.entry{overflow:hidden;border-radius:24px;background:#1b1814;border:1px solid #4e4031;box-shadow:0 24px 85px #0005}.entry img{width:100%;height:clamp(150px,31svh,260px);object-fit:cover;object-position:center 4%;display:block;mask-image:linear-gradient(#000 76%,transparent)}.entry section{padding:0 clamp(20px,6vw,32px) 24px}.entry h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:1}.entry p{margin:8px 0 24px;color:#d7caba}.entry .telegram,.entry .signin{display:block;text-align:center;text-decoration:none}.entry .telegram{margin-top:10px;padding:13px;border:1px solid #6c5943;border-radius:12px;font-weight:650}.signin{padding:13px 4px 0;color:#cfbda5;font-size:14px}.guide{margin:22px 0 0;padding:4px 6px 24px;color:#d7caba}.guide h2{font-size:22px;line-height:1.2;letter-spacing:-.025em;color:#fff4df;margin:28px 0 12px}.guide p,.guide li{line-height:1.6}.guide ol{padding-left:24px}.guide li+li{margin-top:8px}.guide details{border-top:1px solid #4e4031;padding:13px 0}.guide summary{font-weight:650;color:#ffe1a4;cursor:pointer}.guide a{color:#ffcf68}</style></head><body><main><article class="entry"><div class="scene"><img src="/assets/stages/welcome.webp" alt="" fetchpriority="high"><h1 class="caption wordmark">GOLDEN <span>KEF</span></h1></div><section><p>Как менялся коэффициент в последних 10 раундах? Загляни в историю Lucky Jet, сравни её со средней за 100 раундов и посмотри сигнал модели на следующий раунд.</p><button id="getSignal" aria-controls="paths" aria-expanded="false">🚀 Получить сигнал</button><div id="paths" hidden><a class="signup" href="/app/profile/?mode=register">Зарегистрироваться на сайте</a><a class="telegram" href="https://t.me/goldenkef_robot">Открыть в Telegram ↗</a><a class="signin" href="/app/profile/">Уже есть аккаунт? Войти</a></div></section></article>
 <article class="guide" aria-label="О сигналах и доступе">
+<h2>Выбери игру</h2><p><a class="telegram" href="/app/">Lucky Jet — история и модель</a></p><p><a class="telegram" href="/aviator/">✈ Aviator — демо и история</a></p>
 <h2>Как считается сигнал Lucky Jet</h2>
 <p>После записи очередного раунда GOLDEN KEF обновляет число в карточке сигнала. В обычном расчёте недавние коэффициенты имеют больший вес, а среднее по всей истории ограничивает влияние очень высоких значений.</p>
 <p>У высоких целей другое правило: каждый двадцатый записанный раунд запускает случайный выбор числа от 60× до 200×. Появление такого числа само по себе ничего не говорит о вероятности высокого коэффициента в следующей игре.</p>

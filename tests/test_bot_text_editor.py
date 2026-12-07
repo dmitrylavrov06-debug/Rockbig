@@ -37,6 +37,54 @@ class BotTextTest(unittest.TestCase):
                 c.execute("DELETE FROM site_text_override WHERE key='ru.bot.menu_app'")
             self.assertEqual(partner.bot_text("menu_app"), "🚀 Открыть приложение")
 
+    def test_aviator_menu(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(partner, "DB", str(Path(tmp) / "bot.db")):
+            self.assertTrue(partner.bot_menu_matches("menu_aviator", "✈️ Aviator"))
+            self.assertFalse(partner.bot_menu_matches("menu_aviator", "/aviator"))
+            self.assertIn("ru.bot.menu_aviator", partner.bot_text_catalog())
+            with self.assertRaises(ValueError):
+                partner.validate_bot_text("menu_aviator", "🚀 Открыть приложение")
+
+    def test_aviator_demo(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 7, 16, 0, tzinfo=timezone.utc)
+        with patch.dict("os.environ", {"GOLDENKEF_AVIATOR_MODE": "demo"}):
+            msg = partner.aviator_bot_summary(now=now)
+            self.assertIn("ДЕМО", msg)
+            self.assertIn("не реальные раунды", msg)
+            self.assertIn("Не прогноз", msg)
+            self.assertEqual(msg, partner.aviator_bot_summary(now=now))
+        example, values = partner.aviator_demo_values(123456)
+        self.assertEqual(len(values), 100)
+        self.assertTrue(all(100 <= v <= 1000 for v in [example, *values]))
+        self.assertEqual(values[:-1], partner.aviator_demo_values(123457)[1][1:])
+
+    def test_aviator_summary(self):
+        import json
+        from datetime import datetime, timezone, timedelta
+        now = datetime(2026, 12, 7, 16, 0, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "aviator.json"
+            self.assertIn("недоступна", partner.aviator_bot_summary(source, now))
+            data = {"game": "aviator", "updated_at": now.isoformat(),
+                    "rounds": [[str(i), i + 1] for i in range(100)]}
+            def summary():
+                source.write_text(json.dumps(data))
+                return partner.aviator_bot_summary(source, now)
+            self.assertIn("5.50×", summary())
+            self.assertIn("50.50×", summary())
+            self.assertIn("не предсказывает", summary())
+            data["rounds"] = data["rounds"][:3]
+            self.assertIn("Недостаточно данных", summary())
+            data["rounds"].append(data["rounds"][0])
+            self.assertIn("недоступна", summary())
+            data["rounds"].pop()
+            data["game"] = "luckyjet"
+            self.assertIn("недоступна", summary())
+            data["game"] = "aviator"
+            data["updated_at"] = (now - timedelta(minutes=6)).isoformat()
+            self.assertIn("устарели", summary())
+
     def test_validation(self):
         for value in ("Без номера", "{ticket.__class__}", "{ticket!r}", "{ticket:1000}", "{other}"):
             with self.assertRaises(ValueError):
