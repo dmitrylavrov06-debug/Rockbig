@@ -1,0 +1,4 @@
+# Aviator historical interface
+The default observed-history mode on the shared site/Mini App shell uses a compact animated aircraft hero, data-status indicator, 10/100-observation averages (actual sample size shown), four bottom navigation views, 20/50/100 chart range, chronological observation chart, local observation times and descriptive distribution. The aircraft is moved from the existing demo hero in history mode, not duplicated. Reduced-motion and existing preferences still apply. Explicit demo mode and Lucky Jet remain separate. No new backend API, stake suggestions, predictions, or simulated fallback. Source flags, incomplete-history disclosure and stale/unavailable states are retained.
+
+Deploy only the shared interface and static site using existing deployment scripts. No browser, collector or exporter restart is needed. CI tests verify syntax and generated shell; actual appearance on Telegram and mobile browsers needs manual verification.

@@ -134,15 +134,62 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 #demoNotice{font-size:13px;line-height:1.5;border:1px solid #b85c6d;background:#361b25;padding:12px;border-radius:14px;margin:0 0 14px;color:#fff2f4}
 #demoNotice strong{display:block;color:#ff9bab;letter-spacing:.08em}
 #demoGameLink{width:100%;min-height:44px;margin:-4px 0 15px;color:#ffc6d0}
+
+/* Historical Aviator: isolated, descriptive-only UI. */
+#aviatorHistoryPanel .card{padding:16px;margin-bottom:12px}
+#aviatorHistoryPanel .avHistoryTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+#avHistoryStatus{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:650;color:#e6cbd1}
+#avHistoryStatus:before{content:"";width:8px;height:8px;border-radius:50%;background:#c6a7af;flex:none}
+#avHistoryStatus[data-status=recent]:before{background:#76e0ad}
+#avHistoryStatus[data-status=stale]:before{background:#ffd08a}
+#avHistoryStatus[data-status=unavailable]:before{background:#ed9ca7}
+#aviatorHistoryPanel .avSource{font-size:11px;white-space:nowrap;color:#f1ccd5;letter-spacing:.06em}
+#aviatorHistoryPanel .avHero{padding:0 14px 16px}
+#aviatorHistoryPanel .avHero .portrait{margin:0 -14px -4px;aspect-ratio:4;z-index:0}
+#aviatorHistoryPanel .avHero .number{font-size:clamp(50px,16vw,86px);margin:3px 0 5px;letter-spacing:-.055em}
+#aviatorHistoryPanel .avHero h1{font-size:14px}
+#aviatorHistoryPanel .avHero small{font-size:12px}
+#avObservedAt{font-size:11px;margin-top:5px;color:#e1bfc7}
+#aviatorHistoryPanel .avAverageGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 0}
+#aviatorHistoryPanel .avAverageGrid>div{padding:10px;background:#34202a;border:1px solid #653240;border-radius:12px}
+#aviatorHistoryPanel .avAverageGrid strong{display:block;font-size:23px;color:#ffbccb;font-variant-numeric:tabular-nums}
+#aviatorHistoryPanel .avAverageGrid small{font-size:11px}
+#aviatorHistoryPanel .avDisclosure{font-size:12px;line-height:1.45;color:#e1c1cb;padding:4px 3px 8px}
+#aviatorHistoryPanel .avHistoryNav{gap:4px;padding:5px}
+#aviatorHistoryPanel .avHistoryNav button{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:clamp(10px,3vw,13px);padding:5px 2px}
+#aviatorHistoryPanel .avHistoryNav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#avHistoryRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;padding:0;list-style:none;margin-top:12px}
+#avHistoryRows li{margin:0;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;padding:8px 3px;background:#34202a;border-radius:10px;border:1px solid #653240;outline:none}
+#avHistoryRows li[data-band=low]{color:#e4d0d6}
+#avHistoryRows li[data-band=mid]{color:#ffbecd}
+#avHistoryRows li[data-band=high]{color:#ff9ab0}
+#avHistoryRows li small{font-size:10px;font-weight:400}
+#avHistoryChart{display:block;width:100%;height:auto;overflow:visible;margin-top:8px}
+#aviatorHistoryPanel .chartFilters button{min-height:44px}
+#aviatorHistoryPanel .statsMetrics{margin:10px 0;gap:7px}
+#aviatorHistoryPanel .statsMetrics>div{padding:10px}
+#aviatorHistoryPanel .statsMetrics strong{font-variant-numeric:tabular-nums}
 </style></head>
 <body><div id="launchScreen" role="status" aria-live="polite"><div class="launchOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" width="86" height="86"><circle cx="50" cy="50" r="31" fill="#30234e" stroke="#b79aff"/><ellipse cx="50" cy="50" rx="44" ry="15" transform="rotate(-30 50 50)" fill="none" stroke="#ffe4a0" stroke-width="2"/><circle cx="84" cy="28" r="4" fill="#ffe4a0"/></svg><svg id="avLaunchPlane" viewBox="0 0 100 100" width="86" height="86" aria-hidden="true"><g transform="translate(50 50) rotate(-24)" fill="#fff8fa"><path d="M-40 9L-30-1L-18 3L25-9Q38-12 39 0L28 7L-24 14Z"/><path d="M-28 5L-40-12L-33-14L-12 5ZM0 2L-18-19L-9-22L27-4ZM7 5L-12 22L-3 25L28 6Z"/><path d="M42-19Q47-19 44 0Q47 19 42 19Z"/></g></svg></div><div class="brand">GOLDEN <span>KEF</span></div><small class="launchEdition">LUCKY SPACE</small><p>Подключение к серверу…</p><div class="launchProgress" aria-hidden="true"></div></div><main>
 <header><div class="brand">GOLDEN <span>KEF</span></div></header>
 <nav class="gameSwitch" aria-label="Выбор игры"><a id="luckyGame" href="?game=luckyjet">🚀 Lucky Jet</a><a id="aviatorGame" href="?game=aviator">✈ Aviator</a></nav><aside id="demoNotice" hidden><strong>AVIATOR · ДЕМО</strong>Синтетические тестовые числа, не реальные раунды и не прогноз. Баланс и результаты — виртуальные единицы. 18+.</aside>
 <section id="aviatorHistoryPanel" hidden aria-label="История Aviator">
-<section class="card hero"><h1>AVIATOR · История коэффициентов</h1><p id="avHistoryStatus" role="status" aria-live="polite">Подключение к источнику…</p><p class="number" id="avLastValue">—</p><small>Последний наблюдавшийся коэффициент, не сигнал</small><p class="note">Наблюдения интерфейса при выключенном деморежиме. История может быть неполной; данные не подтверждены оператором и не предсказывают следующие раунды. 18+.</p></section>
-<section class="card"><h2>Статистика последних 100 наблюдений</h2><div class="statsMetrics"><div><small>Всего записей</small><strong id="avTotal">—</strong></div><div><small>В выборке</small><strong id="avCount">—</strong></div><div><small>Среднее</small><strong id="avAverage">—</strong></div><div><small>Минимум</small><strong id="avMinimum">—</strong></div><div><small>Максимум</small><strong id="avMaximum">—</strong></div></div><p class="note" id="avObservedAt"></p></section>
-<section class="card"><h2>График наблюдений</h2><small>От старых к новым · логарифмическая шкала</small><svg id="avHistoryChart" viewBox="0 0 320 160" style="width:100%;height:auto" role="img" aria-label="График исторических коэффициентов"></svg></section>
-<section class="card"><h2>Последние коэффициенты</h2><small>Сначала новые · время наблюдения</small><ol id="avHistoryRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px;padding:0;list-style:none"></ol></section>
+<div class="avHistoryTop"><span id="avHistoryStatus" data-status="unavailable" role="status" aria-live="polite">Подключение…</span><span class="avSource">ИСТОРИЯ · 18+</span></div>
+<div id="avOverview" data-av-view="overview">
+<section class="card hero avHero"><div id="avHistoryArtSlot"></div><h1>Последний коэффициент</h1><p class="number" id="avLastValue">—</p><small>Последний наблюдавшийся коэффициент, не сигнал</small><p id="avObservedAt"></p></section>
+<section class="card"><h2>Средние коэффициенты</h2><div class="avAverageGrid"><div><small>Последние 10</small><strong id="avAverage10">—</strong><small id="avSample10"></small></div><div><small>Последние 100</small><strong id="avAverage100">—</strong><small id="avSample100"></small></div></div></section>
+<section class="card"><h2>Последние наблюдения</h2><ol id="avRecentRows" class="avRecentRows" style="display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin-top:10px"></ol><button type="button" data-av-go="history" style="margin-top:10px;width:100%;min-height:44px">Вся доступная история</button></section>
+</div>
+<div id="avStats" data-av-view="stats" hidden><section class="card"><h2>Статистика последних 100 наблюдений</h2><div class="statsMetrics"><div><small>Всего записей</small><strong id="avTotal">—</strong></div><div><small>В выборке</small><strong id="avCount">—</strong></div><div><small>Среднее</small><strong id="avAverage">—</strong></div><div><small>Минимум</small><strong id="avMinimum">—</strong></div><div><small>Максимум</small><strong id="avMaximum">—</strong></div><div><small>Медиана</small><strong id="avMedian">—</strong></div></div><h2>Распределение выборки</h2><div id="avHistoryBands"></div></section></div>
+<div id="avGraph" data-av-view="graph" hidden><section class="card"><h2>График наблюдений</h2><small>От старых к новым · логарифмическая шкала</small><div class="chartFilters" aria-label="Количество наблюдений"><button type="button" data-av-range="20" aria-pressed="true">20</button><button type="button" data-av-range="50" aria-pressed="false">50</button><button type="button" data-av-range="100" aria-pressed="false">100</button></div><svg id="avHistoryChart" viewBox="0 0 320 160" role="img" aria-label="График исторических коэффициентов"></svg><p class="note" id="avChartDetail"></p></section></div>
+<div id="avHistory" data-av-view="history" hidden><section class="card"><h2>Последние коэффициенты</h2><small>До 100 наблюдений · сначала новые · местное время</small><ol id="avHistoryRows"></ol><p class="note" id="avHistoryEmpty" hidden>Нет доступных наблюдений.</p></section></div>
+<p class="avDisclosure">Наблюдения интерфейса при выключенном деморежиме. История может быть неполной; данные не подтверждены оператором и не предсказывают следующие раунды.</p>
+<nav class="tabs avHistoryNav" aria-label="Разделы истории Aviator">
+<button type="button" data-av-tab="overview" aria-controls="avOverview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg><span>Обзор</span></button>
+<button type="button" data-av-tab="graph" aria-controls="avGraph" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 15l5-5 4 3 6-8"/></svg><span>График</span></button>
+<button type="button" data-av-tab="history" aria-controls="avHistory" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>История</span></button>
+<button type="button" data-av-tab="stats" aria-controls="avStats" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6h4v6M10 20V9h4v11M16 20V4h4v16"/></svg><span>Статистика</span></button>
+</nav>
 </section>
 <p id="notice" role="status">Загружаем раунды…</p>
 <div id="panel" hidden>
@@ -235,6 +282,14 @@ if(aviatorDemo){
 }
 if(aviatorHistory){
  byId('demoNotice').hidden=true;byId('aviatorHistoryPanel').hidden=false;byId('notice').hidden=true;
+ byId('avHistoryArtSlot').append(byId('aviatorArt').parentElement);
+ const go=view=>{
+  for(const pane of document.querySelectorAll('[data-av-view]'))pane.hidden=pane.dataset.avView!==view;
+  for(const button of document.querySelectorAll('[data-av-tab]'))button.setAttribute('aria-pressed',String(button.dataset.avTab===view));
+  window.scrollTo(0,0);
+ };
+ for(const button of document.querySelectorAll('[data-av-tab]'))button.onclick=()=>go(button.dataset.avTab);
+ for(const button of document.querySelectorAll('[data-av-go]'))button.onclick=()=>go(button.dataset.avGo);
  document.title='GOLDEN KEF · Aviator · История';
  document.querySelector('.launchEdition').textContent='AVIATOR · ИСТОРИЯ';
 }
@@ -534,31 +589,57 @@ function renderAviatorHistory(data){
  const status=valid?data.status:'unavailable';
  const rows=valid&&['recent','stale'].includes(status)&&Array.isArray(data.observations)?data.observations.filter(r=>Number.isFinite(r.multiplier)&&r.multiplier>=1).slice(0,100):[];
  const values=rows.map(r=>r.multiplier);
- const label={recent:'История обновляется',stale:'Данные устарели · показаны последние наблюдения',empty:'Пока нет наблюдений',unavailable:'История временно недоступна'}[status]||'История временно недоступна';
+ avHistoryData=data;
+ const label={recent:'История обновляется',stale:'Данные устарели',empty:'Пока нет наблюдений',unavailable:'Источник недоступен'}[status]||'Источник недоступен';
+ byId('avHistoryStatus').dataset.status=status;
  if(byId('avHistoryStatus').textContent!==label)byId('avHistoryStatus').textContent=label;
  const set=(id,value)=>{byId(id).textContent=value};
  set('avLastValue',values.length?coefficient(values[0]):'—');
  set('avTotal',valid&&Number.isSafeInteger(data.total_observations)?data.total_observations.toLocaleString('ru-RU'):'—');
  set('avCount',values.length?String(values.length):'—');
- set('avAverage',values.length?coefficient(values.reduce((a,b)=>a+b,0)/values.length):'—');
+ const avg=sample=>sample.length?coefficient(sample.reduce((a,b)=>a+b,0)/sample.length):'—';
+ set('avAverage',avg(values));
+ set('avAverage10',avg(values.slice(0,10)));
+ set('avAverage100',avg(values));
+ set('avSample10',Math.min(10,values.length)+' из 10');
+ set('avSample100',values.length+' из 100');
+ const sorted=[...values].sort((a,b)=>a-b),n=sorted.length;
+ set('avMedian',n?coefficient(n%2?sorted[(n-1)/2]:(sorted[n/2-1]+sorted[n/2])/2):'—');
+ byId('avHistoryEmpty').hidden=!!n;
  set('avMinimum',values.length?coefficient(Math.min(...values)):'—');
  set('avMaximum',values.length?coefficient(Math.max(...values)):'—');
  const date=rows.length?new Date(data.last_observed_at):null;
  set('avObservedAt',date&&Number.isFinite(date.getTime())?'Последнее наблюдение: '+date.toLocaleString('ru-RU'):'');
- const key=JSON.stringify(rows);
+ const key=JSON.stringify([avChartRange,rows]);
  if(key===avHistoryKey)return;
  avHistoryKey=key;
+ const recent=byId('avRecentRows');
+ recent.replaceChildren(...values.slice(0,10).map(v=>{const li=document.createElement('li');li.textContent=coefficient(v);return li}));
+ const bands=byId('avHistoryBands');
+ bands.replaceChildren();
+ for(const [label,lo,hi] of [['До 2×',0,2],['2–5×',2,5],['5–10×',5,10],['10× и выше',10,Infinity]]){
+  if(!n)break;
+  const count=values.filter(v=>v>=lo&&v<hi).length,pct=count/n*100;
+  const row=document.createElement('div'),caption=document.createElement('div'),track=document.createElement('div'),bar=document.createElement('div');
+  row.className='statsBand';caption.textContent=label+' · '+count+' ('+pct.toFixed(1)+'%)';track.className='statsTrack';bar.style.width=pct+'%';track.append(bar);row.append(caption,track);bands.append(row);
+ }
  const list=byId('avHistoryRows');
- list.replaceChildren(...rows.map(r=>{const li=document.createElement('li'),t=document.createElement('small');li.textContent=coefficient(r.multiplier);t.style.display='block';const date=new Date(r.observed_at);t.textContent=Number.isFinite(date.getTime())?date.toLocaleTimeString('ru-RU'):'';li.append(t);return li}));
+ list.replaceChildren(...rows.map(r=>{const li=document.createElement('li'),t=document.createElement('small');li.textContent=coefficient(r.multiplier);li.dataset.band=r.multiplier<2?'low':r.multiplier<10?'mid':'high';t.style.display='block';const date=new Date(r.observed_at);t.textContent=Number.isFinite(date.getTime())?date.toLocaleTimeString('ru-RU'):'';li.append(t);return li}));
  const svg=byId('avHistoryChart');svg.replaceChildren();
+ byId('avChartDetail').textContent=values.length?'Показано '+Math.min(avChartRange,values.length)+' из '+values.length+' наблюдений':'Нет доступных наблюдений';
  if(!values.length)return;
- const series=[...values].reverse(),top=Math.log(Math.max(2,...series)),x=i=>34+278*i/Math.max(1,series.length-1),y=v=>143-125*Math.log(v)/top;
+ const series=values.slice(0,avChartRange).reverse(),top=Math.log(Math.max(2,...series)),x=i=>34+278*i/Math.max(1,series.length-1),y=v=>143-125*Math.log(v)/top;
  const add=(tag,attrs,content)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(content)e.textContent=content;svg.append(e)};
  for(let i=0;i<=3;i++){const v=Math.exp(top*i/3);add('line',{x1:34,y1:y(v),x2:312,y2:y(v),stroke:'#66303e','stroke-dasharray':'3 4'});add('text',{x:30,y:y(v)+3,'text-anchor':'end','font-size':9,fill:'#e9cbd1'},new Intl.NumberFormat('ru-RU',{notation:'compact',maximumFractionDigits:1}).format(v)+'×')}
  add('polyline',{points:series.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:'#ff8fa7','stroke-width':2});
  series.forEach((v,i)=>add('circle',{cx:x(i),cy:y(v),r:2.5,fill:'#fff2f4'}));
 }
-let avHistoryKey=null;
+let avHistoryKey=null,avHistoryData=null,avChartRange=20;
+for(const button of document.querySelectorAll('[data-av-range]'))button.onclick=()=>{
+ avChartRange=Number(button.dataset.avRange);
+ for(const other of document.querySelectorAll('[data-av-range]'))other.setAttribute('aria-pressed',String(other===button));
+ renderAviatorHistory(avHistoryData);
+};
 async function refreshAviatorHistory(){
  busy=true;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
