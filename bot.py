@@ -69,8 +69,19 @@ async def main():
    return
   summary=await asyncio.to_thread(aviator_bot_summary)
   await m.answer(summary,reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-   [InlineKeyboardButton(text="История Aviator на сайте ↗",url="https://goldenkef.xyz/aviator/")]
+   [InlineKeyboardButton(text="Обновить /aviator",callback_data="aviator:refresh")],
+    [InlineKeyboardButton(text="Aviator на сайте ↗",url="https://goldenkef.xyz/aviator/")]
   ]))
+
+ @dp.callback_query(F.data == "aviator:refresh")
+ async def refresh_aviator(c):
+  if c.message is None or c.message.chat.type != "private":
+   await c.answer()
+   return
+  summary=await asyncio.to_thread(aviator_bot_summary)
+  if summary != getattr(c.message,"text",None):
+   await c.message.edit_text(summary,reply_markup=c.message.reply_markup)
+  await c.answer("Обновлено")
 
  @dp.message(lambda m: bot_menu_matches("menu_home",m.text))
  async def home(m:Message):

@@ -55,6 +55,34 @@ BOT_COPY = {
 }
 BOT_MENU_KEYS = ("menu_app","menu_aviator","menu_support","menu_home")
 
+def aviator_demo_values(slot):
+    """Synthetic rolling sample; the public browser uses the same integer algorithm."""
+    def sample(index):
+        state = index % 2147483646 + 1
+        for _ in range(3):
+            state = state * 48271 % 2147483647
+        return 100 + state % 901
+    return sample(slot + 1000000), [sample(slot - i) for i in range(100)]
+
+
+def aviator_demo_summary(now=None):
+    from datetime import datetime, timezone
+    stamp = now if now is not None else datetime.now(timezone.utc)
+    slot = int(stamp.timestamp()) // 20
+    example, values = aviator_demo_values(slot)
+    def fmt(cents):
+        return f"{cents / 100:.2f}×"
+    return (
+        "✈️ AVIATOR · GOLDEN KEF · ДЕМО\n\n"
+        "Случайные тестовые данные, не реальные раунды.\n\n"
+        f"Демо-сигнал (случайный пример): {fmt(example)}\n"
+        f"Среднее 10 демо-значений: {fmt(sum(values[:10])/10)}\n"
+        f"Среднее 100 демо-значений: {fmt(sum(values)/100)}\n\n"
+        "Синтетическая история:\n" + " · ".join(fmt(v) for v in values[:10]) +
+        "\n\nНовые данные каждые 20 секунд; повторите /aviator для обновления. Не прогноз и не рекомендация делать ставки. 18+."
+    )
+
+
 def aviator_bot_summary(path=None, now=None):
     """Describe completed Aviator observations, never a prediction or a wager."""
     import json
@@ -62,6 +90,9 @@ def aviator_bot_summary(path=None, now=None):
     import os
     import statistics
     from datetime import datetime, timezone
+
+    if path is None and os.environ.get("GOLDENKEF_AVIATOR_MODE", "demo") != "real":
+        return aviator_demo_summary(now)
 
     unavailable = "✈️ AVIATOR · GOLDEN KEF\n\nИстория Aviator пока недоступна. Отдельный источник завершённых раундов не подключён или временно недоступен."
     warning = "\n\n18+ · Историческая статистика не предсказывает следующий раунд и не является рекомендацией делать ставки."

@@ -45,6 +45,20 @@ class BotTextTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 partner.validate_bot_text("menu_aviator", "🚀 Открыть приложение")
 
+    def test_aviator_demo(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 7, 16, 0, tzinfo=timezone.utc)
+        with patch.dict("os.environ", {"GOLDENKEF_AVIATOR_MODE": "demo"}):
+            msg = partner.aviator_bot_summary(now=now)
+            self.assertIn("ДЕМО", msg)
+            self.assertIn("не реальные раунды", msg)
+            self.assertIn("Не прогноз", msg)
+            self.assertEqual(msg, partner.aviator_bot_summary(now=now))
+        example, values = partner.aviator_demo_values(123456)
+        self.assertEqual(len(values), 100)
+        self.assertTrue(all(100 <= v <= 1000 for v in [example, *values]))
+        self.assertEqual(values[:-1], partner.aviator_demo_values(123457)[1][1:])
+
     def test_aviator_summary(self):
         import json
         from datetime import datetime, timezone, timedelta

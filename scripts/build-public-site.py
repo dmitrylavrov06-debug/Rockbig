@@ -149,7 +149,7 @@ def render_copy(doc,prefix,label,js_copy=()):
 
 pages={
 "":("Golden Kef — история коэффициентов Lucky Jet","Независимый информационный ресурс об исторической статистике Lucky Jet.","История в цифрах", "GOLDEN KEF — независимый информационный проект. Изучайте способы описания прошлых раундов, статистические показатели и ограничения исторических данных.", [("Что можно узнать из истории","История показывает уже завершённые раунды. Она не раскрывает результат следующего раунда."),("Как читать статистику","Среднее, медиана и распределение описывают выборку с разных сторон.")]),
-"aviator":("Сигналы Aviator — история коэффициентов | GOLDEN KEF","История раундов Aviator, средние за 10 и 100 наблюдений и демонстрационный статистический ориентир.","Сигналы Aviator","Отдельный раздел для Aviator. История этой игры не смешивается с Lucky Jet. Исторические данные не позволяют надёжно предсказать следующий раунд.",[("Как работает модель","Демонстрационный ориентир — медиана последних 10 завершённых раундов Aviator. Это описание прошлой выборки, а не прогноз или рекомендация делать ставку."),("Откуда берутся данные","Используется только отдельная история Aviator. При отсутствии подтверждённого источника или достаточной выборки значения не отображаются.")]),
+"aviator":("Aviator — демонстрационный режим | GOLDEN KEF","Демонстрационные коэффициенты Aviator и статистика тестовой выборки. Не прогноз результатов игры.","Aviator", "Отдельный раздел Aviator. Проверяйте режим данных на карточке ниже: демонстрационные значения не являются результатами игры.",[("Что показывает раздел","В деморежиме используются синтетические числа для проверки интерфейса. Они не отражают вероятность выигрыша."),("Отдельная история","Данные Aviator не смешиваются с Lucky Jet. Реальный источник требует отдельного подключения.")]),
 "statistics":("Статистика Lucky Jet: среднее и медиана","Как интерпретировать исторические коэффициенты и размер выборки.","Статистика коэффициентов","Статистические показатели описывают наблюдения, а не гарантируют будущий результат.",[("Среднее","Сумма наблюдений, делённая на их количество. Редкие большие значения могут сильно менять среднее."),("Медиана","Середина упорядоченной выборки. Она менее чувствительна к отдельным экстремальным значениям."),("Размер выборки","При сравнении периодов важно учитывать количество наблюдений и полноту сбора.")]),
 "history":("История раундов Lucky Jet — как читать данные","Что означает история коэффициентов, время наблюдения и пропуски.","История раундов","История — последовательность завершённых наблюдений.",[("Время наблюдения","Время записи может отличаться от времени самого события."),("Пропуски","При остановке сбора часть раундов может отсутствовать. Не следует считать неполную историю полной.")]),
 "records":("Рекорды коэффициентов Lucky Jet — методология","Как определять максимумы в исторической выборке.","Рекорды и максимумы","Максимум — наибольшее значение в конкретной выборке.",[("Период","Рекорд за сутки и рекорд за всё время наблюдений — разные показатели."),("Ограничения","Высокий прошлый коэффициент не свидетельствует о вероятности такого результата в следующем раунде.")]),
@@ -187,11 +187,51 @@ def public_stats():
     except (OSError,ValueError,KeyError,TypeError,IndexError,OverflowError):
         return '<section class="card">'+escape(ru_stats_copy["unavailable"])+'</section>'
 
+def aviator_demo_html():
+    return """<section class="card" id="aviator-demo">
+<h2>ДЕМО · случайные тестовые данные</h2>
+<p><strong>Не реальные раунды. Не прогноз и не рекомендация делать ставки.</strong></p>
+<div class="grid">
+<article class="card"><h2>Демо-сигнал (случайный пример)</h2><strong id="av-example" style="font-size:2rem">—</strong></article>
+<article class="card"><h2>Среднее 10 демо-значений</h2><strong id="av-mean10">—</strong></article>
+<article class="card"><h2>Среднее 100 демо-значений</h2><strong id="av-mean100">—</strong></article>
+</div>
+<h2>Синтетическая история</h2><p id="av-history">—</p>
+<p>Новые тестовые значения каждые 20 секунд. 18+.</p>
+<noscript>Для отображения демонстрационных значений нужен JavaScript.</noscript>
+</section><script>
+(() => {
+  const mod = (a,m) => ((a % m) + m) % m;
+  function sample(index) {
+    let state = mod(index,2147483646)+1;
+    for(let i=0;i<3;i++) state = state*48271 % 2147483647;
+    return 100 + state % 901;
+  }
+  const fmt = cents => (cents/100).toFixed(2) + '×';
+  let previous = null;
+  function update() {
+    const slot = Math.floor(Date.now()/20000);
+    if(slot === previous) return;
+    previous=slot;
+    const values = Array.from({length:100}, (_,i)=>sample(slot-i));
+    const mean = a => a.reduce((sum,v)=>sum+v,0)/a.length;
+    document.getElementById('av-example').textContent=fmt(sample(slot+1000000));
+    document.getElementById('av-mean10').textContent=fmt(mean(values.slice(0,10)));
+    document.getElementById('av-mean100').textContent=fmt(mean(values));
+    document.getElementById('av-history').textContent=values.slice(0,10).map(fmt).join(' · ');
+  }
+  update(); setInterval(update,1000);
+})();
+</script>"""
+
+
 def aviator_stats():
     """Read a separate, explicitly identified snapshot of completed Aviator rounds."""
     import math
     import statistics
     from datetime import datetime, timezone
+    if os.environ.get("GOLDENKEF_AVIATOR_MODE", "demo") != "real":
+        return aviator_demo_html()
     unavailable = '<section class="card" role="status"><h2>Сигнал модели Aviator</h2><strong style="font-size:2rem">—</strong><p>Данные Aviator пока недоступны. Ожидается отдельный источник завершённых раундов.</p></section>'
     try:
         path = Path(os.environ.get("GOLDENKEF_AVIATOR_DATA", "/var/lib/aviator-history/round-view.json"))
@@ -271,7 +311,7 @@ entry_css=""" .scene{position:relative;isolation:isolate;overflow:hidden;margin:
 landing="""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GOLDEN KEF — сигналы Lucky Jet и Aviator, история коэффициентов</title><meta name="description" content="Сигналы модели Lucky Jet и Aviator, история коэффициентов и средние за 10 и 100 раундов. Историческая статистика не гарантирует результат."><link rel="canonical" href="https://goldenkef.xyz/"><style>"""+entry_css+"""
 body{display:grid;align-items:center}.entry{overflow:hidden;border-radius:24px;background:#1b1814;border:1px solid #4e4031;box-shadow:0 24px 85px #0005}.entry img{width:100%;height:clamp(150px,31svh,260px);object-fit:cover;object-position:center 4%;display:block;mask-image:linear-gradient(#000 76%,transparent)}.entry section{padding:0 clamp(20px,6vw,32px) 24px}.entry h1{margin:0;font-size:clamp(44px,11vw,68px);line-height:1}.entry p{margin:8px 0 24px;color:#d7caba}.entry .telegram,.entry .signin{display:block;text-align:center;text-decoration:none}.entry .telegram{margin-top:10px;padding:13px;border:1px solid #6c5943;border-radius:12px;font-weight:650}.signin{padding:13px 4px 0;color:#cfbda5;font-size:14px}.guide{margin:22px 0 0;padding:4px 6px 24px;color:#d7caba}.guide h2{font-size:22px;line-height:1.2;letter-spacing:-.025em;color:#fff4df;margin:28px 0 12px}.guide p,.guide li{line-height:1.6}.guide ol{padding-left:24px}.guide li+li{margin-top:8px}.guide details{border-top:1px solid #4e4031;padding:13px 0}.guide summary{font-weight:650;color:#ffe1a4;cursor:pointer}.guide a{color:#ffcf68}</style></head><body><main><article class="entry"><div class="scene"><img src="/assets/stages/welcome.webp" alt="" fetchpriority="high"><h1 class="caption wordmark">GOLDEN <span>KEF</span></h1></div><section><p>Как менялся коэффициент в последних 10 раундах? Загляни в историю Lucky Jet, сравни её со средней за 100 раундов и посмотри сигнал модели на следующий раунд.</p><button id="getSignal" aria-controls="paths" aria-expanded="false">🚀 Получить сигнал</button><div id="paths" hidden><a class="signup" href="/app/profile/?mode=register">Зарегистрироваться на сайте</a><a class="telegram" href="https://t.me/goldenkef_robot">Открыть в Telegram ↗</a><a class="signin" href="/app/profile/">Уже есть аккаунт? Войти</a></div></section></article>
 <article class="guide" aria-label="О сигналах и доступе">
-<h2>Выбери игру</h2><p><a class="telegram" href="/app/">Lucky Jet — история и модель</a></p><p><a class="telegram" href="/aviator/">✈ Aviator — сигналы модели и история</a></p>
+<h2>Выбери игру</h2><p><a class="telegram" href="/app/">Lucky Jet — история и модель</a></p><p><a class="telegram" href="/aviator/">✈ Aviator — демо и история</a></p>
 <h2>Как считается сигнал Lucky Jet</h2>
 <p>После записи очередного раунда GOLDEN KEF обновляет число в карточке сигнала. В обычном расчёте недавние коэффициенты имеют больший вес, а среднее по всей истории ограничивает влияние очень высоких значений.</p>
 <p>У высоких целей другое правило: каждый двадцатый записанный раунд запускает случайный выбор числа от 60× до 200×. Появление такого числа само по себе ничего не говорит о вероятности высокого коэффициента в следующей игре.</p>

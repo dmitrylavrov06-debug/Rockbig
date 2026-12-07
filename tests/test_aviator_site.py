@@ -24,6 +24,10 @@ class AviatorSiteTest(unittest.TestCase):
                                 str(output)], env=env, check=True)
                 return (output / "aviator/index.html").read_text(encoding="utf-8")
 
+            env["GOLDENKEF_AVIATOR_MODE"] = "demo"
+            self.assertIn("ДЕМО · случайные тестовые данные", build())
+            self.assertIn("Не реальные раунды", build())
+            env["GOLDENKEF_AVIATOR_MODE"] = "real"
             self.assertIn("Данные Aviator пока недоступны", build())
             self.assertIn('href="/aviator/"', (output / "index.html").read_text())
             self.assertIn("https://goldenkef.xyz/aviator/", (output / "app/index.html").read_text())
