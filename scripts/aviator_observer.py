@@ -25,53 +25,88 @@ def parse_values(labels):
     return tuple(result)
 
 def new_prefix(previous, current):
-    """Newest first; None means ambiguous/gap, () means unchanged.
-    Strict equal-length windows and unique overlaps intentionally lose uncertain observations."""
+    """Match uniquely overlapping newest-first windows, including variable lengths."""
     if previous == current:
         return ()
-    if not previous or not current or len(previous) != len(current):
+    if not previous or not current:
         return None
-    candidates = [k for k in range(1, min(MAX_SHIFT, len(current)-MIN_OVERLAP)+1)
-                  if current[k:] == previous[:-k]]
-    return current[:candidates[0]] if len(candidates) == 1 else None
+    candidates = []
+    for k in range(MAX_SHIFT + 1):
+        overlap = min(len(previous), len(current) - k)
+        if overlap < MIN_OVERLAP:
+            continue
+        if current[k:k + overlap] == previous[:overlap]:
+            candidates.append(k)
+    if len(candidates) != 1:
+        return None
+    return current[:candidates[0]]
+
 
 def demo_off(page):
-    # Same visible checkbox convention as the existing collector, but scoped to Aviator.
-    states = []
-    for label in page.main_frame.get_by_text("Demo mode", exact=True).all():
-        if label.is_visible():
-            states.append(label.evaluate("""label => {
-                for(let e=label,i=0;e&&i<5;e=e.parentElement,i++){
-                    const boxes=e.querySelectorAll('input[type=checkbox]');
-                    if(boxes.length===1)return boxes[0].checked;
-                    if(boxes.length>1)return null;
-                }
-                return null;
-            }"""))
-    return states == [False]
+    switch = page.main_frame.locator(
+        'input[data-testid="play-game-demo-switch"]'
+    )
+    if switch.count() != 1:
+        return False
+    if not switch.locator("..").is_visible():
+        return False
+    return not switch.is_checked(timeout=1000)
+
 
 def aviator_page(page):
     u = urlsplit(page.url)
     return u.scheme == "https" and unquote(u.path).rstrip("/").endswith("/casino/play/v_spribe:aviator")
 
 def read_history(page):
-    if not demo_off(page):
+    def fail(reason):
+        read_history.reason = reason
         return None
-    frames = [frame for frame in page.frames
-              if urlsplit(frame.url).scheme == "https" and urlsplit(frame.url).hostname == GAME_HOST]
+
+    switch = page.main_frame.locator(
+        'input[data-testid="play-game-demo-switch"]'
+    )
+    if switch.count() != 1:
+        return fail("DIAG: demo switch count=" + str(switch.count()))
+    if not switch.locator("..").is_visible():
+        return fail("DIAG: demo switch not visible")
+    if switch.is_checked(timeout=1000):
+        return fail("DIAG: demo mode enabled")
+
+    frames = [
+        f for f in page.frames
+        if urlsplit(f.url).scheme == "https"
+        and urlsplit(f.url).hostname in (GAME_HOST, "aviator-next.spribegaming116.click")
+    ]
     if len(frames) != 1:
-        return None
+        return fail("DIAG: matching frames=" + str(len(frames)))
     frame = frames[0]
     data = frame.evaluate("""() => {
-        const blocks=document.querySelectorAll('.payouts-block');
-        if(blocks.length!==1)return null;
-        const items=[...blocks[0].querySelectorAll('.payout')];
-        return {epoch:performance.timeOrigin, labels:items.map(e=>e.textContent.trim())};
+        const all = [...document.querySelectorAll('.payouts-block')];
+        const blocks = all.filter(e => e.getClientRects().length > 0);
+        return {
+            total: all.length,
+            visible: blocks.length,
+            epoch: performance.timeOrigin,
+            labels: blocks.length === 1
+                ? [...blocks[0].querySelectorAll('.payout')].map(e => e.textContent.trim())
+                : []
+        };
     }""")
-    if not data or not demo_off(page):
-        return None
+    if data["visible"] != 1:
+        return fail(
+            "DIAG: blocks=" + str(data["total"])
+            + " visible=" + str(data["visible"])
+        )
+    if not demo_off(page):
+        return fail("DIAG: demo mode recheck failed")
     values = parse_values(data["labels"])
-    return (frame, data["epoch"], values) if values else None
+    if not values:
+        return fail(
+            "DIAG: history parsing failed, items="
+            + str(len(data["labels"]))
+        )
+    return frame, data["epoch"], values
+
 
 class AviatorObserver:
     def __init__(self, home):
@@ -106,7 +141,7 @@ class AviatorObserver:
                 return
             data = read_history(pages[0])
             if not data:
-                self.reset("waiting for visible non-demo history")
+                self.reset(getattr(read_history, "reason", "History unavailable"))
                 return
             frame, epoch, values = data
             context = (pages[0], frame, epoch)

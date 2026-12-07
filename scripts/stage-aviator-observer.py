@@ -27,12 +27,29 @@ LOOP_NEW = """                raise RuntimeError("15 минут без новы�
             try:
 """
 
+NAV = """    game_page.goto(Path("/var/lib/luckyjet-admin/game-url.txt").read_text(encoding="utf-8").strip(), wait_until='commit', timeout=60000)"""
+NAV_NEW = """    from playwright.sync_api import Error as PlaywrightError
+    game_url = Path("/var/lib/luckyjet-admin/game-url.txt").read_text(encoding="utf-8").strip()
+    for attempt in range(3):
+        try:
+            game_page.goto(game_url, wait_until="commit", timeout=60000)
+            print("BROWSER NAVIGATION: OK", flush=True)
+            break
+        except PlaywrightError:
+            print("BROWSER NAVIGATION RETRY:", attempt + 1, flush=True)
+            if attempt == 2:
+                raise
+            time.sleep(5)
+"""
+
 def patch(source):
     if source.count(INIT) != 1 or source.count(LOOP) != 1:
         raise ValueError("Unexpected browser.py structure; no changes made")
     if "aviator_observer" in source:
         raise ValueError("Observer already present; no changes made")
-    return source.replace(INIT, INIT_NEW, 1).replace(LOOP, LOOP_NEW, 1)
+    if source.count(NAV) != 1:
+        raise ValueError("Unexpected navigation structure; no changes made")
+    return source.replace(INIT, INIT_NEW, 1).replace(LOOP, LOOP_NEW, 1).replace(NAV, NAV_NEW, 1)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
