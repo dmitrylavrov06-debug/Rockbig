@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Local historical UI observations only, not operator-verified rounds or predictions."""
+import argparse
+import json
+import math
+import os
+import sqlite3
+import tempfile
+import time
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+
+SOURCE = "aviator_ui_observed"
+
+def snapshot(database, now=None, stale_after=120):
+    now = now or datetime.now(timezone.utc)
+    with closing(sqlite3.connect(Path(database).resolve().as_uri()+"?mode=ro", uri=True, timeout=2)) as db:
+        db.execute("BEGIN")
+        total = db.execute("SELECT COUNT(*) FROM observations WHERE source=?", (SOURCE,)).fetchone()[0]
+        rows = db.execute(
+            "SELECT seq,multiplier,observed_at FROM observations WHERE source=? ORDER BY seq DESC LIMIT 100",
+            (SOURCE,)).fetchall()
+    items = []
+    for seq, value, stamp in rows:
+        timestamp = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        if timestamp.tzinfo is None or timestamp > now or not math.isfinite(value) or value < 1:
+            raise ValueError("Invalid observation")
+        items.append({"observation_id": seq, "multiplier": value,
+                      "observed_at": timestamp.astimezone(timezone.utc).isoformat()})
+    values = [item["multiplier"] for item in items]
+    last = max((item["observed_at"] for item in items), default=None)
+    age = (now-datetime.fromisoformat(last)).total_seconds() if last else None
+    return {
+        "schema_version": 1, "game": "aviator", "source": SOURCE,
+        "operator_verified": False, "complete_history": False,
+        "prediction": False, "generated_at": now.isoformat(),
+        "last_observed_at": last, "age_seconds": round(age, 1) if age is not None else None,
+        "stale_after_seconds": stale_after,
+        "status": "empty" if not items else ("stale" if age > stale_after else "recent"),
+        "total_observations": total,
+        "statistics": {"scope": "latest_100_observations", "count": len(values),
+                       "average": round(sum(values)/len(values),2) if values else None,
+                       "minimum": min(values) if values else None,
+                       "maximum": max(values) if values else None},
+        "observations": items
+    }
+
+def publish(data, output):
+    output = Path(output)
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output.parent, delete=False) as f:
+            tmp = Path(f.name)
+            json.dump(data, f, ensure_ascii=False, allow_nan=False)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.chmod(0o640)
+        tmp.replace(output)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", default="/home/jetcollector/aviator.db")
+    parser.add_argument("--output", default="/var/lib/aviator-history/latest.json")
+    parser.add_argument("--once", action="store_true")
+    args = parser.parse_args()
+    previous = None
+    while True:
+        try:
+            data = snapshot(args.database)
+            publish(data, args.output)
+            state = data["status"]
+            if state != previous:
+                print("AVIATOR EXPORT:", state, flush=True)
+            previous = state
+        except (OSError, sqlite3.Error, ValueError, TypeError, OverflowError) as exc:
+            state = "unavailable: " + type(exc).__name__
+            if state != previous:
+                print("AVIATOR EXPORT:", state, flush=True)
+            previous = state
+            try:
+                publish({"schema_version": 1, "game": "aviator", "source": SOURCE,
+                         "operator_verified": False, "complete_history": False,
+                         "prediction": False, "status": "unavailable",
+                         "generated_at": datetime.now(timezone.utc).isoformat(),
+                         "last_observed_at": None, "total_observations": None,
+                         "statistics": None, "observations": []}, args.output)
+            except OSError:
+                pass
+            if args.once:
+                return 1
+        if args.once:
+            return 0
+        time.sleep(2)
+
+if __name__ == "__main__":
+    raise SystemExit(main())
