@@ -18,6 +18,7 @@ LUCKY_JET_URL = "https://r1wapac.com/v3/lucky-jet-updated?p=la44"
 # Keys are stable; never use editable strings as callback IDs or command names.
 BOT_COPY = {
     "menu_app": ("Меню · приложение", "🚀 Открыть приложение", 48),
+    "menu_aviator": ("Меню · Aviator", "✈️ Aviator", 48),
     "menu_support": ("Меню · поддержка", "🎧 Поддержка", 48),
     "menu_home": ("Меню · главное меню", "🏠 Главное меню", 48),
     "app_button": ("Кнопка приложения", "Открыть приложение", 64),
@@ -52,7 +53,66 @@ BOT_COPY = {
     "recover_back": ("Смена аккаунта · вернуться", "Вернуться к регистрации", 64),
     "recover_stale": ("Смена аккаунта · устаревший запрос", "Этот шаг уже неактуален. Открой /start.", 180),
 }
-BOT_MENU_KEYS = ("menu_app","menu_support","menu_home")
+BOT_MENU_KEYS = ("menu_app","menu_aviator","menu_support","menu_home")
+
+def aviator_bot_summary(path=None, now=None):
+    """Describe completed Aviator observations, never a prediction or a wager."""
+    import json
+    import math
+    import os
+    import statistics
+    from datetime import datetime, timezone
+
+    unavailable = "✈️ AVIATOR · GOLDEN KEF\n\nИстория Aviator пока недоступна. Отдельный источник завершённых раундов не подключён или временно недоступен."
+    warning = "\n\n18+ · Историческая статистика не предсказывает следующий раунд и не является рекомендацией делать ставки."
+    try:
+        source = Path(path if path is not None else os.environ.get(
+            "GOLDENKEF_AVIATOR_DATA", "/var/lib/aviator-history/round-view.json"))
+        if source.stat().st_size > 2_000_000:
+            return unavailable + warning
+        data = json.loads(source.read_text(encoding="utf-8"))
+        if data["game"] != "aviator" or not isinstance(data["rounds"], list):
+            return unavailable + warning
+        latest = datetime.fromisoformat(data["updated_at"].replace("Z", "+00:00"))
+        if latest.tzinfo is None:
+            return unavailable + warning
+        age = ((now if now is not None else datetime.now(timezone.utc)) - latest).total_seconds()
+        if not 0 <= age <= 300:
+            return "✈️ AVIATOR · GOLDEN KEF\n\nДанные устарели. Свежая история Aviator пока недоступна." + warning
+        values, seen = [], set()
+        for row in data["rounds"][:100]:
+            if not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str) or not row[0] or row[0] in seen:
+                return unavailable + warning
+            if isinstance(row[1], bool) or not isinstance(row[1], (int, float)):
+                return unavailable + warning
+            v = float(row[1])
+            if not math.isfinite(v) or v < 1:
+                return unavailable + warning
+            seen.add(row[0])
+            values.append(v)
+        if not values:
+            return unavailable + warning
+
+        def fmt(v):
+            return f"{v:.2f}×"
+
+        median = fmt(statistics.median(values[:10])) if len(values) >= 10 else "Недостаточно данных"
+        mean10 = fmt(statistics.mean(values[:10])) if len(values) >= 10 else "—"
+        mean100 = fmt(statistics.mean(values[:100])) if len(values) >= 100 else "—"
+        recent = " · ".join(fmt(v) for v in values[:10])
+        stamp = latest.astimezone(timezone.utc).strftime("%d.%m.%Y %H:%M:%S UTC")
+        return (
+            "✈️ AVIATOR · GOLDEN KEF\n\n"
+            f"Медиана последних 10 (демонстрационный ориентир): {median}\n"
+            f"Среднее за 10: {mean10}\n"
+            f"Среднее за 100: {mean100}\n"
+            f"Раундов в выборке: {len(values)}\n\n"
+            f"Последние завершённые раунды:\n{recent}\n\n"
+            f"Последняя запись: {stamp}" + warning
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return unavailable + warning
+
 
 def bot_text_catalog():
     return {"ru.bot."+key: {"default":default,"label":"Telegram-бот · "+label,"locale":"ru","max_length":limit,

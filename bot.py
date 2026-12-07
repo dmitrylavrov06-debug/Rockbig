@@ -1,7 +1,7 @@
 import asyncio,os
 from aiogram import Bot,Dispatcher,F
 from aiogram.filters import CommandStart
-from partner import bot_text, bot_menu_matches
+from partner import bot_text, bot_menu_matches, aviator_bot_summary
 from aiogram.types import Message,InlineKeyboardMarkup,InlineKeyboardButton,WebAppInfo,ReplyKeyboardMarkup,KeyboardButton,ForceReply
 async def main():
  bot=Bot(os.environ['BOT_TOKEN']); dp=Dispatcher()
@@ -9,6 +9,7 @@ async def main():
  def menu():
   return ReplyKeyboardMarkup(keyboard=[
    [KeyboardButton(text=bot_text("menu_app"),style="success")],
+   [KeyboardButton(text=bot_text("menu_aviator"))],
    [KeyboardButton(text=bot_text("menu_support"),style="primary"),KeyboardButton(text=bot_text("menu_home"),style="danger")]
   ],resize_keyboard=True,is_persistent=True)
  prompt="🎧 Напишите текст обращения ответом на это сообщение. Не отправляйте пароли, коды или данные карт."
@@ -61,6 +62,16 @@ async def main():
  async def open_app(m:Message):
   if m.chat.type == "private":
    await m.answer(bot_text("app_message"),reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=bot_text("menu_app"),web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]))]]))
+ @dp.message(Command("aviator"))
+ @dp.message(lambda m: bot_menu_matches("menu_aviator",m.text))
+ async def open_aviator(m:Message):
+  if m.chat.type != "private" or m.from_user is None:
+   return
+  summary=await asyncio.to_thread(aviator_bot_summary)
+  await m.answer(summary,reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+   [InlineKeyboardButton(text="История Aviator на сайте ↗",url="https://goldenkef.xyz/aviator/")]
+  ]))
+
  @dp.message(lambda m: bot_menu_matches("menu_home",m.text))
  async def home(m:Message):
   if m.chat.type != "private":
