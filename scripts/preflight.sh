@@ -55,3 +55,5 @@ python3 -m unittest discover -s tests -p 'test_aviator_site.py'
 python3 -m unittest discover -s tests -p 'test_aviator_import.py'
 
 python3 -m py_compile scripts/probe-aviator.py
+
+python3 -m unittest discover -s tests -p 'test_aviator_observer.py'
