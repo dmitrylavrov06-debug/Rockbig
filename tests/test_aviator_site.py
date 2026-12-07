@@ -34,13 +34,15 @@ class AviatorSiteTest(unittest.TestCase):
             self.assertIn('id="aviatorHistoryPanel"', demo)
             self.assertIn("refreshAviatorHistory", demo)
             self.assertLess(demo.index('id="avOverview"'), demo.index('id="avGraph"'))
-            self.assertLess(demo.index('id="avGraph"'), demo.index('id="avOverviewRecent"'))
-            self.assertIn('view==="overview"&&pane.dataset.avView==="graph"', demo)
-            self.assertIn("avg(values.slice(0,20))", demo)
-            for view in ("overview", "graph", "history", "stats"):
+            self.assertLess(demo.index('id="avGraph"'), demo.index('id="avHistory"'))
+            self.assertLess(demo.index('id="avHistory"'), demo.index('id="avStats"'))
+            self.assertIn("pane.hidden=pane.dataset.avView!==view", demo)
+            self.assertIn("function avReplay(rows)", demo)
+            self.assertIn("byId('avProfile').append(byId('profile'))", demo)
+            for view in ("overview", "balance", "records", "events", "profile"):
                 self.assertIn('data-av-view="'+view+'"', demo)
                 self.assertIn('data-av-tab="'+view+'"', demo)
-            for element in ("avAverage10", "avAverage20", "avAverage100", "avOverviewSample", "avMedian", "avHistoryArtSlot", "avHistoryStatus", "avHistoryBands"):
+            for element in ("avAverage10", "avAverageAll", "avAverage100", "avOverviewSample", "avMedian", "avHistoryArtSlot", "avHistoryStatus", "avHistoryBands"):
                 self.assertIn('id="'+element+'"', demo)
             for size in ("20", "50", "100"):
                 self.assertIn('data-av-range="'+size+'"', demo)

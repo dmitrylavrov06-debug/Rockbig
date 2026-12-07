@@ -8,7 +8,8 @@ import sqlite3
 import tempfile
 import time
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 SOURCE = "aviator_ui_observed"
@@ -17,7 +18,24 @@ def snapshot(database, now=None, stale_after=120):
     now = now or datetime.now(timezone.utc)
     with closing(sqlite3.connect(Path(database).resolve().as_uri()+"?mode=ro", uri=True, timeout=2)) as db:
         db.execute("BEGIN")
-        total = db.execute("SELECT COUNT(*) FROM observations WHERE source=?", (SOURCE,)).fetchone()[0]
+        total, all_average = db.execute("SELECT COUNT(*), AVG(multiplier) FROM observations WHERE source=?", (SOURCE,)).fetchone()
+        day_start = now.astimezone(ZoneInfo("Europe/Kyiv")).replace(hour=0, minute=0, second=0, microsecond=0)
+        day_end = day_start + timedelta(days=1)
+        def record(today=False):
+            sql = "SELECT seq,multiplier,observed_at FROM observations WHERE source=?"
+            args = [SOURCE]
+            if today:
+                sql += " AND observed_at>=? AND observed_at<?"
+                args.extend([day_start.astimezone(timezone.utc).isoformat(), day_end.astimezone(timezone.utc).isoformat()])
+            row = db.execute(sql+" ORDER BY multiplier DESC, seq DESC LIMIT 1", args).fetchone()
+            if not row:
+                return None
+            seq, value, stamp = row
+            timestamp = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if timestamp.tzinfo is None or timestamp > now or not math.isfinite(value) or value < 1:
+                raise ValueError("Invalid record")
+            return {"observation_id": seq, "multiplier": value, "observed_at": timestamp.astimezone(timezone.utc).isoformat()}
+        highs = {"today": record(True), "all": record()}
         rows = db.execute(
             "SELECT seq,multiplier,observed_at FROM observations WHERE source=? ORDER BY seq DESC LIMIT 100",
             (SOURCE,)).fetchall()
@@ -38,7 +56,7 @@ def snapshot(database, now=None, stale_after=120):
         "last_observed_at": last, "age_seconds": round(age, 1) if age is not None else None,
         "stale_after_seconds": stale_after,
         "status": "empty" if not items else ("stale" if age > stale_after else "recent"),
-        "total_observations": total,
+        "total_observations": total, "all_average": all_average, "highs": highs,
         "statistics": {"scope": "latest_100_observations", "count": len(values),
                        "average": round(sum(values)/len(values),2) if values else None,
                        "minimum": min(values) if values else None,
