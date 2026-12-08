@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>GOLDEN KEF — сигналы Lucky Jet и Aviator, история коэффициентов</title>
-  <meta name="description" content="История раундов Lucky Jet, статистика за 10 и 100 раундов и расчётная модель GOLDEN KEF. Посмотрите примеры и откройте приложение на сайте или в Telegram.">
+  <title>Aviator — история коэффициентов и баланс модели | GOLDEN KEF</title>
+  <meta name="description" content="Разбор раундов Aviator в GOLDEN KEF. Сравните целевой коэффициент с результатом полёта, посмотрите виртуальный баланс модели и откройте сигналы Lucky Jet в боте.">
   <link rel="canonical" href="https://goldenkef.xyz/">
-  <meta property="og:title" content="GOLDEN KEF — история раундов Lucky Jet">
-  <meta property="og:description" content="Коэффициенты, статистика и модель Lucky Jet на одном экране.">
-  <meta property="og:image" content="https://goldenkef.xyz/assets/stages/welcome.webp">
+  <meta property="og:title" content="Aviator в GOLDEN KEF — разбор полётов">
+  <meta property="og:description" content="Цель модели, фактический коэффициент и итог раунда в виртуальных единицах.">
+  <meta property="og:image" content="https://goldenkef.xyz/assets/stages/aviator.webp">
   <meta name="theme-color" content="#101015">
   <style>
     :root {color-scheme:dark; --bg:#101015; --card:#19191f; --text:#f8f5ef; --sub:#c0bbc4; --gold:#ffca60; --line:#3b3740; --max:1200px}
@@ -61,7 +61,7 @@
     .tabs label {display:inline-grid; place-items:center; min-height:44px; padding:6px 15px; border:1px solid var(--line); border-radius:8px; cursor:pointer; color:var(--sub); font-size:.92rem; font-weight:650}
     .tabs input:checked + label {background:#ffe1a1; border-color:#ffe1a1; color:#2b2111}
     .panel {display:none; width:100%; min-height:175px; padding-top:19px}
-    #view-history:checked ~ .history-panel, #view-summary:checked ~ .summary-panel {display:block}
+    #view-outcome:checked ~ .outcome-panel, #view-history:checked ~ .history-panel, #view-summary:checked ~ .summary-panel {display:block}
     .panel h3 {font-size:1.12rem; letter-spacing:0}
     .rounds {display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:0; margin:15px 0 0; list-style:none}
     .rounds li {background:#30303b; color:#e4dde9; border-radius:6px; padding:7px 0; text-align:center; font-size:.96rem; font-variant-numeric:tabular-nums}
@@ -69,6 +69,7 @@
     .readout {margin-top:20px; gap:8px}
     .readout div {flex:1; border-left:2px solid #846638; padding-left:12px; color:var(--sub); font-size:.9rem}
     .readout b {display:block; color:var(--gold); font-size:clamp(1.35rem,3vw,2.15rem); letter-spacing:-.04em}
+    .readout b.loss {color:#ffa9a2}
     .caption {color:var(--sub); font-size:.88rem; margin-top:10px}
     .games {display:flex; gap:12px 25px; flex-wrap:wrap; margin-top:22px}
     .access {background:#17151a}
@@ -115,39 +116,44 @@
     <div class="wrap bar">
       <a class="brand" href="/" aria-label="GOLDEN KEF"><span class="wing" aria-hidden="true"></span><span>GOLDEN <b>KEF</b></span></a>
       <nav aria-label="Разделы главной страницы">
-        <a href="#interface">Интерфейс</a><a href="#access">Как начать</a><a href="#faq">Вопросы</a>
+        <a href="/aviator/">Aviator</a><a href="#interface">Разбор модели</a><a href="#access">Сигналы Lucky Jet</a><a href="#faq">Вопросы</a>
       </nav>
       <a class="button login" href="/app/profile/">Личный кабинет</a>
     </div>
   </header>
   <main>
     <section class="hero" aria-labelledby="hero-title">
-      <img class="hero-art" src="/assets/stages/welcome.webp" alt="" width="960" height="417" fetchpriority="high">
+      <img class="hero-art" src="/assets/stages/aviator.webp" alt="" width="1600" height="900" fetchpriority="high">
       <div class="wrap">
         <div class="hero-copy">
-          <p class="kicker">Аналитика раундов</p>
-          <h1 id="hero-title">История полётов <em>Lucky Jet</em></h1>
-          <p class="intro">Смотри, на каком коэффициенте закончился каждый полёт. Сравни последние 10 и 100 раундов и разбери, как меняется сигнал модели.</p>
+          <p class="kicker">GOLDEN KEF · Аналитика раундов</p>
+          <h1 id="hero-title"><em>Aviator</em> Разбор полётов</h1>
+          <p class="intro">Сравни цель модели с итогом полёта Aviator. В виртуальном балансе видно, какие раунды принесли бы прибыль, а какие закончились бы потерей ставки.</p>
           <div class="actions">
-            <a class="button primary" id="getSignal" href="/app/">Открыть Lucky Jet</a>
-            <a class="button" href="https://t.me/goldenkef_robot">Открыть в Telegram</a>
+            <a class="button primary" id="getSignal" href="/aviator/">Открыть Aviator</a>
+            <a class="button" href="https://t.me/goldenkef_robot">Бот с сигналами Lucky Jet</a>
           </div>
         </div>
       </div>
     </section>
     <section class="section wrap split" id="interface" aria-labelledby="interface-title">
       <div>
-        <p class="kicker">Внутри приложения</p>
-        <h2 id="interface-title">От раунда<br>к статистике</h2>
-        <p class="blurb">Переключись между историей и сводкой. На одном и том же примере видно, как единственный высокий коэффициент поднимает среднее выше медианы.</p>
-        <div class="games"><a class="textlink" href="/app/">История Lucky Jet</a><a class="textlink" href="/aviator/">История Aviator</a></div>
+        <p class="kicker">Модель Aviator</p>
+        <h2 id="interface-title">Как считается результат</h2>
+        <p class="blurb">Для примера возьмём цель 2,00× и одну условную единицу. Если полёт дошёл до цели, модель получила бы одну единицу прибыли. Если завершился раньше — потеряла бы всю единицу.</p>
+        <div class="games"><a class="textlink" href="/aviator/">Посмотреть раунды Aviator</a><a class="textlink" href="/app/">Перейти к сигналам Lucky Jet</a></div>
       </div>
       <figure class="demo">
-        <div class="demo-top"><strong>LUCKY JET</strong><span>Пример интерфейса</span></div>
+        <div class="demo-top"><strong>AVIATOR</strong><span>Учебный пример</span></div>
         <fieldset class="tabs">
           <legend class="sr-only">Выбери вид учебной выборки</legend>
-          <input id="view-history" type="radio" name="preview" checked><label for="view-history">История</label>
+          <input id="view-outcome" type="radio" name="preview" checked><label for="view-outcome">Итог</label>
+          <input id="view-history" type="radio" name="preview"><label for="view-history">История</label>
           <input id="view-summary" type="radio" name="preview"><label for="view-summary">Сводка</label>
+          <div class="panel outcome-panel">
+            <h3>Цель модели · 2,00×</h3>
+            <div class="readout"><div>Полёт до 1,90×<b class="loss">−1 ед.</b></div><div>Полёт до 12,50×<b>+1 ед.</b></div></div>
+          </div>
           <div class="panel history-panel">
             <h3>Коэффициенты 10 раундов</h3>
             <ol class="rounds"><li>1,10×</li><li>1,20×</li><li>1,30×</li><li>1,40×</li><li>1,50×</li><li>1,60×</li><li>1,70×</li><li>1,80×</li><li>1,90×</li><li class="high">12,50×</li></ol>
@@ -157,13 +163,14 @@
             <div class="readout"><div>Среднее<b>2,60×</b></div><div>Медиана<b>1,55×</b></div></div>
           </div>
         </fieldset>
-        <figcaption class="caption">Учебные значения. История не предсказывает следующий раунд.</figcaption>
+        <figcaption class="caption">Два исхода из учебной выборки. Суммы в симуляции указаны в виртуальных единицах.</figcaption>
       </figure>
     </section>
     <section class="section access" id="access" aria-labelledby="access-title">
       <div class="wrap">
-        <p class="kicker">Личный кабинет</p>
-        <h2 id="access-title">Как открыть доступ</h2>
+        <p class="kicker">Telegram-бот · Lucky Jet</p>
+        <h2 id="access-title">Как получить сигналы</h2>
+        <p class="blurb">В Lucky Jet бот открывает приложение с расчётным коэффициентом на следующий раунд. После полёта можно сравнить сигнал с фактом и посмотреть итог на виртуальном балансе.</p>
         <div class="steps">
           <article class="step"><img alt="" src="/assets/stages/account.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Создай аккаунт</h3><p>Зарегистрируйся в GOLDEN KEF. В кабинете появятся твоя ссылка и статус доступа.</p></div></article>
           <article class="step"><img alt="" src="/assets/stages/registration.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Свяжи профиль</h3><p>Для доступа к сигналам нужна регистрация на 1win по личной ссылке из кабинета.</p></div></article>
@@ -175,7 +182,9 @@
     <section class="section wrap split faq" id="faq" aria-labelledby="faq-title">
       <div><p class="kicker">О сервисе</p><h2 id="faq-title">Частые вопросы</h2></div>
       <div>
-        <details><summary>Как считается сигнал Lucky Jet</summary><p>После записи очередного раунда GOLDEN KEF обновляет число в карточке сигнала. В обычном расчёте недавние коэффициенты имеют больший вес, а среднее по всей истории ограничивает влияние очень высоких значений.</p><p>У высоких целей другое правило: каждый двадцатый записанный раунд запускает случайный выбор числа от 60× до 200×. Появление такого числа само по себе ничего не говорит о вероятности высокого коэффициента в следующей игре.</p></details>
+        <details><summary>Даёт ли бот сигнал на следующий полёт Aviator?</summary><p>Раздел Aviator показывает расчёт для уже завершённого наблюдения. В нём можно сравнить цель модели с фактическим коэффициентом. Сигналы на следующий раунд доступны в разделе Lucky Jet.</p></details>
+        <details><summary>Можно ли заработать на сигналах бота?</summary><p>Если ставка сыграет, она может принести прибыль. Если раунд завершится раньше цели, ставка будет потеряна. GOLDEN KEF показывает результаты модели в симуляции. По виртуальному балансу нельзя судить о реальном заработке игроков.</p></details>
+        <details><summary>Как считается сигнал Lucky Jet?</summary><p>После записи очередного раунда GOLDEN KEF обновляет число в карточке сигнала. В обычном расчёте недавние коэффициенты имеют больший вес, а среднее по всей истории ограничивает влияние очень высоких значений.</p><p>У высоких целей другое правило: каждый двадцатый записанный раунд запускает случайный выбор числа от 60× до 200×. Появление такого числа само по себе ничего не говорит о вероятности высокого коэффициента в следующей игре.</p></details>
         <details><summary>Где посмотреть прошлые коэффициенты Lucky Jet?</summary><p>В приложении открой вкладку «Сигнал» и прокрути до истории раундов. Подробности о показателях собраны в разделе <a href="/statistics/">«Статистика коэффициентов»</a>.</p></details>
         <details><summary>Что показывает баланс робота?</summary><p>Во вкладке «Баланс Робота» можно посмотреть, как менялся расчётный баланс при ставках модели. Суммы в этом разделе относятся к симуляции.</p></details>
         <details><summary>Есть ли плата за подписку?</summary><p>Отдельной платы за подписку GOLDEN KEF нет. Для доступа используется партнёрская ссылка, а пополнение поступает на игровой аккаунт 1win. Участие в игре связано с риском потери денег.</p></details>

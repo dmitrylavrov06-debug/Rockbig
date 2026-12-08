@@ -10,7 +10,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 python3 scripts/build-public-site.py "$stage"
 install -D -m 644 assets/golden-kef.webp "$stage/assets/golden-kef.webp"
-for scene in welcome account registration deposit access; do
+for scene in aviator welcome account registration deposit access; do
  install -D -m 644 "assets/stages/$scene.webp" "$stage/assets/stages/$scene.webp"
 done
 for f in index.html aviator/index.html statistics/index.html history/index.html records/index.html faq/index.html about/index.html robots.txt sitemap.xml style.css hi-in/index.html hi-in/learn/index.html hi-in/statistics/index.html hi-in/history/index.html hi-in/faq/index.html hi-in/style.css .site-text-catalog.json .site-support.html; do
