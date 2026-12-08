@@ -304,7 +304,15 @@ if not template.exists():
     template=source.parents[1]/"index.html"
 for destination in (app/"index.html",):
     tmp=destination.with_suffix(".html.tmp")
-    tmp.write_text(render_copy(template.read_text(encoding="utf-8"),"ru.app","Интерфейс приложения",APP_JS_COPY),encoding="utf-8")
+    source_doc=template.read_text(encoding="utf-8")
+    marker='<script type="application/json" id="miniCopyCatalog">'
+    mini=json.loads(source_doc.split(marker,1)[1].split("</script>",1)[0]) if marker in source_doc else {}
+    catalog.update(mini)
+    doc=render_copy(source_doc,"ru.app","Интерфейс приложения",APP_JS_COPY)
+    encoded=json.dumps({k:v for k,v in overrides.items() if k in mini},ensure_ascii=True).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    doc=doc.replace('<script type="application/json" id="miniCopyOverrides">{}</script>',
+                    '<script type="application/json" id="miniCopyOverrides">'+encoded+'</script>',1)
+    tmp.write_text(doc,encoding="utf-8")
     tmp.replace(destination)
 
 # In demo mode publish the exact shared Mini App shell at the public Aviator route.
