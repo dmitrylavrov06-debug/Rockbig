@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GOLDEN KEF — сигналы Lucky Jet и Aviator, история коэффициентов</title>
+  <meta name="description" content="История раундов Lucky Jet, статистика за 10 и 100 раундов и расчётная модель GOLDEN KEF. Посмотрите примеры и откройте приложение на сайте или в Telegram.">
+  <link rel="canonical" href="https://goldenkef.xyz/">
+  <meta property="og:title" content="GOLDEN KEF — история раундов Lucky Jet">
+  <meta property="og:description" content="Коэффициенты, статистика и модель Lucky Jet на одном экране.">
+  <meta property="og:image" content="https://goldenkef.xyz/assets/stages/welcome.webp">
+  <meta name="theme-color" content="#101015">
+  <style>
+    :root {color-scheme:dark; --bg:#101015; --card:#19191f; --text:#f8f5ef; --sub:#c0bbc4; --gold:#ffca60; --line:#3b3740; --max:1200px}
+    * {box-sizing:border-box}
+    html {scroll-padding-top:1.5rem}
+    body {margin:0; background:var(--bg); color:var(--text); font:1rem/1.6 "Inter",system-ui,sans-serif}
+    a {color:inherit}
+    a:focus-visible, summary:focus-visible, input:focus-visible + label {outline:3px solid var(--gold); outline-offset:4px}
+    a,summary,label {touch-action:manipulation}
+    .wrap {width:min(calc(100% - 64px),var(--max)); margin-inline:auto}
+    .top {border-bottom:1px solid var(--line); background:#121217}
+    .bar,.footline {display:flex; align-items:center; justify-content:space-between; gap:24px}
+    .bar {min-height:78px}
+    .brand {display:inline-flex; align-items:center; gap:10px; text-decoration:none; white-space:nowrap; font-size:1.28rem; font-weight:900; letter-spacing:-.06em; line-height:1}
+    .brand b {color:var(--gold)}
+    .wing {width:29px; height:28px; background:var(--gold); clip-path:polygon(5% 17%,100% 0,76% 30%,30% 40%,71% 38%,53% 61%,19% 64%,49% 69%,30% 92%); transform:skew(-6deg)}
+    nav,.actions,.footer-links {display:flex; align-items:center; flex-wrap:wrap; gap:1.5rem}
+    nav a,.footline a:not(.brand) {color:var(--sub); text-decoration:none; font-weight:550; font-size:.94rem}
+    nav a:hover,.footline a:hover {color:var(--gold)}
+    .button {display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:10px 24px; border-radius:9px; border:1px solid var(--line); background:#201f26; color:var(--text); text-decoration:none; font-weight:700; text-align:center}
+    .button:hover {border-color:var(--gold)}
+    .primary {background:var(--gold); color:#231907; border-color:var(--gold)}
+    .primary:hover {background:#ffdb8f}
+    .login {min-height:42px; padding:8px 18px; font-size:.9rem; background:transparent}
+    .hero {position:relative; isolation:isolate; overflow:hidden; background:#17121b; border-bottom:1px solid var(--line)}
+    .hero-art {position:absolute; z-index:-2; right:0; top:0; width:81%; height:100%; object-fit:cover; object-position:68% center}
+    .hero:before {content:""; position:absolute; z-index:-1; inset:0; background:linear-gradient(90deg,#121117 5%,#131117 23%,#141018e8 37%,#17121a73 57%,transparent 80%),linear-gradient(0deg,#101015ae,transparent 28%)}
+    .hero-copy {max-width:660px; padding-block:clamp(58px,7vw,106px)}
+    .kicker {display:flex; align-items:center; gap:.7rem; margin:0 0 1.1rem; color:var(--gold); font-size:.82rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase}
+    .kicker:before {content:""; width:25px; height:2px; background:currentColor}
+    h1,h2,h3,p,figure {margin:0}
+    h1,h2,h3 {line-height:1.06; letter-spacing:-.045em}
+    h1 {font-size:clamp(3.3rem,6.5vw,6.75rem); font-weight:850}
+    h1 em {display:block; color:var(--gold); font-style:italic}
+    .intro {max-width:465px; margin:24px 0 29px; color:#e1dce0; font-size:1.12rem}
+    .actions {gap:12px}
+    .section {padding-block:clamp(54px,6vw,90px)}
+    .section + .section {border-top:1px solid var(--line)}
+    h2 {font-size:clamp(2.15rem,4.3vw,4rem)}
+    h3 {font-size:1.45rem; line-height:1.18}
+    .split {display:grid; grid-template-columns:1fr 1.18fr; align-items:center; gap:clamp(28px,7vw,100px)}
+    .blurb {color:var(--sub); margin:18px 0}
+    .textlink {color:var(--gold); text-underline-offset:4px; font-weight:650}
+    .demo {margin:0; min-width:0; padding:clamp(18px,3vw,32px); border:1px solid #48404a; border-radius:18px; background:linear-gradient(145deg,#25212a,#18181e 70%)}
+    .demo-top,.readout {display:flex; align-items:center; justify-content:space-between; gap:12px}
+    .demo-top {border-bottom:1px solid var(--line); padding-bottom:15px; font-size:.88rem; color:var(--sub)}
+    .demo-top strong {color:var(--text); letter-spacing:.07em}
+    .tabs {margin-top:20px; display:flex; flex-wrap:wrap; gap:6px; border:0; padding:0; margin-inline:0; min-width:0}
+    .sr-only,.tabs input {position:absolute; height:1px; width:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+    .tabs label {display:inline-grid; place-items:center; min-height:44px; padding:6px 15px; border:1px solid var(--line); border-radius:8px; cursor:pointer; color:var(--sub); font-size:.92rem; font-weight:650}
+    .tabs input:checked + label {background:#ffe1a1; border-color:#ffe1a1; color:#2b2111}
+    .panel {display:none; width:100%; min-height:175px; padding-top:19px}
+    #view-history:checked ~ .history-panel, #view-summary:checked ~ .summary-panel {display:block}
+    .panel h3 {font-size:1.12rem; letter-spacing:0}
+    .rounds {display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:0; margin:15px 0 0; list-style:none}
+    .rounds li {background:#30303b; color:#e4dde9; border-radius:6px; padding:7px 0; text-align:center; font-size:.96rem; font-variant-numeric:tabular-nums}
+    .rounds .high {background:#483920; color:#ffda87}
+    .readout {margin-top:20px; gap:8px}
+    .readout div {flex:1; border-left:2px solid #846638; padding-left:12px; color:var(--sub); font-size:.9rem}
+    .readout b {display:block; color:var(--gold); font-size:clamp(1.35rem,3vw,2.15rem); letter-spacing:-.04em}
+    .caption {color:var(--sub); font-size:.88rem; margin-top:10px}
+    .games {display:flex; gap:12px 25px; flex-wrap:wrap; margin-top:22px}
+    .access {background:#17151a}
+    .steps {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; margin:28px 0}
+    .step {overflow:hidden; border:1px solid var(--line); background:var(--card); border-radius:14px}
+    .step img {display:block; width:100%; height:auto; aspect-ratio:960/417; object-fit:cover}
+    .step-copy {padding:22px}
+    .step-copy p,details p {margin-top:10px; color:var(--sub)}
+    .faq {align-items:start}
+    details {border-top:1px solid var(--line); padding:16px 0}
+    details:last-child {border-bottom:1px solid var(--line)}
+    summary {cursor:pointer; font-weight:650; font-size:1.06rem}
+    summary::marker {color:var(--gold)}
+    footer {border-top:1px solid var(--line); padding:32px 0; background:#0d0d12}
+    .footnote {color:var(--sub); font-size:.88rem; margin-top:20px}
+    @media(max-width:800px){
+      .split {grid-template-columns:1fr; gap:25px}
+      .steps {gap:12px}
+      .step-copy {padding:16px}
+      nav {gap:.9rem}
+      .hero-art {width:90%; object-position:62% center}
+    }
+    @media(max-width:640px){
+      .wrap {width:calc(100% - 36px)}
+      .bar {min-height:64px}
+      .bar nav {display:none}
+      .hero {display:flex; flex-direction:column}
+      .hero-art {position:static; order:-1; width:100%; height:auto; aspect-ratio:2.3/1; object-position:center; z-index:0}
+      .hero:before {display:none}
+      .hero-copy {padding:27px 0 36px}
+      h1 {font-size:clamp(2.95rem,12vw,4.5rem)}
+      .intro {margin:15px 0 20px; font-size:1rem}
+      .button {padding-inline:16px}
+      .steps {grid-template-columns:1fr}
+      .step {display:grid; grid-template-columns:29% 1fr}
+      .step img {height:100%; min-height:120px; object-position:40% center}
+      .footline {align-items:flex-start; flex-direction:column}
+      .rounds {gap:4px}
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="GOLDEN KEF"><span class="wing" aria-hidden="true"></span><span>GOLDEN <b>KEF</b></span></a>
+      <nav aria-label="Разделы главной страницы">
+        <a href="#interface">Интерфейс</a><a href="#access">Как начать</a><a href="#faq">Вопросы</a>
+      </nav>
+      <a class="button login" href="/app/profile/">Личный кабинет</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <img class="hero-art" src="/assets/stages/welcome.webp" alt="" width="960" height="417" fetchpriority="high">
+      <div class="wrap">
+        <div class="hero-copy">
+          <p class="kicker">Аналитика раундов</p>
+          <h1 id="hero-title">История полётов <em>Lucky Jet</em></h1>
+          <p class="intro">Смотри, на каком коэффициенте закончился каждый полёт. Сравни последние 10 и 100 раундов и разбери, как меняется сигнал модели.</p>
+          <div class="actions">
+            <a class="button primary" id="getSignal" href="/app/">Открыть Lucky Jet</a>
+            <a class="button" href="https://t.me/goldenkef_robot">Открыть в Telegram</a>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="section wrap split" id="interface" aria-labelledby="interface-title">
+      <div>
+        <p class="kicker">Внутри приложения</p>
+        <h2 id="interface-title">От раунда<br>к статистике</h2>
+        <p class="blurb">Переключись между историей и сводкой. На одном и том же примере видно, как единственный высокий коэффициент поднимает среднее выше медианы.</p>
+        <div class="games"><a class="textlink" href="/app/">История Lucky Jet</a><a class="textlink" href="/aviator/">История Aviator</a></div>
+      </div>
+      <figure class="demo">
+        <div class="demo-top"><strong>LUCKY JET</strong><span>Пример интерфейса</span></div>
+        <fieldset class="tabs">
+          <legend class="sr-only">Выбери вид учебной выборки</legend>
+          <input id="view-history" type="radio" name="preview" checked><label for="view-history">История</label>
+          <input id="view-summary" type="radio" name="preview"><label for="view-summary">Сводка</label>
+          <div class="panel history-panel">
+            <h3>Коэффициенты 10 раундов</h3>
+            <ol class="rounds"><li>1,10×</li><li>1,20×</li><li>1,30×</li><li>1,40×</li><li>1,50×</li><li>1,60×</li><li>1,70×</li><li>1,80×</li><li>1,90×</li><li class="high">12,50×</li></ol>
+          </div>
+          <div class="panel summary-panel">
+            <h3>Та же выборка в цифрах</h3>
+            <div class="readout"><div>Среднее<b>2,60×</b></div><div>Медиана<b>1,55×</b></div></div>
+          </div>
+        </fieldset>
+        <figcaption class="caption">Учебные значения. История не предсказывает следующий раунд.</figcaption>
+      </figure>
+    </section>
+    <section class="section access" id="access" aria-labelledby="access-title">
+      <div class="wrap">
+        <p class="kicker">Личный кабинет</p>
+        <h2 id="access-title">Как открыть доступ</h2>
+        <div class="steps">
+          <article class="step"><img alt="" src="/assets/stages/account.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Создай аккаунт</h3><p>Зарегистрируйся в GOLDEN KEF. В кабинете появятся твоя ссылка и статус доступа.</p></div></article>
+          <article class="step"><img alt="" src="/assets/stages/registration.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Свяжи профиль</h3><p>Для доступа к сигналам нужна регистрация на 1win по личной ссылке из кабинета.</p></div></article>
+          <article class="step"><img alt="" src="/assets/stages/access.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Проверь доступ</h3><p>После подтверждения пополнений на общую сумму 20 USD в кабинете откроется раздел сигналов. Ставки связаны с риском потери денег.</p></div></article>
+        </div>
+        <div class="actions"><a class="button primary" href="/app/profile/?mode=register">Зарегистрироваться на сайте</a><a class="button" href="/app/profile/">Уже есть аккаунт? Войти</a></div>
+      </div>
+    </section>
+    <section class="section wrap split faq" id="faq" aria-labelledby="faq-title">
+      <div><p class="kicker">О сервисе</p><h2 id="faq-title">Частые вопросы</h2></div>
+      <div>
+        <details><summary>Как считается сигнал Lucky Jet</summary><p>После записи очередного раунда GOLDEN KEF обновляет число в карточке сигнала. В обычном расчёте недавние коэффициенты имеют больший вес, а среднее по всей истории ограничивает влияние очень высоких значений.</p><p>У высоких целей другое правило: каждый двадцатый записанный раунд запускает случайный выбор числа от 60× до 200×. Появление такого числа само по себе ничего не говорит о вероятности высокого коэффициента в следующей игре.</p></details>
+        <details><summary>Где посмотреть прошлые коэффициенты Lucky Jet?</summary><p>В приложении открой вкладку «Сигнал» и прокрути до истории раундов. Подробности о показателях собраны в разделе <a href="/statistics/">«Статистика коэффициентов»</a>.</p></details>
+        <details><summary>Что показывает баланс робота?</summary><p>Во вкладке «Баланс Робота» можно посмотреть, как менялся расчётный баланс при ставках модели. Суммы в этом разделе относятся к симуляции.</p></details>
+        <details><summary>Есть ли плата за подписку?</summary><p>Отдельной платы за подписку GOLDEN KEF нет. Для доступа используется партнёрская ссылка, а пополнение поступает на игровой аккаунт 1win. Участие в игре связано с риском потери денег.</p></details>
+        <details><summary>Можно ли внести сумму частями?</summary><p>Да. Например, если по одному привязанному аккаунту подтверждены 5 USD и затем 15 USD, кабинет учтёт все 20 USD.</p></details>
+        <details><summary>Что делать, если регистрация ещё не появилась в кабинете?</summary><p>Проверь, что открывал 1win по личной ссылке из своего кабинета. Если статус долго остаётся прежним, сообщи поддержке логин GOLDEN KEF и примерное время регистрации.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap">
+    <div class="footline"><a class="brand" href="/" aria-label="GOLDEN KEF"><span class="wing" aria-hidden="true"></span><span>GOLDEN <b>KEF</b></span></a><nav class="footer-links" aria-label="О проекте"><a href="/about/">О проекте</a><a href="/statistics/">Статистика</a><a href="/history/">История</a><a href="/records/">Рекорды</a><a href="/faq/">FAQ</a></nav></div>
+    <p class="footnote">18+ · GOLDEN KEF — независимый информационный проект. Исторические данные не гарантируют будущих результатов.</p>
+  </div></footer>
+</body>
+</html>
