@@ -3,6 +3,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from contextlib import closing
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -74,6 +75,21 @@ class ExportTests(unittest.TestCase):
         self.assertGreater(replay["best_all"]["net"], replay["best_day"]["net"])
         self.assertNotIn(2, [row["observation_id"] for row in replay["history"]])
         self.assertIsNone(p.model_snapshot([], now)[0]["best_all"])
+
+    def test_history_reset_marker_survives_the_twenty_cycle_window(self):
+        now = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
+        # Nine losing stakes exhaust the initial balance. A 200x win closes a profit cycle.
+        values = [1] + ([1]*9 + [200])*3 + [200]*22
+        rows = [(i, value, (now-timedelta(seconds=len(values)-i)).isoformat())
+                for i, value in enumerate(values, 1)]
+        with patch.object(p, "reference_pick", return_value=(20000, False)):
+            replay, _ = p.model_snapshot(rows, now)
+        self.assertEqual(replay["loss_cycles"], 3)
+        self.assertEqual(replay["cycle_history_start"], 5)
+        self.assertEqual(replay["closed_cycles"], 28)
+        self.assertEqual(len(replay["cycles"]), 20)
+        self.assertGreater(replay["cycles"][-1]["number"], replay["cycle_history_start"])
+        self.assertIsNotNone(replay["best_all"])
 
     def test_missing_db_not_created(self):
         with tempfile.TemporaryDirectory() as d:

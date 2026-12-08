@@ -13,7 +13,7 @@ import partner
 class HistoryTest(unittest.TestCase):
     def test_route(self):
         source=Path(__file__).resolve().parents[1]/"main.py"
-        names = {"aviator_snapshot", "aviator_round_view", "dashboard_data"}
+        names = {"aviator_snapshot", "aviator_round_view", "aviator_cycle_log", "dashboard_data"}
         nodes = [n for n in ast.parse(source.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in names]
         with tempfile.TemporaryDirectory() as tmp:
             f=Path(tmp)/"latest.json"
@@ -56,6 +56,17 @@ class HistoryTest(unittest.TestCase):
             self.assertIsNone(locked["signal"])
             self.assertIsNone(locked["simulation"]["pending"])
             self.assertEqual(locked["simulation"]["history"], [])
+            cycle_log = ns["aviator_cycle_log"]
+            cycles = []
+            for number in range(1, 10):
+                ending = 0 if number in (1, 3, 5, 6, 8, 9) else 200000
+                cycles.insert(0, dict(number=number, ending=ending, observed_at=now.isoformat()))
+                losses = sum(c["ending"] == 0 for c in cycles)
+                replay = dict(cycles=cycles, loss_cycles=losses)
+                start = 9 if number == 9 else 5 if number >= 5 else 0
+                expected = list(range(1, number-start+1))
+                for snapshot in (replay, dict(replay, cycle_history_start=start)):
+                    self.assertEqual([c["number"] for c in cycle_log(snapshot)], expected)
             data["observations"][0]["observed_at"]=(now-timedelta(seconds=121)).isoformat()
             f.write_text(json.dumps(data))
             self.assertEqual(route()["status"],"stale")

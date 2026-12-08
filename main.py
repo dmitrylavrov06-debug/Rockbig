@@ -255,6 +255,9 @@ def aviator_snapshot(*, with_plan=False):
                         if not isinstance(replay[key],list) or len(replay[key])>20:
                             raise ValueError("Invalid replay history")
                         clean[key]=[parse(row) for row in replay[key]]
+                    start = replay.get("cycle_history_start")
+                    if type(start) is int and 0 <= start <= clean["closed_cycles"]:
+                        clean["cycle_history_start"] = start
                     clean["best_day"]=replay_trade(replay["best_day"]) if replay.get("best_day") else None
                     if replay.get("best_all"):
                         winner = replay_trade(replay["best_all"])
@@ -282,6 +285,18 @@ def aviator_snapshot(*, with_plan=False):
     return result
 
 
+def aviator_cycle_log(replay):
+    cycles = replay["cycles"]  # Newest first, capped at 20 entries.
+    start = replay.get("cycle_history_start")
+    if start is None:
+        # Older snapshots include the lifetime loss count and the newest cycles.
+        losses = [cycle["number"] for cycle in cycles if cycle["ending"] == 0]
+        since_reset = replay["loss_cycles"] % 3
+        start = losses[since_reset] if len(losses) > since_reset else 0
+    return [dict(cycle, number=cycle["number"]-start, at=cycle["observed_at"])
+            for cycle in reversed(cycles) if cycle["number"] > start]
+
+
 def aviator_round_view(snapshot):
     rows = [[str(row["observation_id"]), row["multiplier"]] for row in snapshot["observations"]]
     def recent_mean(size):
@@ -297,7 +312,8 @@ def aviator_round_view(snapshot):
     if replay:
         sim = {k: replay[k] for k in ("balance", "settled", "wins", "skipped")}
         sim.update(history=[trade(row) for row in replay["history"]], pending=plan,
-                   cycles=[dict(row, at=row["observed_at"]) for row in reversed(replay["cycles"])])
+                   cycles=aviator_cycle_log(replay), history_resets=replay["loss_cycles"] // 3,
+                   closed_cycles=replay["closed_cycles"], loss_cycles=replay["loss_cycles"])
         if replay["best_day"]:
             best = trade(replay["best_day"])
         if replay.get("best_all"):

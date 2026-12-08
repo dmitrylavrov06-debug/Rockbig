@@ -43,6 +43,7 @@ def model_snapshot(rows, now):
     cycles = deque(maxlen=20)
     balance, previous_loss, total, count = START, 0, 0, 0
     settled = wins = skipped = closed = loss_cycles = closed_net = 0
+    cycle_history_start = 0
     error_total = 0
     previous_at = None
     best_day = best_all = record_trade = None
@@ -78,6 +79,8 @@ def model_snapshot(rows, now):
                 if balance==0 or balance>=GOAL:
                     closed += 1
                     loss_cycles += int(balance==0)
+                    if balance == 0 and loss_cycles % 3 == 0:
+                        cycle_history_start = closed
                     closed_net += balance-START
                     cycles.appendleft(dict(number=closed, observation_id=seq,
                                            observed_at=at.isoformat(), ending=balance,
@@ -95,6 +98,7 @@ def model_snapshot(rows, now):
     replay = dict(method=MODEL_METHOD,mode="retrospective",currency="virtual_units",
                 observations=count,balance=balance,settled=settled,wins=wins,
                 skipped=skipped,closed_cycles=closed,loss_cycles=loss_cycles,
+                cycle_history_start=cycle_history_start,
                 closed_net=closed_net,total_net=closed_net+balance-START,
                 mae=error_total/(settled*100) if settled else None,
                 history=list(history),cycles=list(cycles),best_day=best_day,best_all=best_all,record_trade=record_trade)

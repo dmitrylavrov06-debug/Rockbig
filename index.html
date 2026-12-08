@@ -222,7 +222,7 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 <section class="card"><h1>Текущий баланс робота</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Модель ставок · старт $1 000 · фиксированный выход по сигналу · без комиссий и задержек исполнения</small></section>
 <div id="simGameLink"></div>
 <section class="card"><h2>Ставка</h2><p id="simPlan"></p><small>Старт — 1% баланса. После убытка ставка удваивается, после выхода по цели — снова 1%. Предел — $200 или доступный остаток.</small></section>
-<section class="card"><h2>История циклов</h2><div id="cycleLog"></div></section>
+<section class="card"><h2>История циклов</h2><small id="cycleSummary" hidden></small><div id="cycleLog"></div></section>
 <section class="card"><h2>Последние ставки</h2><small id="simCount"></small><div id="trades"></div></section>
 </div>
 <div id="records" hidden>
@@ -407,7 +407,12 @@ function renderSimulation(sim, locked){
   detail.textContent=(event.at?new Date(event.at).toLocaleString('ru-RU')+' · ':'')+'Баланс при закрытии: '+money(event.ending);
   row.append(title,detail);return row;
  }));
- if(!cycles.length)log.textContent=sim?.history_resets?'История обновлена после четырёх полных потерь.':'Завершённых циклов пока нет.';
+ const summary=byId('cycleSummary');
+ summary.hidden=!(aviatorLive&&Number.isInteger(sim?.loss_cycles));
+ if(!summary.hidden)summary.textContent='За всё время: '+sim.closed_cycles+' циклов · убыточных: '+sim.loss_cycles+'. После каждых трёх убыточных циклов история начинается заново.';
+ if(!cycles.length){
+  log.textContent=sim?.history_resets?(aviatorLive?'Новая история. Ожидаем завершения первого цикла.':'История обновлена после четырёх полных потерь.'):'Завершённых циклов пока нет.';
+ }
  const plan=sim?.pending;
  byId('simPlan').textContent=plan && Date.now()/1000-plan.at<=900?money(plan.stake)+' при цели '+coefficient(plan.target/100):'Нет активной ставки.';
  byId('simCount').textContent=sim?'Всего рассчитано: '+sim.settled+' · Цель достигнута: '+sim.wins+' · Пропущено ставок: '+sim.skipped:'';
