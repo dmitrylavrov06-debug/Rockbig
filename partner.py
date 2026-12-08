@@ -38,6 +38,7 @@ BOT_COPY = {
     "history_empty": ("История · нет данных", "В истории пока нет завершённых раундов.", 400),
     "welcome_title": ("Приветствие", "🚀 Добро пожаловать в GOLDEN KEF!", 300),
     "welcome_info": ("Приветствие · описание", "У каждого раунда Lucky Jet своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.", 400),
+    "welcome_registration": ("Приветствие · заключительный абзац", "Начни с регистрации по своей ссылке. Когда партнёр подтвердит аккаунт, ты получишь сообщение в Telegram.", 320),
     "registered_title": ("Регистрация · заголовок статуса", "✅ Регистрация подтверждена!", 250),
     "registered_info": ("Регистрация · информация", "Твой игровой аккаунт связан с ботом.", 300),
     "deposit_title": ("Пополнение · заголовок статуса", "💳 Для доступа учтено:", 100),
@@ -191,7 +192,7 @@ def bot_menu_matches(key,value):
 def render_bot_stage_copy(text):
     # Called only after stage selection; original queued notices and action IDs
     # stay unchanged. Payment amounts and risk warnings remain in the source.
-    keys=("welcome_title","welcome_info","registered_title","registered_info",
+    keys=("welcome_title","welcome_info","welcome_registration","registered_title","registered_info",
           "deposit_title","deposit_complete","access_title")
     replacements={BOT_COPY[k][1]:bot_text(k) for k in keys}
     pattern=re.compile("|".join(re.escape(v) for v in sorted(replacements,key=len,reverse=True)))
