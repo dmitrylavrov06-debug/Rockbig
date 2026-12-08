@@ -37,6 +37,23 @@ class BotTextTest(unittest.TestCase):
                 c.execute("DELETE FROM site_text_override WHERE key='ru.bot.menu_app'")
             self.assertEqual(partner.bot_text("menu_app"), "🚀 Открыть приложение")
 
+    def test_start_caption_reads_welcome_edits_and_reset(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(partner, "DB", str(Path(tmp) / "bot.db")):
+            status = "Доступ открыт."
+            self.assertEqual(partner.start_caption(status), (None, status))
+            with sqlite3.connect(partner.DB) as db:
+                db.execute("CREATE TABLE site_text_override(key TEXT PRIMARY KEY, value TEXT)")
+                db.execute("INSERT INTO site_text_override VALUES ('ru.bot.welcome_info', 'Описание')")
+            self.assertEqual(partner.start_caption(status), (None, "Описание\n\n" + status))
+            with sqlite3.connect(partner.DB) as db:
+                db.execute("INSERT INTO site_text_override VALUES ('ru.bot.welcome_title', 'Привет!')")
+            self.assertEqual(partner.start_caption(status), (None, "Привет!\n\nОписание\n\n" + status))
+            long_status = "✈" * 1010
+            self.assertEqual(partner.start_caption(long_status), ("Привет!\n\nОписание", long_status))
+            with sqlite3.connect(partner.DB) as db:
+                db.execute("DELETE FROM site_text_override")
+            self.assertEqual(partner.start_caption(status), (None, status))
+
     def test_aviator_menu(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(partner, "DB", str(Path(tmp) / "bot.db")):
             self.assertTrue(partner.bot_menu_matches("menu_aviator", "✈️ Aviator"))

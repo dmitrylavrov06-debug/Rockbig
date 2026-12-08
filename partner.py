@@ -198,6 +198,22 @@ def render_bot_stage_copy(text):
     return pattern.sub(lambda m: replacements[m.group(0)],text)
 
 
+def start_caption(stage_message):
+    """Include customized welcome fields alongside the current account status."""
+    parts = []
+    for key in ("welcome_title", "welcome_info"):
+        value = bot_text(key)
+        if value != BOT_COPY[key][1]:
+            parts.append(value)
+    if not parts:
+        return None, stage_message
+    greeting = "\n\n".join(parts)
+    caption = greeting + "\n\n" + stage_message
+    if len(caption.encode("utf-16-le")) // 2 > 1024:
+        return greeting, stage_message
+    return None, caption
+
+
 def postback_token(event):
     key = Path("/var/lib/luckyjet-admin/postback.key").read_bytes().strip()
     if not key:
