@@ -179,9 +179,13 @@ def access(body:Access,x_telegram:str=Header('')):
 @app.get('/api/aviator-history')
 @app.get('/api/site/aviator-history')
 def aviator_history():
+    from fastapi.responses import JSONResponse
+    return JSONResponse(aviator_snapshot(), headers={"Cache-Control": "no-store"})
+
+
+def aviator_snapshot(*, with_plan=False):
     from datetime import datetime, timezone
     from math import isfinite
-    from fastapi.responses import JSONResponse
     now = datetime.now(timezone.utc)
     result = {"game": "aviator", "source": "aviator_ui_observed",
               "operator_verified": False, "complete_history": False,
@@ -252,32 +256,83 @@ def aviator_history():
                             raise ValueError("Invalid replay history")
                         clean[key]=[parse(row) for row in replay[key]]
                     clean["best_day"]=replay_trade(replay["best_day"]) if replay.get("best_day") else None
+                    if replay.get("record_trade"):
+                        clean["record_trade"] = replay_trade(replay["record_trade"])
                     mae=replay.get("mae")
                     if mae is not None and (type(mae) not in (int,float) or not isfinite(mae) or mae<0):
                         raise ValueError("Invalid replay error")
                     result["reference_replay"]=dict(clean,method=replay["method"],mode="retrospective",currency="virtual_units",mae=mae)
+                    plan = raw.get("mini_app_plan")
+                    if with_plan and result["status"] == "recent" and plan:
+                        plan = integer_fields(plan, ("observation_id", "target", "stake"))
+                        if (plan["observation_id"] == rows[0]["observation_id"] and age(rows[0]["observed_at"]) <= 120
+                                and plan["target"] >= 100
+                                and 0 < plan["stake"] <= min(20000, clean["balance"])):
+                            result["plan"] = dict(plan, at=now.timestamp()-age(rows[0]["observed_at"]))
                 except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
                     pass
         elif total == 0 and raw["status"] == "empty":
             result.update(status="empty", total_observations=0)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
         pass
-    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+    return result
+
+
+def aviator_round_view(snapshot):
+    rows = [[str(row["observation_id"]), row["multiplier"]] for row in snapshot["observations"]]
+    def recent_mean(size):
+        if len(rows) >= size:
+            return sum(row[1] for row in rows[:size]) / size
+
+    def trade(row):
+        return dict(row, round_id=str(row["observation_id"]), observed=row["observed_at"])
+
+    replay = snapshot.get("reference_replay")
+    plan = snapshot.get("plan")
+    sim, best, record = None, None, None
+    if replay:
+        sim = {k: replay[k] for k in ("balance", "settled", "wins", "skipped")}
+        sim.update(history=[trade(row) for row in replay["history"]], pending=plan,
+                   cycles=[dict(row, at=row["observed_at"]) for row in reversed(replay["cycles"])])
+        if replay["best_day"]:
+            best = trade(replay["best_day"])
+    high = snapshot.get("highs", {}).get("all")
+    if high:
+        match = (replay or {}).get("record_trade")
+        if not match or match["observation_id"] != high["observation_id"]:
+            match = next((row for row in (sim or {}).get("history", [])
+                          if row["observation_id"] == high["observation_id"]), None)
+        record = dict(value=high["multiplier"], observed=high["observed_at"], trade=match)
+    return dict(rounds=rows[:10], chart_rounds=rows, signal=plan["target"]/100 if plan else None,
+                average=dict(count=snapshot["total_observations"] or 0, mean=snapshot.get("all_average"),
+                             last100=recent_mean(100), last10=recent_mean(10)),
+                highs=dict(best_win=best, all=record), simulation=sim, status=snapshot["status"])
 
 
 @app.get('/api/dashboard')
-def dashboard(x_telegram: str = Header('')):
+def dashboard(x_telegram: str = Header(''), game: str = 'luckyjet'):
     profile = me(x_telegram)
-    return dashboard_data(profile)
+    return dashboard_data(profile, game)
 
 
-def dashboard_data(profile):
+def luckyjet_round_view():
     directory = Path('/var/lib/luckyjet-history')
     try:
-        view = json.loads((directory / 'round-view.json').read_text())
+        return json.loads((directory / 'round-view.json').read_text())
     except (OSError, ValueError):
         raise HTTPException(503, 'Round feed unavailable')
+
+
+def dashboard_data(profile, game='luckyjet'):
+    if game == 'aviator':
+        view = aviator_round_view(aviator_snapshot(with_plan=profile['active']))
+    elif game == 'luckyjet':
+        view = luckyjet_round_view()
+    else:
+        raise HTTPException(422, 'Unknown game')
     result = {key: view[key] for key in ('rounds', 'average', 'signal')}
+    if 'status' in view:
+        result['status'] = view['status']
     result['chart_rounds'] = view.get('chart_rounds', view['rounds'])
     result['highs'] = view.get('highs')
     result['simulation'] = view.get('simulation')
@@ -290,9 +345,11 @@ def dashboard_data(profile):
             if history and view['rounds'] and history[0]['round_id'] == view['rounds'][0][0]:
                 result['signal_outcome'] = {'id': history[0]['round_id'], 'net': history[0]['net']}
             result['simulation'] = dict(result['simulation'], pending=None, history=[])
-    result['partner_url'] = partner.SITE_CAMPAIGN_URL if website_uid.get() is not None or profile.get('site_account') else partner.status()[0]
+    site = website_uid.get() is not None or profile.get('site_account')
+    telegram_url = partner.status()[0] if not site and game == 'luckyjet' else ''
+    result['partner_url'] = partner.game_partner_url(game, site, telegram_url)
     if not profile['active'] and profile['id'] is not None:
-        result['onboarding'] = partner.stage(profile['id'])
+        result['onboarding'] = partner.stage(profile['id'], game)
     return result
 
 
@@ -301,7 +358,7 @@ async def open_partner(request: Request):
     form = dict(parse_qsl((await request.body()).decode('utf-8')))
     uid = auth(form.get('telegram', ''))
     try:
-        url = partner.count_click(uid, form.get('url', ''), website=website_uid.get() is not None)
+        url = partner.count_click(uid, form.get('url', ''), website=website_uid.get() is not None, game=form.get('game', 'luckyjet'))
     except PermissionError:
         raise HTTPException(403, 'Доступ закрыт')
     except ValueError:
@@ -1145,7 +1202,12 @@ def site_partner_open(request: Request):
         row=account_for_session(c,request.cookies.get(SITE_ACCOUNT_COOKIE))
         if not row:
             raise HTTPException(401)
-        url=partner.SITE_CAMPAIGN_URL
+        try:
+            url=partner.game_partner_url(request.query_params.get('game','luckyjet'), True, '')
+        except ValueError:
+            raise HTTPException(422, 'Unknown game')
+        if not partner.valid_url(url):
+            raise HTTPException(503, 'Partner link unavailable')
         click,_=onboarding(c,row[0])
         c.execute("INSERT INTO site_activity(account_id,clicks) VALUES (?,1) ON CONFLICT(account_id) DO UPDATE SET clicks=clicks+1",(row[0],))
         c.execute("INSERT INTO settings(k,v) VALUES ('partner_clicks','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1")
@@ -1199,7 +1261,7 @@ async def website_app(request: Request, call_next):
             return JSONResponse({'detail':'Подтверди регистрацию и пополнение'},status_code=403)
         if route=='dashboard' and request.method=='GET':
             try:
-                result=await run_in_threadpool(dashboard_data,{'active':True,'id':None,'site_account':True})
+                result=await run_in_threadpool(dashboard_data,{'active':True,'id':None,'site_account':True}, request.query_params.get('game','luckyjet'))
             except HTTPException as exc:
                 return JSONResponse({},status_code=exc.status_code)
             result['site_account']=True

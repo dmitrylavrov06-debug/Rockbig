@@ -229,16 +229,25 @@ def configure(url):
         conn.execute("INSERT OR REPLACE INTO settings(k,v) VALUES ('partner_url',?)", (url,))
 
 
+AVIATOR_PARTNER_URL = "https://r1wapac.com/v3/aggressive-casino?p=la44"
 SITE_CAMPAIGN_URL = "https://r1wapac.com/v3/aggressive-casino?p=8bq3"
 
 
-def count_click(uid, expected, *, website=False):
+def game_partner_url(game, website, telegram_url):
+    if game == "aviator":
+        return AVIATOR_PARTNER_URL
+    if game != "luckyjet":
+        raise ValueError("Unknown game")
+    return SITE_CAMPAIGN_URL if website else telegram_url
+
+
+def count_click(uid, expected, *, website=False, game="luckyjet"):
     with closing(sqlite3.connect(DB)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT v FROM settings WHERE k='partner_url'").fetchone()
         if not conn.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
             raise PermissionError
-        configured = SITE_CAMPAIGN_URL if website else (row[0] if row else "")
+        configured = game_partner_url(game, website, row[0] if row else "")
         if configured != expected or not valid_url(configured):
             raise ValueError
         conn.execute("""INSERT INTO settings(k,v) VALUES ('partner_clicks','1')
@@ -394,9 +403,10 @@ def access_progress(conn, uid):
     return registered, deposits, paid
 
 
-def stage_text(registered, total, paid):
+def stage_text(registered, total, paid, game="luckyjet"):
     if not registered:
-        return "🚀 Добро пожаловать в GOLDEN KEF!\n\nУ каждого раунда Lucky Jet своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.\n\nНачни с регистрации по своей ссылке. Когда партнёр подтвердит аккаунт, ты получишь сообщение в Telegram."
+        name = "Aviator" if game == "aviator" else "Lucky Jet"
+        return f"🚀 Добро пожаловать в GOLDEN KEF!\n\nУ каждого раунда {name} своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.\n\nНачни с регистрации по своей ссылке. Когда партнёр подтвердит аккаунт, ты получишь сообщение в Telegram."
     if not paid:
         return "✅ Регистрация подтверждена!\n\nТвой игровой аккаунт связан с ботом. Следующий шаг — пополнение. Открой свой аккаунт по кнопке ниже. Я сообщу, когда платёж будет учтён."
     if total < 20:
@@ -405,10 +415,10 @@ def stage_text(registered, total, paid):
     return "Пополнения подтверждены."
 
 
-def stage(uid):
+def stage(uid, game="luckyjet"):
     with closing(sqlite3.connect(DB)) as conn:
         registered, total, paid = access_progress(conn, uid)
-    return {"registered": registered, "text": stage_text(registered, total, paid)}
+    return {"registered": registered, "text": stage_text(registered, total, paid, game)}
 
 
 def invitation(uid, *, include_click=False):

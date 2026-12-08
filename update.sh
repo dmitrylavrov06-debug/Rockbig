@@ -11,12 +11,20 @@ bash scripts/preflight.sh
 sources=(bot.py admin_history.py partner.py support.py telegram_panel.py analytics_bot.py admin_technical.py server_health.py main.py index.html assets/golden-kef.webp assets/onboarding/welcome.jpg assets/onboarding/registration.jpg assets/onboarding/deposit.jpg assets/onboarding/access.jpg scripts/monitor-history.py server_health.py scripts/backup-databases.py scripts/publish-round-view.py)
 targets=(/opt/luckyjet/bot.py /opt/luckyjet/admin_history.py /opt/luckyjet/partner.py /opt/luckyjet/support.py /opt/luckyjet/telegram_panel.py /opt/luckyjet/analytics_bot.py /opt/luckyjet/admin_technical.py /opt/luckyjet/server_health.py /opt/luckyjet/main.py /opt/luckyjet/index.html /opt/luckyjet/assets/golden-kef.webp /opt/luckyjet/assets/onboarding/welcome.jpg /opt/luckyjet/assets/onboarding/registration.jpg /opt/luckyjet/assets/onboarding/deposit.jpg /opt/luckyjet/assets/onboarding/access.jpg /opt/luckyjet-monitor/monitor-history.py /opt/luckyjet-monitor/server_health.py /opt/luckyjet-monitor/backup-databases.py /opt/jet-monitor/publish-round-view.py)
 owners=(bot bot 'bot web analytics' 'bot analytics' bot analytics analytics analytics web web web bot bot bot bot monitor monitor '' round-view)
+# The Aviator exporter is installed separately on hosts with a local feed.
+aviator_exporter=/opt/jet-monitor/publish-aviator-history.py
+if [[ -f "$aviator_exporter" ]]; then
+  sources+=(scripts/publish-aviator-history.py)
+  targets+=("$aviator_exporter")
+  owners+=('')
+fi
 declare -A restart=()
 changed=()
 for i in "${!sources[@]}"; do
   test -f "${sources[i]}" && test -f "${targets[i]}" || { echo "Missing file: ${sources[i]} or ${targets[i]}"; exit 1; }
   if ! cmp -s "${sources[i]}" "${targets[i]}"; then
     changed+=("$i")
+    if [[ ${targets[i]} == "$aviator_exporter" ]]; then restart[aviator-history.service]=1; fi
     for unit in ${owners[i]}; do restart["luckyjet-$unit.service"]=1; done
   fi
 done

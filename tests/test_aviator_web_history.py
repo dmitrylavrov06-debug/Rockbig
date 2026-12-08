@@ -4,26 +4,23 @@ import tempfile
 import unittest
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import partner
 
 # Exercise the actual route body without loading unrelated Telegram configuration.
-class App:
-    def get(self,*args,**kwargs):
-        return lambda f:f
-
 class HistoryTest(unittest.TestCase):
     def test_route(self):
         source=Path(__file__).resolve().parents[1]/"main.py"
-        node=next(n for n in ast.parse(source.read_text()).body if isinstance(n,ast.FunctionDef) and n.name=="aviator_history")
-        node.decorator_list=[]
-        # Response wrapper is provided by the installed FastAPI dependency in deployment.
-        for stmt in list(node.body):
-            if isinstance(stmt,ast.ImportFrom) and stmt.module=="fastapi.responses":
-                node.body.remove(stmt)
+        names = {"aviator_snapshot", "aviator_round_view", "dashboard_data"}
+        nodes = [n for n in ast.parse(source.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in names]
         with tempfile.TemporaryDirectory() as tmp:
             f=Path(tmp)/"latest.json"
-            ns={"Path":lambda _:f,"json":json,"JSONResponse":lambda data,headers:data}
-            exec(compile(ast.Module(body=[node],type_ignores=[]),str(source),"exec"),ns)
-            route=ns["aviator_history"]
+            ns={"Path":lambda _:f, "json":json, "website_uid":SimpleNamespace(get=lambda:None),
+                "partner":SimpleNamespace(game_partner_url=partner.game_partner_url, stage=Mock(return_value={}))}
+            exec(compile(ast.Module(body=nodes,type_ignores=[]),str(source),"exec"),ns)
+            route=ns["aviator_snapshot"]
             self.assertEqual(route()["status"],"unavailable")
             now=datetime.now(timezone.utc)
             row={"observation_id":1,"multiplier":2.5,"observed_at":(now-timedelta(seconds=1)).isoformat(),"private":"excluded"}
@@ -36,9 +33,26 @@ class HistoryTest(unittest.TestCase):
             self.assertNotIn("private",result["observations"][0])
             self.assertEqual(result["all_average"],2.5)
             self.assertNotIn("private",result["highs"]["all"])
+            data["mini_app_plan"] = dict(observation_id=1, target=250, stake=1000)
+            data["reference_replay"] = dict(method="luckyjet_reference_replay_v1", mode="retrospective",
+                currency="virtual_units", observations=1, balance=100000, settled=0, wins=0, skipped=0,
+                closed_cycles=0, loss_cycles=0, closed_net=0, total_net=0, cycles=[], history=[])
+            f.write_text(json.dumps(data))
+            self.assertNotIn("plan", route())
+            dashboard = ns["dashboard_data"]
+            active = dashboard({"id":7, "active":True}, "aviator")
+            self.assertEqual(active["rounds"], [["1", 2.5]])
+            self.assertEqual(active["partner_url"], "https://r1wapac.com/v3/aggressive-casino?p=la44")
+            self.assertEqual(active["signal"], 2.5)
+            self.assertEqual(active["simulation"]["pending"]["stake"], 1000)
+            locked = dashboard({"id":7, "active":False}, "aviator")
+            self.assertIsNone(locked["signal"])
+            self.assertIsNone(locked["simulation"]["pending"])
+            self.assertEqual(locked["simulation"]["history"], [])
             data["observations"][0]["observed_at"]=(now-timedelta(seconds=121)).isoformat()
             f.write_text(json.dumps(data))
             self.assertEqual(route()["status"],"stale")
+            self.assertIsNone(dashboard({"id":7, "active":True}, "aviator")["signal"])
             data["generated_at"]=(now-timedelta(seconds=16)).isoformat()
             f.write_text(json.dumps(data))
             self.assertEqual(route()["status"],"unavailable")

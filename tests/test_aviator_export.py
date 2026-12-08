@@ -42,19 +42,23 @@ class ExportTests(unittest.TestCase):
     def test_reference_replay(self):
         now=datetime(2026,12,8,12,tzinfo=timezone.utc)
         rows=[(i, 10.0 if i<=20 else 1.01, (now-timedelta(seconds=30*(31-i))).isoformat()) for i in range(1,31)]
-        result=p.reference_replay(rows,now)
-        self.assertEqual(result,p.reference_replay(rows,now))
+        result=p.model_snapshot(rows,now)[0]
+        self.assertEqual(result,p.model_snapshot(rows,now)[0])
         self.assertEqual(result["settled"],29)
         trades={r["observation_id"]:r for r in result["history"]}
+        _, plan = p.model_snapshot(rows[:20], now)
+        self.assertEqual(plan["observation_id"], 20)
+        for key in ("target", "stake"):
+            self.assertEqual(plan[key], trades[21][key])
         self.assertTrue(trades[21]["elevated"])
         self.assertTrue(6000<=trades[21]["target"]<=20000)
         self.assertEqual(trades[22]["stake"],min(p.LIMIT,trades[21]["stake"]*2))
         self.assertLess(trades[21]["net"],0)
         self.assertNotIn("pending",result)
         self.assertEqual(result["total_net"],result["closed_net"]+result["balance"]-p.START)
-        self.assertEqual(p.reference_replay([],now)["balance"],p.START)
+        self.assertEqual(p.model_snapshot([],now)[0]["balance"],p.START)
         gaprows=[(1,3.0,(now-timedelta(seconds=1000)).isoformat()),(2,1.01,now.isoformat())]
-        self.assertEqual(p.reference_replay(gaprows,now)["skipped"],1)
+        self.assertEqual(p.model_snapshot(gaprows,now)[0]["skipped"],1)
 
     def test_missing_db_not_created(self):
         with tempfile.TemporaryDirectory() as d:

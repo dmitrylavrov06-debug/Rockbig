@@ -67,11 +67,8 @@ async def main():
  async def open_aviator(m:Message):
   if m.chat.type != "private" or m.from_user is None:
    return
-  summary=await asyncio.to_thread(aviator_bot_summary)
-  await m.answer(summary,reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-   [InlineKeyboardButton(text="Обновить /aviator",callback_data="aviator:refresh")],
-    [InlineKeyboardButton(text="✈ Открыть Aviator · ДЕМО",web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"?game=aviator"))],
-    [InlineKeyboardButton(text="Aviator на сайте ↗",url="https://goldenkef.xyz/aviator/")]
+  await m.answer(bot_text("app_message"),reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text=bot_text("menu_aviator"),web_app=WebAppInfo(url="https://"+os.environ["DOMAIN"]+"?game=aviator"))]
   ]))
 
  @dp.callback_query(F.data == "aviator:refresh")
