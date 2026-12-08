@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Aviator — история коэффициентов и баланс модели | GOLDEN KEF</title>
+  <title>GOLDEN KEF — аналитика Aviator и сигналы Lucky Jet</title>
   <meta name="description" content="Разбор раундов Aviator в GOLDEN KEF. Сравните целевой коэффициент с результатом полёта, посмотрите виртуальный баланс модели и откройте сигналы Lucky Jet в боте.">
   <link rel="canonical" href="https://goldenkef.xyz/">
   <meta property="og:title" content="Aviator в GOLDEN KEF — разбор полётов">
@@ -105,6 +105,7 @@
       .button {padding-inline:16px}
       .steps {grid-template-columns:1fr}
       .step {display:grid; grid-template-columns:29% 1fr}
+      .step:has(> .step-copy:only-child) {display:block}
       .step img {height:100%; min-height:120px; object-position:40% center}
       .footline {align-items:flex-start; flex-direction:column}
       .rounds {gap:4px}
@@ -128,9 +129,9 @@
         <div class="hero-copy">
           <p class="kicker">GOLDEN KEF · Аналитика раундов</p>
           <h1 id="hero-title"><em>Aviator</em> Разбор полётов</h1>
-          <p class="intro">Сравни цель модели с итогом полёта Aviator. В виртуальном балансе видно, какие раунды принесли бы прибыль, а какие закончились бы потерей ставки.</p>
+          <p class="intro">На каком коэффициенте закончился полёт? Открой историю Aviator, сравни последние 10 и 100 наблюдений и посмотри, как менялся виртуальный баланс модели.</p>
           <div class="actions">
-            <a class="button primary" id="getSignal" href="/aviator/">Открыть Aviator</a>
+            <a class="button primary" id="getSignal" href="/aviator/">Смотреть раунды Aviator</a>
             <a class="button" href="https://t.me/goldenkef_robot">Бот с сигналами Lucky Jet</a>
           </div>
         </div>
@@ -177,6 +178,14 @@
           <article class="step"><img alt="" src="/assets/stages/access.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Проверь доступ</h3><p>После подтверждения пополнений на общую сумму 20 USD в кабинете откроется раздел сигналов. Ставки связаны с риском потери денег.</p></div></article>
         </div>
         <div class="actions"><a class="button primary" href="/app/profile/?mode=register">Зарегистрироваться на сайте</a><a class="button" href="/app/profile/">Уже есть аккаунт? Войти</a></div>
+      </div>
+    </section>
+    <section class="section wrap" aria-labelledby="guides-title">
+      <h2 id="guides-title">Разборы игр и сигналов</h2>
+      <div class="steps">
+        <article class="step"><div class="step-copy"><h3><a class="textlink" href="/aviator-predictor/">Сигналы Авиатор и Aviator Predictor</a></h3><p>Как проверить момент публикации прогноза и посчитать итог всей серии.</p></div></article>
+        <article class="step"><div class="step-copy"><h3><a class="textlink" href="/lucky-jet-signals/">Сигналы Лаки Джет</a></h3><p>Как бот выбирает цель и что можно проверить в обещаниях «взлома».</p></div></article>
+        <article class="step"><div class="step-copy"><h3><a class="textlink" href="/aviator-casino/">Как устроен Авиатор в казино</a></h3><p>Чем итоговый коэффициент полёта отличается от коэффициента выплаты.</p></div></article>
       </div>
     </section>
     <section class="section wrap split faq" id="faq" aria-labelledby="faq-title">
