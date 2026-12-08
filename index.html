@@ -189,7 +189,7 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 <div id="avBalance" data-av-view="balance" hidden>
 <section class="card"><h1>Виртуальный баланс · ретроспектива</h1><p class="sim-balance" id="avSimBalance">—</p><p id="avSimNet"></p><small>Ретроспективный расчёт по всей доступной истории Aviator. Старт — 1 000 условных единиц. Это не денежный баланс, не исполненные ставки и не прогноз.</small></section>
 <section class="card"><h2>Правила учебного расчёта</h2><p class="note">Учебная модель воспроизводит правила Lucky Jet: 1% виртуального баланса, удвоение после потери, предел 200 единиц, закрытие цикла при нуле или 2 000. Повышенное псевдослучайное значение после каждого 20-го наблюдения. Все закрытые циклы учитываются, включая убыточные. Это не рекомендация.</p></section>
-<section class="card"><h2>История циклов</h2><small>Последние 20 закрытых циклов · общие итоги включают все циклы</small><div id="avSimCycles"></div></section>
+<section class="card"><h2>История циклов</h2><div id="avSimCycles"></div></section>
 <section class="card"><h2>Последние виртуальные результаты</h2><small id="avSimCount"></small><div id="avSimTrades"></div></section></div>
 <div id="avRecords" data-av-view="records" hidden><section class="card"><h2>Наибольший виртуальный результат за день</h2><p class="sim-balance" id="avBestVirtual">—</p><small id="avBestVirtualDetail"></small><p class="note">Ретроспективный расчёт, не выигрыш.</p></section><section class="card"><h2>Максимум за день</h2><p class="sim-balance" id="avDayRecord">—</p><small id="avDayRecordAt"></small></section><section class="card"><h2>Рекорд за всю наблюдаемую историю</h2><p class="sim-balance" id="avAllRecord">—</p><small id="avAllRecordAt"></small><p class="note">Коэффициенты наблюдений, не суммы выигрышей.</p></section></div>
 <div id="avEvents" data-av-view="events" hidden></div><div id="avProfile" data-av-view="profile" hidden></div>
@@ -222,7 +222,7 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 <section class="card"><h1>Текущий баланс робота</h1><p class="sim-balance" id="simBalance">—</p><p id="simNet"></p><small>Модель ставок · старт $1 000 · фиксированный выход по сигналу · без комиссий и задержек исполнения</small></section>
 <div id="simGameLink"></div>
 <section class="card"><h2>Ставка</h2><p id="simPlan"></p><small>Старт — 1% баланса. После убытка ставка удваивается, после выхода по цели — снова 1%. Предел — $200 или доступный остаток.</small></section>
-<section class="card"><h2>История циклов</h2><small id="cycleSummary" hidden></small><div id="cycleLog"></div></section>
+<section class="card"><h2>История циклов</h2><div id="cycleLog"></div></section>
 <section class="card"><h2>Последние ставки</h2><small id="simCount"></small><div id="trades"></div></section>
 </div>
 <div id="records" hidden>
@@ -407,11 +407,8 @@ function renderSimulation(sim, locked){
   detail.textContent=(event.at?new Date(event.at).toLocaleString('ru-RU')+' · ':'')+'Баланс при закрытии: '+money(event.ending);
   row.append(title,detail);return row;
  }));
- const summary=byId('cycleSummary');
- summary.hidden=!(aviatorLive&&Number.isInteger(sim?.loss_cycles));
- if(!summary.hidden)summary.textContent='За всё время: '+sim.closed_cycles+' циклов · убыточных: '+sim.loss_cycles+'. После каждых трёх убыточных циклов история начинается заново.';
- if(!cycles.length){
-  log.textContent=sim?.history_resets?(aviatorLive?'Новая история. Ожидаем завершения первого цикла.':'История обновлена после четырёх полных потерь.'):'Завершённых циклов пока нет.';
+ if(!cycles.length&&!aviatorSelected){
+  log.textContent=sim?.history_resets?'История обновлена после четырёх полных потерь.':'Завершённых циклов пока нет.';
  }
  const plan=sim?.pending;
  byId('simPlan').textContent=plan && Date.now()/1000-plan.at<=900?money(plan.stake)+' при цели '+coefficient(plan.target/100):'Нет активной ставки.';
@@ -655,7 +652,7 @@ function renderAvRetrospective(replay){
  const best=r?.best_day;
  set('avBestVirtual',best?signed(best.net):'—');
  set('avBestVirtualDetail',best?'Условный расчёт · '+new Date(best.observed_at).toLocaleString('ru-RU')+' · факт '+coefficient(best.actual/100):'Нет положительных виртуальных результатов за день.');
- const draw=(id,entries,describe)=>{const root=byId(id);root.replaceChildren(...entries.map(item=>{const row=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('small');row.className='trade';title.className=item.net>=0?'gain':'loss';const [a,b]=describe(item);title.textContent=a;detail.textContent=b;row.append(title,detail);return row}));if(!entries.length)root.textContent='Нет данных.'};
+ const draw=(id,entries,describe)=>{const root=byId(id);root.replaceChildren(...entries.map(item=>{const row=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('small');row.className='trade';title.className=item.net>=0?'gain':'loss';const [a,b]=describe(item);title.textContent=a;detail.textContent=b;row.append(title,detail);return row}));if(!entries.length&&id==='avSimTrades')root.textContent='Нет данных.'};
  draw('avSimCycles',r?.cycles||[],p=>['Цикл '+p.number+' · '+signed(p.net),'Баланс при закрытии: '+units(p.ending)+' · '+new Date(p.observed_at).toLocaleString('ru-RU')]);
  draw('avSimTrades',r?.history||[],p=>[signed(p.net)+' · наблюдение №'+p.observation_id,'Виртуальная сумма '+units(p.stake)+' · расчёт '+coefficient(p.target/100)+' · факт '+coefficient(p.actual/100)+(p.elevated?' · случайное повышенное значение':'')]);
 }
