@@ -24,7 +24,7 @@ class SiteTextEditorTest(unittest.TestCase):
                 return json.loads((output / ".site-text-catalog.json").read_text(encoding="utf-8"))
 
             initial = build()
-            for prefix in ("ru.home.", "ru.profile.", "ru.app.", "ru.support.", "ru.stats.", "hi.home."):
+            for prefix in ("ru.home.", "ru.profile.", "ru.app.", "ru.mini_luckyjet.", "ru.mini_aviator.", "ru.support.", "ru.stats.", "hi.home."):
                 self.assertTrue(any(k.startswith(prefix) for k in initial), prefix)
 
             def find(prefix, default):
@@ -40,6 +40,7 @@ class SiteTextEditorTest(unittest.TestCase):
                 c.executemany("INSERT INTO site_text_override VALUES(?,?)", [
                     (landing,edited),(profile,edited),(app,"История наблюдений"),
                     (support,"Написать в поддержку"),("hi.home.heading","ऐतिहासिक जानकारी"),
+                    ("ru.mini_luckyjet.nav.balance","Баланс LJ"),("ru.mini_aviator.nav.balance",edited),
                 ])
             self.assertEqual(initial, build())
             home = (output / "index.html").read_text(encoding="utf-8")
@@ -50,7 +51,16 @@ class SiteTextEditorTest(unittest.TestCase):
             self.assertIn(r"\u003c/script\u003e",profile_doc)
             self.assertNotIn(edited,profile_doc)
             self.assertIn("/api/site/account/auth/",profile_doc)
-            self.assertIn("История наблюдений",(output / "app/index.html").read_text(encoding="utf-8"))
+            app_doc=(output / "app/index.html").read_text(encoding="utf-8")
+            self.assertIn("История наблюдений",app_doc)
+            marker='<script type="application/json" id="miniCopyOverrides">'
+            raw=app_doc.split(marker,1)[1].split("</script>",1)[0]
+            values=json.loads(raw)
+            self.assertEqual(values["ru.mini_luckyjet.nav.balance"],"Баланс LJ")
+            self.assertEqual(values["ru.mini_aviator.nav.balance"],edited)
+            self.assertNotIn(edited,raw)
+            self.assertIn(r"\u003c/script\u003e",raw)
+            self.assertIn(marker,(output/"aviator/index.html").read_text(encoding="utf-8"))
             self.assertIn("Написать в поддержку",(output / ".site-support.html").read_text(encoding="utf-8"))
             self.assertIn("ऐतिहासिक जानकारी",(output / "hi-in/index.html").read_text(encoding="utf-8"))
             with sqlite3.connect(db) as c:

@@ -52,7 +52,29 @@ def auth(raw):
   partner.save_profile(c,uid,' '.join(x for x in (profile.get('first_name'),profile.get('last_name')) if x),profile.get('username'))
  return uid
 @app.get('/',response_class=HTMLResponse)
-def home(): return Path('/opt/luckyjet/index.html').read_text()
+def home():
+    from contextlib import closing
+    doc=Path('/opt/luckyjet/index.html').read_text(encoding='utf-8')
+    fields=mini_copy_catalog(doc)
+    overrides={}
+    try:
+        with closing(sqlite3.connect(DB,timeout=2)) as c:
+            if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_text_override'").fetchone():
+                overrides={k:v for k,v in c.execute("SELECT key,value FROM site_text_override WHERE key LIKE 'ru.mini_%'") if k in fields}
+    except sqlite3.Error:
+        pass
+    return HTMLResponse(inject_mini_copy(doc,overrides),headers={"Cache-Control":"no-store"})
+
+def mini_copy_catalog(doc):
+    marker='<script type="application/json" id="miniCopyCatalog">'
+    if marker not in doc:
+        return {}
+    return json.loads(doc.split(marker,1)[1].split("</script>",1)[0])
+
+def inject_mini_copy(doc,overrides):
+    encoded=json.dumps(overrides,ensure_ascii=True).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    return doc.replace('<script type="application/json" id="miniCopyOverrides">{}</script>',
+                       '<script type="application/json" id="miniCopyOverrides">'+encoded+'</script>',1)
 @app.get('/api/me')
 def me(x_telegram: str=Header('')):
  uid=auth(x_telegram)
@@ -609,13 +631,18 @@ def change_site_account(body:SiteAdminChange,x_telegram:str=Header('')):
 
 # The website editor uses the same signed Telegram administrator authorization.
 def site_text_catalog():
+    mini={}
+    try:
+        mini=mini_copy_catalog(Path('/opt/luckyjet/index.html').read_text(encoding='utf-8'))
+    except (OSError,ValueError):
+        pass
     try:
         items=json.loads(Path('/var/www/goldenkef/.site-text-catalog.json').read_text(encoding='utf-8'))
         if not isinstance(items,dict) or not items:
             raise ValueError()
-        return {**items,**partner.bot_text_catalog()}
+        return {**items,**mini,**partner.bot_text_catalog()}
     except (OSError,ValueError):
-        return partner.bot_text_catalog()
+        return {**mini,**partner.bot_text_catalog()}
 
 def site_text_schema(c):
     c.execute("CREATE TABLE IF NOT EXISTS site_text_override(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
@@ -891,7 +918,7 @@ async function loadTexts(version){
  const d=await r.json();if(version!==seq)return;
  const root=$('content');root.replaceChildren();
  const intro=document.createElement('article');
- intro.textContent='Редактор текстов сайта и Telegram-бота · изменения сохраняются в базе. Новые сообщения бота обновляются сразу, публичный сайт — при следующем запуске таймера. Ссылки, логика доступа и предупреждения не редактируются.';
+ intro.textContent='Редактор текстов Mini App, сайта и Telegram-бота · изменения сохраняются в базе. Mini App — при повторном открытии, сайт — по таймеру. Ссылки, логика доступа и предупреждения не редактируются.';
  const locale=document.createElement('select');locale.setAttribute('aria-label','Язык');
  for(const [value,label] of [['ru','Русский'],['hi-IN','हिंदी · Индия']]){const o=document.createElement('option');o.value=value;o.textContent=label;locale.append(o)}
  const group=document.createElement('select');group.setAttribute('aria-label','Раздел сайта');
@@ -904,7 +931,7 @@ async function loadTexts(version){
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
  let current=null;
  function display(){current=d.fields.find(f=>f.key===field.value);area.value=current?.value||'';area.maxLength=current?.max_length||4000;label.textContent=current?(current.custom?'Изменённый текст':'Исходный текст')+' · '+current.key+(current.placeholders?.length?' · Сохраните переменные: '+current.placeholders.map(p=>'{'+p+'}').join(', '):''):'Нет полей';preview.hidden=true;save.disabled=!current;reset.disabled=!current?.custom}
- const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Приложение',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',support:'Поддержка',bot:'Telegram-бот',stats:'Динамические показатели'};
+ const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Публичный сайт · приложение (старые поля)',mini_luckyjet:'Mini App · Lucky Jet',mini_aviator:'Mini App · Aviator',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',support:'Поддержка',bot:'Telegram-бот',stats:'Динамические показатели'};
  function options(){const selected=field.value;field.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();const matches=d.fields.filter(f=>f.locale===locale.value&&(!group.value||f.key.split('.')[1]===group.value)&&(!q||[f.label,f.key,f.value,f.default].some(v=>v.toLocaleLowerCase().includes(q))));for(const f of matches){const o=document.createElement('option');o.value=f.key;o.textContent=(f.custom?'● ':'')+f.label;field.append(o)}if(matches.some(f=>f.key===selected))field.value=selected;display()}
  function setGroups(){group.replaceChildren();const all=document.createElement('option');all.value='';all.textContent='Все разделы';group.append(all);for(const key of [...new Set(d.fields.filter(f=>f.locale===locale.value).map(f=>f.key.split('.')[1]))]){const o=document.createElement('option');o.value=key;o.textContent=groups[key]||key;group.append(o)}options()}
  locale.onchange=setGroups;group.onchange=options;filter.oninput=options;field.onchange=display;
@@ -919,7 +946,7 @@ async function loadTexts(version){
      if(!response.ok)throw Error(response.status===409?'Другой сеанс изменил тексты. Нажмите Обновить.':response.status===422?'Проверьте длину, уникальность кнопки и обязательные переменные.':'Ошибка сохранения: '+response.status);
      const result=await response.json();d.revision=result.revision;
      current.value=value===null?current.default:value.trim();current.custom=current.value!==current.default;display();
-     feedback.textContent=current.key.startsWith('ru.bot.')?'Сохранено. Новые сообщения бота используют этот текст. Для обновления меню отправьте /start.':'Сохранено. Публикация выполняется таймером сайта.';
+     feedback.textContent=current.key.startsWith('ru.mini_')?'Сохранено. Переоткройте Mini App; сайт обновится по таймеру.':current.key.startsWith('ru.bot.')?'Сохранено. Новые сообщения бота используют этот текст. Для обновления меню отправьте /start.':'Сохранено. Публикация выполняется таймером сайта.';
    }catch(e){feedback.textContent=e.message}finally{field.disabled=locale.disabled=group.disabled=filter.disabled=area.disabled=false;save.disabled=!current;reset.disabled=!current?.custom}
  }
  save.onclick=()=>submit(area.value);reset.onclick=()=>submit(null);
