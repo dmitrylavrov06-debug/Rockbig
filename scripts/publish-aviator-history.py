@@ -45,7 +45,7 @@ def model_snapshot(rows, now):
     settled = wins = skipped = closed = loss_cycles = closed_net = 0
     error_total = 0
     previous_at = None
-    best_day = record_trade = None
+    best_day = best_all = record_trade = None
     record_value = 0
     for seq,value,stamp in rows:
         at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
@@ -71,6 +71,8 @@ def model_snapshot(rows, now):
                              target=target, actual=actual, stake=stake, net=net,
                              balance=balance, elevated=elevated)
                 history.appendleft(trade)
+                if net > 0 and (best_all is None or net > best_all["net"]):
+                    best_all = trade
                 if net>0 and at.astimezone(ZoneInfo("Europe/Kyiv")).date()==day and (best_day is None or net>best_day["net"]):
                     best_day=trade
                 if balance==0 or balance>=GOAL:
@@ -95,7 +97,7 @@ def model_snapshot(rows, now):
                 skipped=skipped,closed_cycles=closed,loss_cycles=loss_cycles,
                 closed_net=closed_net,total_net=closed_net+balance-START,
                 mae=error_total/(settled*100) if settled else None,
-                history=list(history),cycles=list(cycles),best_day=best_day,record_trade=record_trade)
+                history=list(history),cycles=list(cycles),best_day=best_day,best_all=best_all,record_trade=record_trade)
 
     plan = None
     if count:

@@ -60,6 +60,21 @@ class ExportTests(unittest.TestCase):
         gaprows=[(1,3.0,(now-timedelta(seconds=1000)).isoformat()),(2,1.01,now.isoformat())]
         self.assertEqual(p.model_snapshot(gaprows,now)[0]["skipped"],1)
 
+    def test_all_time_win_survives_day_change_and_history_limit(self):
+        now = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
+        yesterday = now - timedelta(days=1)
+        rows = [(1, 100, yesterday.isoformat()), (2, 100, (yesterday + timedelta(seconds=30)).isoformat())]
+        for seq in range(3, 40):
+            rows.append((seq, 2, (now - timedelta(seconds=30*(40-seq))).isoformat()))
+        # Largest coefficient follows a gap, so this observation has no settled win.
+        rows.append((40, 800, (now + timedelta(hours=1)).isoformat()))
+        replay, _ = p.model_snapshot(rows, now + timedelta(hours=1))
+        self.assertEqual(replay["best_all"]["observation_id"], 2)
+        self.assertEqual(replay["best_all"]["net"], 99000)
+        self.assertGreater(replay["best_all"]["net"], replay["best_day"]["net"])
+        self.assertNotIn(2, [row["observation_id"] for row in replay["history"]])
+        self.assertIsNone(p.model_snapshot([], now)[0]["best_all"])
+
     def test_missing_db_not_created(self):
         with tempfile.TemporaryDirectory() as d:
             db=Path(d)/"missing.db"

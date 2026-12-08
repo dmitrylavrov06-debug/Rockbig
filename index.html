@@ -431,7 +431,6 @@ function renderSimulation(sim, locked){
 function renderRecord(container, record){
  const box=byId(container);
  if(aviatorDemo&&!record){box.textContent='Нет тестовых записей';return}
- if(aviatorLive&&!record){box.textContent='Пока нет записей.';return}
  if(!aviatorSelected&&(!record || record.value<=58171.68)){
   const value=document.createElement('p'), details=document.createElement('p');
   value.className='sim-balance';value.textContent='×58 171,68';
@@ -449,13 +448,15 @@ function renderRecord(container, record){
  }else{result.textContent='Сохранённой ставки робота на этот раунд нет.'}
  box.replaceChildren(value,time,result);
 }
-function renderBestWin(win){
- const box=byId('bestWin');
- if(!win){box.textContent='Сегодня пока нет записанных прибыльных ставок.';return}
+function renderBestWin(container,win){
+ const box=byId(container),allTime=container==='allRecord';
+ if(!win){box.textContent=allTime?'Нет данных о рекордном выигрыше.':'Сегодня пока нет записанных прибыльных ставок.';return}
  const amount=document.createElement('p'), detail=document.createElement('p'), time=document.createElement('small');
  amount.className='sim-balance';amount.textContent='+'+money(win.net);
  detail.textContent='Чистая прибыль · ставка '+money(win.stake)+' · выход '+coefficient(win.target/100)+' · выплата '+money(win.stake+win.net);
- time.textContent=new Date(win.observed).toLocaleTimeString('ru-RU',{timeZone:'Europe/Kyiv'})+' · раунд …'+win.round_id.slice(-6);
+ const date=new Date(win.observed),options={timeZone:'Europe/Kyiv'};
+ const stamp=allTime?date.toLocaleString('ru-RU',options):date.toLocaleTimeString('ru-RU',options);
+ time.textContent=stamp+' · раунд …'+win.round_id.slice(-6);
  box.replaceChildren(amount,detail,time);
 }
 let shownOutcome=null, outcomeTimer;
@@ -511,7 +512,12 @@ byId('siteLogout').onclick=async()=>{const r=await fetch('/api/site/logout',{met
 function render(data){
  if(!aviatorDemo)updateOutcome(data);else hideOutcome();
  const highKey=JSON.stringify(data.highs||null);
- if(highKey!==lastHighKey){renderBestWin(data.highs?.best_win);renderRecord("allRecord",data.highs?.all);lastHighKey=highKey}
+ if(highKey!==lastHighKey){
+  renderBestWin('bestWin',data.highs?.best_win);
+  if(aviatorLive)renderBestWin('allRecord',data.highs?.best_all);
+  else renderRecord('allRecord',data.highs?.all);
+  lastHighKey=highKey;
+ }
  const simKey=JSON.stringify([data.simulation,data.active]);
  if(simKey!==lastSimKey){renderSimulation(data.simulation,data.active===false);lastSimKey=simKey}
  const partnerForm=byId('partner');

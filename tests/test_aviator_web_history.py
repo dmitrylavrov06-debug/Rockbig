@@ -45,6 +45,13 @@ class HistoryTest(unittest.TestCase):
             self.assertEqual(active["partner_url"], "https://r1wapac.com/v3/aggressive-casino?p=la44")
             self.assertEqual(active["signal"], 2.5)
             self.assertEqual(active["simulation"]["pending"]["stake"], 1000)
+            self.assertIsNone(active["highs"]["best_all"])  # Older exporter
+            winner = dict(observation_id=1, observed_at=row["observed_at"], actual=250,
+                          target=150, stake=1000, net=500, balance=100500, elevated=False)
+            data["reference_replay"].update(best_all=winner, settled=1, wins=1)
+            f.write_text(json.dumps(data))
+            best = dashboard({"id":7, "active":True}, "aviator")["highs"]["best_all"]
+            self.assertEqual((best["round_id"], best["net"]), ("1", 500))
             locked = dashboard({"id":7, "active":False}, "aviator")
             self.assertIsNone(locked["signal"])
             self.assertIsNone(locked["simulation"]["pending"])

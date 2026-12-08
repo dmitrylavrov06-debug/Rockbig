@@ -256,6 +256,10 @@ def aviator_snapshot(*, with_plan=False):
                             raise ValueError("Invalid replay history")
                         clean[key]=[parse(row) for row in replay[key]]
                     clean["best_day"]=replay_trade(replay["best_day"]) if replay.get("best_day") else None
+                    if replay.get("best_all"):
+                        winner = replay_trade(replay["best_all"])
+                        if winner["net"] > 0:
+                            clean["best_all"] = winner
                     if replay.get("record_trade"):
                         clean["record_trade"] = replay_trade(replay["record_trade"])
                     mae=replay.get("mae")
@@ -289,13 +293,15 @@ def aviator_round_view(snapshot):
 
     replay = snapshot.get("reference_replay")
     plan = snapshot.get("plan")
-    sim, best, record = None, None, None
+    sim, best, best_all, record = None, None, None, None
     if replay:
         sim = {k: replay[k] for k in ("balance", "settled", "wins", "skipped")}
         sim.update(history=[trade(row) for row in replay["history"]], pending=plan,
                    cycles=[dict(row, at=row["observed_at"]) for row in reversed(replay["cycles"])])
         if replay["best_day"]:
             best = trade(replay["best_day"])
+        if replay.get("best_all"):
+            best_all = trade(replay["best_all"])
     high = snapshot.get("highs", {}).get("all")
     if high:
         match = (replay or {}).get("record_trade")
@@ -306,7 +312,7 @@ def aviator_round_view(snapshot):
     return dict(rounds=rows[:10], chart_rounds=rows, signal=plan["target"]/100 if plan else None,
                 average=dict(count=snapshot["total_observations"] or 0, mean=snapshot.get("all_average"),
                              last100=recent_mean(100), last10=recent_mean(10)),
-                highs=dict(best_win=best, all=record), simulation=sim, status=snapshot["status"])
+                highs=dict(best_win=best, best_all=best_all, all=record), simulation=sim, status=snapshot["status"])
 
 
 @app.get('/api/dashboard')
