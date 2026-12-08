@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import sqlite3
+import random
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -52,7 +53,7 @@ class ExportTests(unittest.TestCase):
         for key in ("target", "stake"):
             self.assertEqual(plan[key], trades[21][key])
         self.assertTrue(trades[21]["elevated"])
-        self.assertTrue(6000<=trades[21]["target"]<=20000)
+        self.assertTrue(2000<=trades[21]["target"]<=80000)
         self.assertEqual(trades[22]["stake"],min(p.LIMIT,trades[21]["stake"]*2))
         self.assertLess(trades[21]["net"],0)
         self.assertNotIn("pending",result)
@@ -60,6 +61,42 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(p.model_snapshot([],now)[0]["balance"],p.START)
         gaprows=[(1,3.0,(now-timedelta(seconds=1000)).isoformat()),(2,1.01,now.isoformat())]
         self.assertEqual(p.model_snapshot(gaprows,now)[0]["skipped"],1)
+
+    def test_elevated_targets_and_upgrade_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db, state = Path(tmp)/"aviator.db", Path(tmp)/"latest.model.sqlite3"
+            now = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
+            with closing(sqlite3.connect(db)) as conn:
+                conn.execute("CREATE TABLE observations(seq INTEGER PRIMARY KEY, multiplier REAL, observed_at TEXT, source TEXT)")
+                def add(first, last):
+                    conn.executemany("INSERT INTO observations VALUES(?,?,?,?)", [
+                        (i, 1.5, (now-timedelta(seconds=61-i)).isoformat(), p.SOURCE)
+                        for i in range(first, last+1)])
+                    conn.commit()
+                add(1, 20)
+                cutoff = p.range_cutover(db, state)
+                self.assertEqual(cutoff, 20)
+                initial = p.snapshot(db, now, legacy_through=cutoff)["mini_app_plan"]
+                self.assertEqual(initial["target"], random.Random("aviator-replay-v1:20").randint(6000, 20000))
+                add(21, 39)
+                at39 = p.snapshot(db, now, legacy_through=cutoff)
+                old_trade = next(t for t in at39["reference_replay"]["history"] if t["observation_id"] == 21)
+                self.assertEqual(old_trade["target"], initial["target"])
+                self.assertEqual(at39["mini_app_plan"]["target"], 150)
+                add(40, 40)
+                self.assertEqual(p.range_cutover(db, state), cutoff)
+                plan = p.snapshot(db, now, legacy_through=cutoff)["mini_app_plan"]
+                self.assertEqual(plan["target"], random.Random("aviator-replay-v1:40").randint(2000, 80000))
+                add(41, 41)
+                after = p.snapshot(db, now, legacy_through=cutoff)
+                settled = after["reference_replay"]["history"][0]
+                self.assertTrue(settled["elevated"])
+                self.assertEqual(settled["target"], plan["target"])
+                self.assertEqual(after["mini_app_plan"]["target"], 150)
+        for endpoint in (2000, 80000):
+            with patch.object(p.random.Random, "randint", return_value=endpoint) as draw:
+                self.assertEqual(p.reference_pick([150], 9000, 60), (endpoint, True))
+                draw.assert_called_once_with(2000, 80000)
 
     def test_all_time_win_survives_day_change_and_history_limit(self):
         now = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
