@@ -100,6 +100,8 @@ body.aviator::before{background:repeating-linear-gradient(125deg,transparent 0 1
 @keyframes avClouds{0%,100%{transform:translateX(0)}50%{transform:translateX(-24px)}}
 .aviator .hero .number{color:#fff4f6;text-shadow:0 2px 0 #75243c,0 0 22px #d73a5c55}
 .aviator .hero h1{color:#fff4f6}
+.aviator .outcome{background:linear-gradient(160deg,#41212c,#21151d 75%);border-color:#9d4d64}
+.aviator .partner button{background:#351d27;border-color:#945069;color:#ffe5ea}
 .aviator .hero::after{background:linear-gradient(90deg,transparent,#fa5371,transparent);animation:none}
 .aviator .avg,.aviator .sim-balance,.aviator .statsMetrics strong,.aviator .depositBlock p{color:#ffb6c5}
 .aviator button,.aviator .gameSwitch,.aviator .tabs{background:#24151d;border-color:#66303e}
@@ -307,6 +309,9 @@ if(aviatorSelected){
  document.querySelector('.launchEdition').textContent='AVIATOR';
  try{tg?.setHeaderColor?.('#21171d');tg?.setBackgroundColor?.('#110e12');tg?.setBottomBarColor?.('#21171d')}catch{}
 }
+if(aviatorLive){
+ document.querySelector('#outcome [role=status] small').textContent='Результат модели за прошедший раунд';
+}
 if(aviatorDemo){
  byId('demoNotice').hidden=false;
  document.title='GOLDEN KEF · Aviator · ДЕМО';
@@ -348,6 +353,7 @@ async function api(path,body){
  }finally{clearTimeout(timeout)}
 }
 function chooseTab(page){
+ if(aviatorLive&&page!=='live')hideOutcome();
  for(const key of ['live','sim','records','events','profile']){
   byId(key).hidden=key!==page;
   byId(key+'Tab').setAttribute('aria-pressed',String(key===page));
@@ -512,7 +518,7 @@ for(const b of document.querySelectorAll('[data-range]'))b.onclick=()=>{chartRan
 let lastSimKey='',lastHighKey='';
 byId('siteLogout').onclick=async()=>{const r=await fetch('/api/site/logout',{method:'POST'});if(r.ok)location.reload()};
 function render(data){
- if(!aviatorDemo)updateOutcome(data);else hideOutcome();
+ if(!aviatorDemo&&!(aviatorLive&&byId('live').hidden))updateOutcome(data);else hideOutcome();
  const highKey=JSON.stringify(data.highs||null);
  if(highKey!==lastHighKey){
   renderBestWin('bestWin',data.highs?.best_win);

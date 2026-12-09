@@ -364,7 +364,8 @@ def dashboard_data(profile, game='luckyjet'):
         result['average'] = {k: v for k, v in view['average'].items() if k != 'rare'}
         if result['simulation']:
             history = result['simulation'].get('history', [])
-            if history and view['rounds'] and history[0]['round_id'] == view['rounds'][0][0]:
+            fresh = game != 'aviator' or view['status'] == 'recent'
+            if fresh and history and view['rounds'] and history[0]['round_id'] == view['rounds'][0][0]:
                 result['signal_outcome'] = {'id': history[0]['round_id'], 'net': history[0]['net']}
             result['simulation'] = dict(result['simulation'], pending=None, history=[])
     site = website_uid.get() is not None or profile.get('site_account')

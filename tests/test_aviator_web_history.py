@@ -48,11 +48,12 @@ class HistoryTest(unittest.TestCase):
             self.assertIsNone(active["highs"]["best_all"])  # Older exporter
             winner = dict(observation_id=1, observed_at=row["observed_at"], actual=250,
                           target=150, stake=1000, net=500, balance=100500, elevated=False)
-            data["reference_replay"].update(best_all=winner, settled=1, wins=1)
+            data["reference_replay"].update(best_all=winner, history=[winner], settled=1, wins=1)
             f.write_text(json.dumps(data))
             best = dashboard({"id":7, "active":True}, "aviator")["highs"]["best_all"]
             self.assertEqual((best["round_id"], best["net"]), ("1", 500))
             locked = dashboard({"id":7, "active":False}, "aviator")
+            self.assertEqual(locked["signal_outcome"], {"id": "1", "net": 500})
             self.assertIsNone(locked["signal"])
             self.assertIsNone(locked["simulation"]["pending"])
             self.assertEqual(locked["simulation"]["history"], [])
@@ -70,6 +71,7 @@ class HistoryTest(unittest.TestCase):
             data["observations"][0]["observed_at"]=(now-timedelta(seconds=121)).isoformat()
             f.write_text(json.dumps(data))
             self.assertEqual(route()["status"],"stale")
+            self.assertNotIn("signal_outcome", dashboard({"id":7, "active":False}, "aviator"))
             self.assertIsNone(dashboard({"id":7, "active":True}, "aviator")["signal"])
             data["generated_at"]=(now-timedelta(seconds=16)).isoformat()
             f.write_text(json.dumps(data))
