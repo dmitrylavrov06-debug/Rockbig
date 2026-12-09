@@ -755,8 +755,8 @@ def admin_save_site_text(body:SiteTextChange,x_telegram:str=Header('')):
     fields=site_text_catalog()
     if body.key not in fields: raise HTTPException(422,'Unknown field')
     value=body.value.strip() if body.value is not None else None
-    if value is not None and (not value or len(value)>4000 or any(ord(ch)<32 and ch not in ('\\n','\\t') for ch in value)):
-        raise HTTPException(422,'Text must contain 1–4000 characters')
+    if value is not None and (not value or any(ord(ch)<32 and ch not in "\n\t" for ch in value)):
+        raise HTTPException(422,'Введите текст без управляющих символов.')
     bot_key=body.key.removeprefix("ru.bot.") if body.key.startswith("ru.bot.") else None
     if bot_key is not None and value is not None:
         try:
@@ -1004,13 +1004,20 @@ async function loadTexts(version){
  const group=document.createElement('select');group.setAttribute('aria-label','Раздел сайта');
  const filter=document.createElement('input');filter.type='search';filter.placeholder='Поиск по тексту или названию';filter.setAttribute('aria-label','Поиск текста');
  const field=document.createElement('select');field.setAttribute('aria-label','Поле сайта');
- const label=document.createElement('p'),area=document.createElement('textarea');area.rows=7;area.maxLength=4000;area.setAttribute('aria-label','Новый текст');
+ const label=document.createElement('p'),area=document.createElement('textarea');area.rows=7;area.setAttribute('aria-label','Новый текст');
  const preview=document.createElement('article');preview.hidden=true;
  const save=document.createElement('button');save.textContent='Сохранить текст';
  const reset=document.createElement('button');reset.textContent='Вернуть исходный текст';
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
  let current=null;
- function display(){current=d.fields.find(f=>f.key===field.value);area.value=current?.value||'';area.maxLength=current?.max_length||4000;label.textContent=current?(current.custom?'Изменённый текст':'Исходный текст')+' · '+current.key+(current.placeholders?.length?' · Сохраните переменные: '+current.placeholders.map(p=>'{'+p+'}').join(', '):''):'Нет полей';preview.hidden=true;save.disabled=!current;reset.disabled=!current?.custom}
+ function display(){
+  current=d.fields.find(f=>f.key===field.value);
+  area.value=current?.value||'';
+  if(current?.max_length)area.maxLength=current.max_length;
+  else area.removeAttribute('maxlength');
+  label.textContent=current?(current.custom?'Изменённый текст':'Исходный текст')+' · '+current.key+(current.placeholders?.length?' · Сохраните переменные: '+current.placeholders.map(p=>'{'+p+'}').join(', '):''):'Нет полей';
+  preview.hidden=true;save.disabled=!current;reset.disabled=!current?.custom;
+ }
  const groups={home:'Главная страница',profile:'Личный кабинет и вход',app:'Публичный сайт · приложение (старые поля)',mini_luckyjet:'Mini App · Lucky Jet',mini_aviator:'Mini App · Aviator',nav:'Меню',learn:'Обучение',statistics:'Статистика',history:'История',records:'Рекорды',faq:'FAQ',about:'О проекте',support:'Поддержка',bot:'Telegram-бот',stats:'Динамические показатели'};
  function options(){const selected=field.value;field.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();const matches=d.fields.filter(f=>f.locale===locale.value&&(!group.value||f.key.split('.')[1]===group.value)&&(!q||[f.label,f.key,f.value,f.default].some(v=>v.toLocaleLowerCase().includes(q))));for(const f of matches){const o=document.createElement('option');o.value=f.key;o.textContent=(f.custom?'● ':'')+f.label;field.append(o)}if(matches.some(f=>f.key===selected))field.value=selected;display()}
  function setGroups(){group.replaceChildren();const all=document.createElement('option');all.value='';all.textContent='Все разделы';group.append(all);for(const key of [...new Set(d.fields.filter(f=>f.locale===locale.value).map(f=>f.key.split('.')[1]))]){const o=document.createElement('option');o.value=key;o.textContent=groups[key]||key;group.append(o)}options()}
@@ -1023,7 +1030,7 @@ async function loadTexts(version){
    feedback.textContent='';
    try{
      const response=await fetch('/api/admin/site-texts',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({key:current.key,value,revision:d.revision})});
-     if(!response.ok)throw Error(response.status===409?'Другой сеанс изменил тексты. Нажмите Обновить.':response.status===422?'Проверьте длину, уникальность кнопки и обязательные переменные.':'Ошибка сохранения: '+response.status);
+     if(!response.ok)throw Error(response.status===409?'Другой сеанс изменил тексты. Нажмите Обновить.':response.status===422?(current.key.startsWith('ru.bot.')?'Проверьте длину, уникальность кнопки и обязательные переменные.':'Введите текст без управляющих символов.'):'Ошибка сохранения: '+response.status);
      const result=await response.json();d.revision=result.revision;
      current.value=value===null?current.default:value.trim();current.custom=current.value!==current.default;display();
      feedback.textContent=current.key.startsWith('ru.mini_')?'Сохранено. Переоткройте Mini App; сайт обновится по таймеру.':current.key.startsWith('ru.bot.')?'Сохранено. Новые сообщения бота используют этот текст. Для обновления меню отправьте /start.':'Сохранено. Публикация выполняется таймером сайта.';
