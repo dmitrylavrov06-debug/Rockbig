@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GOLDEN KEF — аналитика Aviator и сигналы Lucky Jet</title>
+  <meta name="description" content="Разбор раундов Aviator в GOLDEN KEF. Сравните целевой коэффициент с результатом полёта, посмотрите виртуальный баланс модели и откройте сигналы Lucky Jet в боте.">
+  <link rel="canonical" href="https://goldenkef.xyz/">
+  <meta property="og:title" content="Aviator в GOLDEN KEF — разбор полётов">
+  <meta property="og:description" content="Цель модели, фактический коэффициент и итог раунда в виртуальных единицах.">
+  <meta property="og:image" content="https://goldenkef.xyz/assets/stages/aviator.webp">
+  <meta name="theme-color" content="#101015">
+  <link rel="stylesheet" href="/style.css?v=flight-1">
+</head>
+<body class="home">
+  <a class="skip" href="#content">К содержимому</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="GOLDEN KEF"><span class="wing" aria-hidden="true"></span><span>GOLDEN <b>KEF</b></span></a>
+      <nav class="desktop-nav" aria-label="Разделы главной страницы">
+        <a href="#guides">Разборы</a><a href="#interface">Статистика</a><a href="#access">Сигналы</a><a href="#faq">Вопросы</a>
+      </nav>
+      <div class="header-actions"><a class="button login" href="/app/profile/"><span class="user-icon" aria-hidden="true"></span>Кабинет</a>
+        <details class="mobile-menu"><summary aria-label="Меню разделов"><i aria-hidden="true"></i></summary>
+          <nav aria-label="Мобильная навигация"><a href="#guides">Разборы игр</a><a href="#interface">Статистика</a><a href="#access">Сигналы Lucky Jet</a><a href="#faq">Частые вопросы</a></nav>
+        </details></div>
+    </div>
+  </header>
+  <main id="content">
+    <section class="feature wrap" aria-label="Выбор игры и переход в приложение">
+      <div class="switcher" role="group" aria-label="Выбрать игру" hidden>
+        <button type="button" data-game="aviator" aria-controls="aviator-slide" aria-pressed="true">Aviator</button>
+        <button type="button" data-game="jet" aria-controls="jet-slide" aria-pressed="false">Lucky Jet</button>
+      </div>
+      <div class="flight-slide" id="aviator-slide">
+        <img class="hero-art" src="/assets/stages/aviator.webp" width="1600" height="900" alt="" fetchpriority="high">
+        <div class="hero-copy"><h1><em>Aviator</em><span>Разбор полётов</span></h1>
+          <p class="intro">Смотри историю полётов, сравнивай коэффициенты за 10 и 100 раундов и проверяй результат модели.</p>
+          <div class="actions"><a class="button primary" id="getSignal" href="/aviator/">Смотреть раунды</a><a class="button ghost" href="#interface">Как это работает</a></div>
+        </div>
+      </div>
+      <div class="flight-slide jet" id="jet-slide" hidden>
+        <img class="hero-art" src="/assets/stages/welcome.webp" width="960" height="417" alt="" loading="lazy">
+        <div class="hero-copy"><h2><em>Lucky Jet</em><span>Сигналы модели</span></h2>
+          <p class="intro">Открой Telegram-бота, посмотри расчётную цель и сравни её с фактическим результатом полёта.</p>
+          <div class="actions"><a class="button primary" href="https://t.me/goldenkef_robot">Открыть Telegram</a><a class="button ghost" href="/app/">История Lucky Jet</a></div>
+        </div>
+      </div>
+    </section>
+    <section class="section wrap guides" id="guides" aria-labelledby="guides-title">
+      <h2 id="guides-title">Разборы игр и сигналов</h2>
+      <div class="steps">
+        <article class="step editorial"><img loading="lazy" src="/assets/stages/aviator.webp" width="960" height="417" alt=""><div class="step-copy"><h3><a class="textlink" href="/aviator-predictor/">Сигналы Авиатор и Aviator Predictor</a></h3><p>Как проверить момент публикации прогноза и посчитать итог всей серии.</p></div></article>
+        <article class="step editorial"><img loading="lazy" src="/assets/stages/welcome.webp" width="960" height="417" alt=""><div class="step-copy"><h3><a class="textlink" href="/lucky-jet-signals/">Сигналы Лаки Джет</a></h3><p>Как бот выбирает цель и что можно проверить в обещаниях «взлома».</p></div></article>
+        <article class="step editorial"><img loading="lazy" src="/assets/stages/access.webp" width="960" height="417" alt=""><div class="step-copy"><h3><a class="textlink" href="/aviator-casino/">Как устроен Авиатор в казино</a></h3><p>Чем итоговый коэффициент полёта отличается от коэффициента выплаты.</p></div></article>
+      </div>
+    </section>
+    <section class="section wrap split" id="interface" aria-labelledby="interface-title">
+      <div>
+        <p class="kicker">Модель Aviator</p>
+        <h2 id="interface-title">Как считается результат</h2>
+        <p class="blurb">Для примера возьмём цель 2,00× и одну условную единицу. Если полёт дошёл до цели, модель получила бы одну единицу прибыли. Если завершился раньше — потеряла бы всю единицу.</p>
+        <div class="games"><a class="textlink" href="/aviator/">Посмотреть раунды Aviator</a><a class="textlink" href="/app/">Сигналы Lucky Jet</a></div>
+      </div>
+      <figure class="demo">
+        <div class="demo-top"><strong>Aviator</strong><span>Учебный пример</span></div>
+        <fieldset class="tabs">
+          <legend class="sr-only">Выбери вид учебной выборки</legend>
+          <input id="view-outcome" type="radio" name="preview" checked><label for="view-outcome">Итог</label>
+          <input id="view-history" type="radio" name="preview"><label for="view-history">История</label>
+          <input id="view-summary" type="radio" name="preview"><label for="view-summary">Сводка</label>
+          <div class="panel outcome-panel">
+            <h3>Цель модели · 2,00×</h3>
+            <div class="readout"><div>Полёт до 1,90×<b class="loss">−1 ед.</b></div><div>Полёт до 12,50×<b>+1 ед.</b></div></div>
+          </div>
+          <div class="panel history-panel">
+            <h3>Коэффициенты 10 раундов</h3>
+            <ol class="rounds"><li>1,10×</li><li>1,20×</li><li>1,30×</li><li>1,40×</li><li>1,50×</li><li>1,60×</li><li>1,70×</li><li>1,80×</li><li>1,90×</li><li class="high">12,50×</li></ol>
+          </div>
+          <div class="panel summary-panel">
+            <h3>Та же выборка в цифрах</h3>
+            <div class="readout"><div>Среднее<b>2,60×</b></div><div>Медиана<b>1,55×</b></div></div>
+          </div>
+        </fieldset>
+        <figcaption class="caption">Два исхода из учебной выборки. Суммы в симуляции указаны в виртуальных единицах.</figcaption>
+      </figure>
+    </section>
+    <section class="section access" id="access" aria-labelledby="access-title">
+      <div class="wrap">
+        <p class="kicker">Telegram-бот · Lucky Jet</p>
+        <h2 id="access-title">Как получить сигналы</h2>
+        <p class="blurb">В Lucky Jet бот открывает приложение с расчётным коэффициентом на следующий раунд. После полёта можно сравнить сигнал с фактом и посмотреть итог на виртуальном балансе.</p>
+        <div class="steps">
+          <article class="step"><img alt="" src="/assets/stages/account.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Создай аккаунт</h3><p>Зарегистрируйся в GOLDEN KEF. В кабинете появятся твоя ссылка и статус доступа.</p></div></article>
+          <article class="step"><img alt="" src="/assets/stages/registration.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Свяжи профиль</h3><p>Для доступа к сигналам нужна регистрация на 1win по личной ссылке из кабинета.</p></div></article>
+          <article class="step"><img alt="" src="/assets/stages/access.webp" width="960" height="417" loading="lazy"><div class="step-copy"><h3>Проверь доступ</h3><p>После подтверждения пополнений на общую сумму 20 USD в кабинете откроется раздел сигналов. Ставки связаны с риском потери денег.</p></div></article>
+        </div>
+        <div class="actions"><a class="button primary" href="/app/profile/?mode=register">Зарегистрироваться на сайте</a><a class="button" href="/app/profile/">Уже есть аккаунт? Войти</a></div>
+      </div>
+    </section>
+    <section class="section wrap split faq" id="faq" aria-labelledby="faq-title">
+      <div><h2 id="faq-title">Частые вопросы</h2></div>
+      <div>
+        <details><summary>Даёт ли бот сигнал на следующий полёт Aviator?</summary><p>Раздел Aviator показывает расчёт для уже завершённого наблюдения. В нём можно сравнить цель модели с фактическим коэффициентом. Сигналы на следующий раунд доступны в разделе Lucky Jet.</p></details>
+        <details><summary>Можно ли заработать на сигналах бота?</summary><p>Если ставка сыграет, она может принести прибыль. Если раунд завершится раньше цели, ставка будет потеряна. GOLDEN KEF показывает результаты модели в симуляции. По виртуальному балансу нельзя судить о реальном заработке игроков.</p></details>
+        <details><summary>Как считается сигнал Lucky Jet?</summary><p>После записи очередного раунда GOLDEN KEF обновляет число в карточке сигнала. В обычном расчёте недавние коэффициенты имеют больший вес, а среднее по всей истории ограничивает влияние очень высоких значений.</p><p>У высоких целей другое правило: каждый двадцатый записанный раунд запускает случайный выбор числа от 60× до 200×. Появление такого числа само по себе ничего не говорит о вероятности высокого коэффициента в следующей игре.</p></details>
+        <details><summary>Где посмотреть прошлые коэффициенты Lucky Jet?</summary><p>В приложении открой вкладку «Сигнал» и прокрути до истории раундов. Подробности о показателях собраны в разделе <a href="/statistics/">«Статистика коэффициентов»</a>.</p></details>
+        <details><summary>Что показывает баланс робота?</summary><p>Во вкладке «Баланс Робота» можно посмотреть, как менялся расчётный баланс при ставках модели. Суммы в этом разделе относятся к симуляции.</p></details>
+        <details><summary>Есть ли плата за подписку?</summary><p>Отдельной платы за подписку GOLDEN KEF нет. Для доступа используется партнёрская ссылка, а пополнение поступает на игровой аккаунт 1win. Участие в игре связано с риском потери денег.</p></details>
+        <details><summary>Можно ли внести сумму частями?</summary><p>Да. Например, если по одному привязанному аккаунту подтверждены 5 USD и затем 15 USD, кабинет учтёт все 20 USD.</p></details>
+        <details><summary>Что делать, если регистрация ещё не появилась в кабинете?</summary><p>Проверь, что открывал 1win по личной ссылке из своего кабинета. Если статус долго остаётся прежним, сообщи поддержке логин GOLDEN KEF и примерное время регистрации.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap">
+    <div class="footline"><a class="brand" href="/" aria-label="GOLDEN KEF"><span class="wing" aria-hidden="true"></span><span>GOLDEN <b>KEF</b></span></a><nav class="footer-links" aria-label="О проекте"><a href="/about/">О проекте</a><a href="/statistics/">Статистика</a><a href="/history/">История</a><a href="/records/">Рекорды</a><a href="/faq/">FAQ</a></nav></div>
+    <p class="footnote">18+ · GOLDEN KEF — независимый информационный проект. Исторические данные не гарантируют будущих результатов.</p>
+  </div></footer>
+  <script>
+    const switches = document.querySelector('.switcher');
+    switches.addEventListener('click', event => {
+      const selected = event.target.closest('button[data-game]');
+      if (!selected) return;
+      for (const button of switches.querySelectorAll('button')) {
+        const active = button === selected;
+        button.setAttribute('aria-pressed', String(active));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+      }
+    });
+    switches.hidden = false;
+    const menu = document.querySelector('.mobile-menu');
+    document.addEventListener('click', event => {
+      if (menu.open && (!menu.contains(event.target) || event.target.closest('a'))) menu.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
+  </script>
+</body>
+</html>
