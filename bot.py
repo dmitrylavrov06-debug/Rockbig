@@ -9,7 +9,6 @@ async def main():
  def menu():
   return ReplyKeyboardMarkup(keyboard=[
    [KeyboardButton(text=bot_text("menu_app"),style="success")],
-   [KeyboardButton(text=bot_text("menu_aviator"))],
    [KeyboardButton(text=bot_text("menu_support"),style="primary"),KeyboardButton(text=bot_text("menu_home"),style="danger")]
   ],resize_keyboard=True,is_persistent=True)
  prompt="🎧 Напишите текст обращения ответом на это сообщение. Не отправляйте пароли, коды или данные карт."

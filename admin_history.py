@@ -436,7 +436,7 @@ async def send_invitation(message, persistent_menu=None):
                                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[app_button(partner.bot_text("app_button"))]]))
             return True
         stage = "access"
-        text = partner.bot_text("access_return") + " Сигнал модели и последние раунды уже на одном экране. Исход раунда заранее неизвестен."
+        text = partner.bot_text("access_return") + " " + partner.bot_text("access_return_info") + " Исход раунда заранее неизвестен."
         rows = [[app_button(partner.bot_text("access_button"))]]
     if persistent_menu is not None:
         await message.answer("👇", reply_markup=persistent_menu)
