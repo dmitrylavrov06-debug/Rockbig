@@ -428,18 +428,20 @@ async def send_invitation(message, persistent_menu=None):
     else:
         account = partner.find_account(str(uid))
         if not account or not account[1]:
+            stage = "welcome"
             text = "GOLDEN KEF — демонстрационная аналитика. Не прогнозирует исход игры."
-            if persistent_menu is not None:
-                await message.answer("👇", reply_markup=persistent_menu)
-            await message.answer_photo(banner("welcome"),
-                                       caption=text,
-                                       reply_markup=InlineKeyboardMarkup(inline_keyboard=[[app_button(partner.bot_text("app_button"))]]))
-            return True
-        stage = "access"
-        text = partner.bot_text("access_return") + " Сигнал модели и последние раунды уже на одном экране. Исход раунда заранее неизвестен."
-        rows = [[app_button(partner.bot_text("access_button"))]]
-    if persistent_menu is not None:
-        await message.answer("👇", reply_markup=persistent_menu)
+            rows = [[app_button(partner.bot_text("app_button"))]]
+        else:
+            stage = "access"
+            text = partner.bot_text("access_return") + " Сигнал модели и последние раунды уже на одном экране. Исход раунда заранее неизвестен."
+            rows = [[app_button(partner.bot_text("access_button"))]]
+
+    greeting = None
+    # A first registration invitation already has the edited greeting in its caption.
+    if not offer or stage != "welcome":
+        greeting, text = partner.start_caption(text)
+    if persistent_menu is not None or greeting:
+        await message.answer(greeting or "👇", reply_markup=persistent_menu)
     await message.answer_photo(banner(stage), caption=text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     return True
 
