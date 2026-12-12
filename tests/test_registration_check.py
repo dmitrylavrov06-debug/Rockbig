@@ -73,7 +73,9 @@ class CheckRegistration(unittest.IsolatedAsyncioTestCase):
         self.assertIn(data.split(":")[1], rows[0][0].url)
         before = self.dump()
         for _ in range(2):
-            self.assertIn("Ждём", await self.check(data))
+            self.assertEqual(await self.check(data),
+                             "Ждём активации аккаунта. Регистрироваться повторно не нужно. "
+                             "Я напишу сюда, когда придёт ответ. Если ждёшь давно, обратись в поддержку.")
         self.assertEqual(self.dump(), before)
         self.assertIsNone(partner.next_notice())
         self.assertTrue(partner.conversion(data.split(":")[1], "registration"))
