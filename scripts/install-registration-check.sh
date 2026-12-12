@@ -18,19 +18,26 @@ work=$(mktemp -d "$app/.regcheck-XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 # PATCH_START
 git -C "$(git rev-parse --show-toplevel)" diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \
-    7dcf5287f119aa41d4166d6ec6037fe115d92a11 3a0b3b535c38b375c6392621450ff28265d4e97f \
+    7dcf5287f119aa41d4166d6ec6037fe115d92a11 725c6456c3c9f1d0e3633d4ccd1657cacd58c813 \
     -- partner.py admin_history.py > "$work/update.patch"
+git -C "$(git rev-parse --show-toplevel)" diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \
+    7b9a7ea10254079479761dda990b0f1567e0da01 725c6456c3c9f1d0e3633d4ccd1657cacd58c813 \
+    -- partner.py > "$work/text.patch"
 # PATCH_END
 cd "$app"
 export GIT_CEILING_DIRECTORIES="$app"
 for f in "${files[@]}"; do cp -a "$f" "$work/$f"; done
 if grep -q 'def check_registration(' admin_history.py || grep -q 'def registration_status_text(' partner.py; then
     if grep -q 'def check_registration(' admin_history.py && grep -q 'def registration_status_text(' partner.py; then
-        echo "Кнопка уже установлена. Отправьте /start."
-        exit 0
+        if ! (cd "$work" && git apply --check text.patch 2>/dev/null); then
+            echo "Кнопка уже установлена. Для изменения текста откройте «Регистрация · ожидание подтверждения» в админке."
+            exit 0
+        fi
+        mv "$work/text.patch" "$work/update.patch"
+    else
+        echo "Обнаружено неполное обновление. Файлы не изменены."
+        exit 1
     fi
-    echo "Обнаружено неполное обновление. Файлы не изменены."
-    exit 1
 fi
 (
     cd "$work"
