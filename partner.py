@@ -55,6 +55,11 @@ BOT_COPY = {
     "recover_keep": ("Смена аккаунта · оставить текущий", "Оставить текущий аккаунт", 64),
     "recover_back": ("Смена аккаунта · вернуться", "Вернуться к регистрации", 64),
     "recover_stale": ("Смена аккаунта · устаревший запрос", "Этот шаг уже неактуален. Открой /start.", 180),
+    "registration_check": ("Регистрация · кнопка проверки", "✅ Я зарегистрировался", 64),
+    "registration_wait": ("Регистрация · ожидание подтверждения",
+                          "⏳ Ждём подтверждения от партнёра. Регистрироваться повторно не нужно. "
+                          "Я напишу сюда, когда придёт ответ. Если ждёшь давно, обратись в поддержку.", 190),
+    "registration_ok": ("Регистрация · ответ при проверке", "✅ Регистрация подтверждена. Нажми /start, чтобы увидеть текущий статус.", 190),
 }
 BOT_MENU_KEYS = ("menu_app","menu_aviator","menu_support","menu_home")
 
@@ -674,6 +679,20 @@ def profile_name(uid):
         return profile_label(*row) if row else ""
 
 
+def registration_status_text(uid, click_id):
+    """Check the current account without creating clicks, events or notifications."""
+    with closing(sqlite3.connect(Path(DB).resolve().as_uri() + "?mode=ro", uri=True, timeout=1)) as conn:
+        row = conn.execute("""
+            SELECT a.registered FROM acquisition_clicks c
+            JOIN acquisition a ON a.uid=c.uid
+            WHERE c.id=? AND c.uid=?
+              AND NOT EXISTS (SELECT 1 FROM retired_clicks r WHERE r.id=c.id)
+        """, (click_id, uid)).fetchone()
+    if row is None:
+        return "Эта кнопка устарела. Отправь /start, чтобы проверить текущий аккаунт."
+    return bot_text("registration_ok" if row[0] else "registration_wait")
+
+
 def registration_reset_label(conn, uid, click_id):
     linked = conn.execute("""SELECT 1 FROM acquisition_clicks c JOIN users u ON u.id=c.uid
         WHERE c.id=? AND c.uid=? AND u.active=0 AND NOT EXISTS
@@ -701,7 +720,7 @@ def request_registration_reset(uid, click_id):
         return token
 
 
-def resolve_registration_reset(uid, token, confirm):
+def resolve_registration_reset(uid, token, confirm, *, include_click=False):
     with closing(sqlite3.connect(DB)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT click_id FROM registration_resets WHERE uid=? AND token=?", (uid, token)).fetchone()
@@ -731,4 +750,5 @@ def resolve_registration_reset(uid, token, confirm):
                         (SELECT id FROM acquisition_clicks WHERE uid=?)""", (uid, uid))
         click_id = secrets.token_hex(16)
         conn.execute("INSERT INTO acquisition_clicks VALUES (?,?)", (click_id, uid))
-        return tracked_url(url_row[0], click_id)
+        url = tracked_url(url_row[0], click_id)
+        return (url, click_id) if include_click else url

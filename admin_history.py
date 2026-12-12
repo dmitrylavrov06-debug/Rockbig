@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import secrets
+import sqlite3
 import time
 from importlib.util import find_spec
 from pathlib import Path
@@ -424,6 +425,8 @@ async def send_invitation(message, persistent_menu=None):
         text = partner.render_bot_stage_copy(text)
         label = partner.bot_text("partner_register" if label == "🚀 Зарегистрироваться" else "partner_account")
         rows = [[InlineKeyboardButton(text=label, url=url)]]
+        if stage == "welcome":
+            rows.append([registration_check_button(click_id)])
         add_recovery_button(rows, uid, click_id)
     else:
         account = partner.find_account(str(uid))
@@ -442,6 +445,30 @@ async def send_invitation(message, persistent_menu=None):
         await message.answer("👇", reply_markup=persistent_menu)
     await message.answer_photo(banner(stage), caption=text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     return True
+
+
+def registration_check_button(click_id):
+    return InlineKeyboardButton(text=partner.bot_text("registration_check"),
+                                callback_data="regcheck:" + click_id)
+
+
+@router.callback_query(F.data.startswith("regcheck:"))
+async def check_registration(callback):
+    message = callback.message
+    uid = callback.from_user.id
+    if not message or message.chat.type != "private" or message.chat.id != uid:
+        await callback.answer("Открой личный чат с ботом.", show_alert=True)
+        return
+    click_id = callback.data.partition(":")[2]
+    if not re.fullmatch(r"[0-9a-f]{32}", click_id):
+        await callback.answer("Кнопка устарела. Отправь /start.", show_alert=True)
+        return
+    try:
+        text = await asyncio.to_thread(partner.registration_status_text, uid, click_id)
+    except (sqlite3.Error, OSError):
+        logging.exception("Не удалось проверить статус регистрации")
+        text = "Не удалось проверить статус. Попробуй ещё раз чуть позже."
+    await callback.answer(text, show_alert=True, cache_time=0)
 
 
 def add_recovery_button(rows, uid, click_id):
@@ -472,7 +499,7 @@ async def recover_account(callback):
     if action not in ("yes", "no"):
         await callback.answer()
         return
-    result = partner.resolve_registration_reset(uid, value, action == "yes")
+    result = partner.resolve_registration_reset(uid, value, action == "yes", include_click=True)
     if not result:
         await callback.answer("Этот запрос уже неактуален. Открой /start.", show_alert=True)
         return
@@ -480,7 +507,9 @@ async def recover_account(callback):
     if action == "no":
         await callback.message.edit_text("Текущий аккаунт сохранён. Можно продолжить пополнение по прежней ссылке.")
     else:
-        rows = [[InlineKeyboardButton(text=partner.bot_text("partner_register"), url=result)]]
+        url, click_id = result
+        rows = [[InlineKeyboardButton(text=partner.bot_text("partner_register"), url=url)],
+                [registration_check_button(click_id)]]
         caption = ("Новая ссылка готова. Зарегистрируйся по кнопке ниже. "
                    "Когда партнёр подтвердит регистрацию, я напишу сюда.")
         await callback.message.edit_media(InputMediaPhoto(media=banner("registration"), caption=caption),
