@@ -56,3 +56,13 @@ with tempfile.TemporaryDirectory() as tmp:
  print('Isolated postbacks and dedup OK')
  assert install.find_server('server { listen 80; server_name test.net; }','test.net')==[]
  assert len(install.find_server('server { listen 443 ssl; server_name example.org; location / {proxy_pass http://localhost:8765;} }','example.org'))==1
+ for name in ['welcome','registration','account','access','deposit','aviator']:
+  art=client.get('/assets/stages/'+name+'.webp')
+  assert art.status_code==200 and art.content[8:12]==b'WEBP'
+  assert art.headers['content-type']=='image/webp'
+ assert client.get('/assets/stages/missing.webp').status_code==404
+ for game in ('luckyjet','aviator'):
+  data=client.get('/api/dashboard?game='+game,headers=signed(42)).json()
+  assert data['onboarding']['text'].endswith(partner.REGISTRATION_HINT)
+  assert 'Вернись в чат' not in data['onboarding']['text']
+ print('All six images and both Mini App hints OK')

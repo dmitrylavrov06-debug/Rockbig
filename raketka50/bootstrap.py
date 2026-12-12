@@ -21,7 +21,7 @@ def initialize(info):
         seen = set()
         for key, value in info['texts'].items():
             field=key.removeprefix('ru.bot.')
-            if not key.startswith('ru.bot.') or field not in partner.BOT_COPY or field.startswith('welcome_') or field == 'registration_wait':
+            if not key.startswith('ru.bot.') or field not in partner.BOT_COPY or field.startswith('welcome_') or field in ('registration_wait', 'app_message', 'registered_title', 'registered_info', 'recover_ready'):
                 continue
             try:
                 partner.validate_bot_text(field, value)

@@ -91,6 +91,7 @@ class CheckRegistration(unittest.IsolatedAsyncioTestCase):
         partner.conversion(click, "registration")
         token = partner.request_registration_reset(73, click)
         await self.api.recover_account(self.callback("recover:yes:" + token))
+        self.assertEqual(self.msg.edit_media.await_args.args[0].caption,"Новая ссылка готова. Зарегистрируйся по кнопке ниже. Промокод RAKETKA50")
         rows = self.msg.edit_media.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertIn("устарела", await self.check(data))
         self.assertIn("Ждём", await self.check(rows[1][0].callback_data))
@@ -115,3 +116,30 @@ class CheckRegistration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.check(button.callback_data), "Ожидание")
         with patch.object(partner, "registration_status_text", side_effect=sqlite3.OperationalError), self.assertLogs():
             self.assertIn("Не удалось", await self.check(button.callback_data))
+
+    async def test_mini_copy_and_art(self):
+        rows = await self.invite()
+        caption = self.msg.answer_photo.await_args.kwargs['caption']
+        self.assertEqual(caption, "🚀 Добро пожаловать в РАКЕТКА50!\n\n"
+                         "Проходимость наших сигналов для Aviator и Lucky Jet составляет более 80%, "
+                         "а доступ к ним ты можешь получить прямо сейчас БЕСПЛАТНО 👇\n\n"
+                         "1️⃣ Начни с регистрации в казино 1win. Введи промокод RAKETKA50 и получи ULTRA-бонус 🎁")
+        self.assertNotIn("Вернись в чат", caption)
+        for game,key in partner.REGISTRATION_FIELDS.items():
+            for value in [None, partner.OLD_MINI_HINT, "Мой текст"]:
+                if value is not None:
+                    with sqlite3.connect(partner.DB) as c:
+                        c.execute("INSERT OR REPLACE INTO site_text_override VALUES (?,?)",(key,value))
+                state = partner.stage(73,game)
+                self.assertEqual(state['art'],'welcome')
+                self.assertIn("У каждого раунда "+("Lucky Jet" if game=="luckyjet" else "Aviator")+" своя история.",state['text'])
+                hint = state['text'].split('\n\n')[-1]
+                self.assertEqual(hint, "Мой текст" if value=="Мой текст" else partner.REGISTRATION_HINT)
+                for removed in ['Вернись в чат','20 $','18+','1️⃣','2️⃣']:
+                    self.assertNotIn(removed,state['text'])
+        click = rows[1][0].callback_data.split(':')[1]
+        self.assertTrue(partner.conversion(click,'registration'))
+        self.assertEqual(partner.stage(73)['art'],'registration')
+        self.assertTrue(partner.conversion(click,'first_deposit','5','USD'))
+        self.assertEqual(partner.stage(73)['art'],'deposit')
+        self.assertFalse(partner.has_access(73))

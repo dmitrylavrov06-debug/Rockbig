@@ -416,8 +416,7 @@ async def recover_account(callback):
         url, click_id = result
         rows = [[InlineKeyboardButton(text=partner.bot_text("partner_register"), url=url)],
                 [registration_check_button(click_id)]]
-        caption = ("Новая ссылка готова. Зарегистрируйся по кнопке ниже. "
-                   "Когда партнёр подтвердит регистрацию, я напишу сюда.")
+        caption = partner.bot_text("recover_ready")
         await callback.message.edit_media(InputMediaPhoto(media=banner("registration"), caption=caption),
                                           reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
 

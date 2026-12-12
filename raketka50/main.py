@@ -396,6 +396,13 @@ async def open_partner(request: Request):
                                                            'Cache-Control': 'no-store'})
 
 
+@app.get('/assets/stages/{stage}.webp', include_in_schema=False)
+def stage_art(stage: str):
+    if stage not in {"welcome", "registration", "deposit", "access", "aviator", "account"}:
+        raise HTTPException(404)
+    return FileResponse(f'/opt/raketka50/assets/stages/{stage}.webp', media_type='image/webp')
+
+
 @app.get('/assets/welcome.jpg')
 def welcome_banner():
     return FileResponse('/opt/raketka50/assets/onboarding/welcome.jpg',media_type='image/jpeg')
@@ -682,6 +689,9 @@ def admin_site_texts(x_telegram:str=Header('')):
         site_text_schema(c)
         revision=c.execute("SELECT revision FROM site_text_revision WHERE id=1").fetchone()[0]
         saved=dict(c.execute("SELECT key,value FROM site_text_override"))
+        for key in partner.REGISTRATION_FIELDS.values():
+            if key in saved:
+                saved[key] = partner.mini_hint(saved[key])
         history=[dict(zip(('key','actor','created','reset'),r)) for r in c.execute("SELECT key,actor,created,new_value IS NULL FROM site_text_audit ORDER BY id DESC LIMIT 30")]
     return {'revision':revision,'fields':[dict(info,key=k,value=saved.get(k,info['default']),custom=k in saved) for k,info in fields.items()],'history':history}
 

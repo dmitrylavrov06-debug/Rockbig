@@ -33,9 +33,9 @@ BOT_COPY = {
     "history_title": ("История · заголовок", "Последние записанные раунды Lucky Jet", 400),
     "history_empty": ("История · нет данных", "В истории пока нет завершённых раундов.", 400),
     "welcome_title": ("Приветствие", "🚀 Добро пожаловать в РАКЕТКА50!", 300),
-    "welcome_info": ("Приветствие · описание", "Здесь можно посмотреть историю раундов Aviator и Lucky Jet и сравнить коэффициенты. Результат следующего раунда заранее неизвестен.", 400),
+    "welcome_info": ("Приветствие · описание", "Проходимость наших сигналов для Aviator и Lucky Jet составляет более 80%, а доступ к ним ты можешь получить прямо сейчас БЕСПЛАТНО 👇", 400),
     "welcome_registration": ("Приветствие · регистрация",
-        "1️⃣ Зарегистрируйся в 1win по своей ссылке и введи промокод RAKETKA50.\n2️⃣ Вернись в чат и нажми «✅ Я зарегистрировался». Я напишу, когда придёт подтверждение.\n\nДля доступа к сигналам нужно пополнить счёт на общую сумму 20 $. 18+", 300),
+        "1️⃣ Начни с регистрации в казино 1win. Введи промокод RAKETKA50 и получи ULTRA-бонус 🎁", 300),
     "registered_title": ("Регистрация · заголовок статуса", "✅ Регистрация подтверждена!", 250),
     "registered_info": ("Регистрация · информация", "Твой игровой аккаунт связан с ботом.", 300),
     "deposit_title": ("Пополнение · заголовок статуса", "💳 Для доступа учтено:", 100),
@@ -45,6 +45,7 @@ BOT_COPY = {
     "access_button": ("Доступ · кнопка приложения", "🚀 Открыть сигналы", 64),
     "partner_register": ("Регистрация · кнопка", "🚀 Зарегистрироваться", 64),
     "partner_account": ("Аккаунт · кнопка", "💳 Открыть мой аккаунт", 64),
+    "recover_ready": ("Смена аккаунта · новая ссылка", "Новая ссылка готова. Зарегистрируйся по кнопке ниже. Промокод RAKETKA50", 300),
     "recover_lost": ("Смена аккаунта · кнопка", "Потерял аккаунт", 64),
     "recover_new": ("Смена аккаунта · новый аккаунт", "↩ Зарегистрировать новый аккаунт", 64),
     "recover_keep": ("Смена аккаунта · оставить текущий", "Оставить текущий аккаунт", 64),
@@ -396,18 +397,30 @@ def access_progress(conn, uid):
     return registered, deposits, paid
 
 
-REGISTRATION_HINT = (
-    "1️⃣ Зарегистрируйся в 1win по своей ссылке и введи промокод RAKETKA50.\n2️⃣ Вернись в чат и нажми «✅ Я зарегистрировался». Я напишу, когда придёт подтверждение.\n\nДля доступа к сигналам нужно пополнить счёт на общую сумму 20 $. 18+"
-)
+REGISTRATION_HINT = "Начни с регистрации по кнопке выше. При успешной регистрации аккаунт подвяжется автоматически ✅"
+OLD_MINI_HINT = "1️⃣ Зарегистрируйся в 1win по своей ссылке и введи промокод RAKETKA50.\n2️⃣ Вернись в чат и нажми «✅ Я зарегистрировался». Я напишу, когда придёт подтверждение.\n\nДля доступа к сигналам нужно пополнить счёт на общую сумму 20 $. 18+"
+
+
+def mini_hint(text):
+    # Older installations may have saved the original Telegram copy in the Mini App editor.
+    if text.split() == OLD_MINI_HINT.split():
+        return REGISTRATION_HINT
+    return text
+
+
 REGISTRATION_FIELDS = {
     game: f"ru.mini_{game}.registration.hint" for game in ("luckyjet", "aviator")
 }
 
 
-def stage_text(registered, total, paid, game="luckyjet", *, registration_hint=REGISTRATION_HINT):
+def stage_text(registered, total, paid, game="luckyjet", *, registration_hint=None):
     if not registered:
+        if registration_hint is None:
+            return "\n\n".join(BOT_COPY[key][1] for key in
+                                 ("welcome_title", "welcome_info", "welcome_registration"))
         name = "Aviator" if game == "aviator" else "Lucky Jet"
-        return f"🚀 Добро пожаловать в РАКЕТКА50!\n\nЗдесь можно посмотреть историю раундов Aviator и Lucky Jet и сравнить коэффициенты. Результат следующего раунда заранее неизвестен.\n\n{registration_hint}"
+        return (f"🚀 Добро пожаловать в РАКЕТКА50!\n\nУ каждого раунда {name} своя история. "
+                f"Внутри — лента коэффициентов, статистика и сигнал на следующий раунд.\n\n{registration_hint}")
     if not paid:
         return "✅ Регистрация подтверждена!\n\nТвой игровой аккаунт связан с ботом. Следующий шаг — пополнение. Открой свой аккаунт по кнопке ниже. Я сообщу, когда платёж будет учтён."
     if total < 20:
@@ -426,8 +439,9 @@ def stage(uid, game="luckyjet"):
                 row = conn.execute("SELECT value FROM site_text_override WHERE key=?",
                                    (REGISTRATION_FIELDS[game],)).fetchone()
                 if row and row[0].strip():
-                    hint = row[0]
+                    hint = mini_hint(row[0])
     return {"registered": registered,
+            "art": "welcome" if not registered else ("deposit" if paid else "registration"),
             "text": stage_text(registered, total, paid, game, registration_hint=hint)}
 
 
