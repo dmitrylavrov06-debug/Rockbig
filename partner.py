@@ -38,6 +38,9 @@ BOT_COPY = {
     "history_empty": ("История · нет данных", "В истории пока нет завершённых раундов.", 400),
     "welcome_title": ("Приветствие", "🚀 Добро пожаловать в GOLDEN KEF!", 300),
     "welcome_info": ("Приветствие · описание", "У каждого раунда Lucky Jet своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.", 400),
+    "welcome_registration": ("Приветствие · регистрация",
+        "Начни с регистрации по своей ссылке. "
+        "Когда партнёр подтвердит аккаунт, ты получишь сообщение в Telegram.", 300),
     "registered_title": ("Регистрация · заголовок статуса", "✅ Регистрация подтверждена!", 250),
     "registered_info": ("Регистрация · информация", "Твой игровой аккаунт связан с ботом.", 300),
     "deposit_title": ("Пополнение · заголовок статуса", "💳 Для доступа учтено:", 100),
@@ -191,7 +194,7 @@ def bot_menu_matches(key,value):
 def render_bot_stage_copy(text):
     # Called only after stage selection; original queued notices and action IDs
     # stay unchanged. Payment amounts and risk warnings remain in the source.
-    keys=("welcome_title","welcome_info","registered_title","registered_info",
+    keys=("welcome_title","welcome_info","welcome_registration","registered_title","registered_info",
           "deposit_title","deposit_complete","access_title")
     replacements={BOT_COPY[k][1]:bot_text(k) for k in keys}
     pattern=re.compile("|".join(re.escape(v) for v in sorted(replacements,key=len,reverse=True)))
@@ -403,10 +406,19 @@ def access_progress(conn, uid):
     return registered, deposits, paid
 
 
-def stage_text(registered, total, paid, game="luckyjet"):
+REGISTRATION_HINT = (
+    "Начни с регистрации по своей ссылке. "
+    "Когда партнёр подтвердит аккаунт, ты получишь сообщение в Telegram."
+)
+REGISTRATION_FIELDS = {
+    game: f"ru.mini_{game}.registration.hint" for game in ("luckyjet", "aviator")
+}
+
+
+def stage_text(registered, total, paid, game="luckyjet", *, registration_hint=REGISTRATION_HINT):
     if not registered:
         name = "Aviator" if game == "aviator" else "Lucky Jet"
-        return f"🚀 Добро пожаловать в GOLDEN KEF!\n\nУ каждого раунда {name} своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.\n\nНачни с регистрации по своей ссылке. Когда партнёр подтвердит аккаунт, ты получишь сообщение в Telegram."
+        return f"🚀 Добро пожаловать в GOLDEN KEF!\n\nУ каждого раунда {name} своя история. Внутри — лента коэффициентов, статистика и сигнал модели на следующий раунд.\n\n{registration_hint}"
     if not paid:
         return "✅ Регистрация подтверждена!\n\nТвой игровой аккаунт связан с ботом. Следующий шаг — пополнение. Открой свой аккаунт по кнопке ниже. Я сообщу, когда платёж будет учтён."
     if total < 20:
@@ -418,7 +430,16 @@ def stage_text(registered, total, paid, game="luckyjet"):
 def stage(uid, game="luckyjet"):
     with closing(sqlite3.connect(DB)) as conn:
         registered, total, paid = access_progress(conn, uid)
-    return {"registered": registered, "text": stage_text(registered, total, paid, game)}
+        hint = REGISTRATION_HINT
+        if not registered and game in REGISTRATION_FIELDS:
+            # Older installations may not have opened the editor yet.
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_text_override'").fetchone():
+                row = conn.execute("SELECT value FROM site_text_override WHERE key=?",
+                                   (REGISTRATION_FIELDS[game],)).fetchone()
+                if row and row[0].strip():
+                    hint = row[0]
+    return {"registered": registered,
+            "text": stage_text(registered, total, paid, game, registration_hint=hint)}
 
 
 def invitation(uid, *, include_click=False):

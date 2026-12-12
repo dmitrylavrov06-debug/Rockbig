@@ -716,6 +716,9 @@ def site_text_catalog():
         mini=mini_copy_catalog(Path('/opt/luckyjet/index.html').read_text(encoding='utf-8'))
     except (OSError,ValueError):
         pass
+    for key in partner.REGISTRATION_FIELDS.values():
+        mini[key] = {"default": partner.REGISTRATION_HINT, "locale": "ru",
+                     "label": "Регистрация · текст под кнопкой"}
     try:
         items=json.loads(Path('/var/www/goldenkef/.site-text-catalog.json').read_text(encoding='utf-8'))
         if not isinstance(items,dict) or not items:
