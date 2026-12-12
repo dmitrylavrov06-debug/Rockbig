@@ -91,7 +91,7 @@ class CheckRegistration(unittest.IsolatedAsyncioTestCase):
         partner.conversion(click, "registration")
         token = partner.request_registration_reset(73, click)
         await self.api.recover_account(self.callback("recover:yes:" + token))
-        self.assertEqual(self.msg.edit_media.await_args.args[0].caption,"Новая ссылка готова. Зарегистрируйся по кнопке ниже. Промокод RAKETKA50")
+        self.assertEqual(self.msg.edit_media.await_args.args[0].caption,"Новая ссылка готова. Зарегистрируйся по кнопке ниже. Промокод BIGROCKET")
         rows = self.msg.edit_media.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertIn("устарела", await self.check(data))
         self.assertIn("Ждём", await self.check(rows[1][0].callback_data))
@@ -123,7 +123,7 @@ class CheckRegistration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(caption, "🚀 Добро пожаловать в РАКЕТКА50!\n\n"
                          "Проходимость наших сигналов для Aviator и Lucky Jet составляет более 80%, "
                          "а доступ к ним ты можешь получить прямо сейчас БЕСПЛАТНО 👇\n\n"
-                         "1️⃣ Начни с регистрации в казино 1win. Введи промокод RAKETKA50 и получи ULTRA-бонус 🎁")
+                         "1️⃣ Начни с регистрации в казино 1win. Введи промокод BIGROCKET и получи ULTRA-бонус 🎁")
         self.assertNotIn("Вернись в чат", caption)
         for game,key in partner.REGISTRATION_FIELDS.items():
             for value in [None, partner.OLD_MINI_HINT, "Мой текст"]:
@@ -143,3 +143,17 @@ class CheckRegistration(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(partner.conversion(click,'first_deposit','5','USD'))
         self.assertEqual(partner.stage(73)['art'],'deposit')
         self.assertFalse(partner.has_access(73))
+
+    async def test_saved_promos(self):
+        with sqlite3.connect(partner.DB) as db:
+            db.executemany("INSERT INTO site_text_override VALUES (?,?)", [
+                ("ru.bot.welcome_registration", "Введи промокод «RAKETKA50» 🎁"),
+                ("ru.bot.recover_ready", "Промокод: RAKETKA50"),
+                (partner.REGISTRATION_FIELDS["aviator"], "Промокод RAKETKA50"),
+            ])
+        await self.invite()
+        caption = self.msg.answer_photo.await_args.kwargs["caption"]
+        self.assertIn("Введи промокод «BIGROCKET» 🎁", caption)
+        self.assertEqual(partner.bot_text("recover_ready"), "Промокод: BIGROCKET")
+        self.assertIn("Промокод BIGROCKET", partner.stage(73,"aviator")["text"])
+        self.assertEqual(partner.promo_copy("РАКЕТКА50 @RAKETKA50 /raketka50/"), "РАКЕТКА50 @RAKETKA50 /raketka50/")

@@ -66,7 +66,7 @@ def home():
     try:
         with closing(sqlite3.connect(DB,timeout=2)) as c:
             if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_text_override'").fetchone():
-                overrides={k:v for k,v in c.execute("SELECT key,value FROM site_text_override WHERE key LIKE 'ru.mini_%'") if k in fields}
+                overrides={k:partner.promo_copy(v) for k,v in c.execute("SELECT key,value FROM site_text_override WHERE key LIKE 'ru.mini_%'") if k in fields}
     except sqlite3.Error:
         pass
     return HTMLResponse(inject_mini_copy(doc,overrides),headers={"Cache-Control":"no-store"})
@@ -688,7 +688,7 @@ def admin_site_texts(x_telegram:str=Header('')):
     with closing(sqlite3.connect(DB,timeout=10)) as c,c:
         site_text_schema(c)
         revision=c.execute("SELECT revision FROM site_text_revision WHERE id=1").fetchone()[0]
-        saved=dict(c.execute("SELECT key,value FROM site_text_override"))
+        saved={k:partner.promo_copy(v) for k,v in c.execute("SELECT key,value FROM site_text_override")}
         for key in partner.REGISTRATION_FIELDS.values():
             if key in saved:
                 saved[key] = partner.mini_hint(saved[key])

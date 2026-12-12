@@ -10,6 +10,15 @@ from contextlib import closing
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 DB = "/var/lib/raketka50/data.db"
+PROMO_CODE = "BIGROCKET"
+
+
+def promo_copy(text):
+    # Read old overrides without rewriting the admin's text, URLs or brand names.
+    return re.sub(r'(?i)(\bпромо[ -]?код(?:ом|а|у)?\b[\s:—–\-«"“]*)(?:RAKETKA50|GOLDENKEF)\b',
+                  lambda match: match[1] + PROMO_CODE, text)
+
+
 # Shared admin-managed Telegram copy. Existing DB and deployment paths are reused.
 # Keys are stable; never use editable strings as callback IDs or command names.
 BOT_COPY = {
@@ -35,7 +44,7 @@ BOT_COPY = {
     "welcome_title": ("Приветствие", "🚀 Добро пожаловать в РАКЕТКА50!", 300),
     "welcome_info": ("Приветствие · описание", "Проходимость наших сигналов для Aviator и Lucky Jet составляет более 80%, а доступ к ним ты можешь получить прямо сейчас БЕСПЛАТНО 👇", 400),
     "welcome_registration": ("Приветствие · регистрация",
-        "1️⃣ Начни с регистрации в казино 1win. Введи промокод RAKETKA50 и получи ULTRA-бонус 🎁", 300),
+        f"1️⃣ Начни с регистрации в казино 1win. Введи промокод {PROMO_CODE} и получи ULTRA-бонус 🎁", 300),
     "registered_title": ("Регистрация · заголовок статуса", "✅ Регистрация подтверждена!", 250),
     "registered_info": ("Регистрация · информация", "Твой игровой аккаунт связан с ботом.", 300),
     "deposit_title": ("Пополнение · заголовок статуса", "💳 Для доступа учтено:", 100),
@@ -45,7 +54,7 @@ BOT_COPY = {
     "access_button": ("Доступ · кнопка приложения", "🚀 Открыть сигналы", 64),
     "partner_register": ("Регистрация · кнопка", "🚀 Зарегистрироваться", 64),
     "partner_account": ("Аккаунт · кнопка", "💳 Открыть мой аккаунт", 64),
-    "recover_ready": ("Смена аккаунта · новая ссылка", "Новая ссылка готова. Зарегистрируйся по кнопке ниже. Промокод RAKETKA50", 300),
+    "recover_ready": ("Смена аккаунта · новая ссылка", f"Новая ссылка готова. Зарегистрируйся по кнопке ниже. Промокод {PROMO_CODE}", 300),
     "recover_lost": ("Смена аккаунта · кнопка", "Потерял аккаунт", 64),
     "recover_new": ("Смена аккаунта · новый аккаунт", "↩ Зарегистрировать новый аккаунт", 64),
     "recover_keep": ("Смена аккаунта · оставить текущий", "Оставить текущий аккаунт", 64),
@@ -182,7 +191,7 @@ def bot_text(key, **values):
             row=c.execute("SELECT value FROM site_text_override WHERE key=?",("ru.bot."+key,)).fetchone()
         if row:
             validate_bot_text(key,row[0])
-            value=row[0]
+            value=promo_copy(row[0])
     except (sqlite3.Error,OSError,ValueError):
         pass
     return value.format(**values)
@@ -403,9 +412,9 @@ OLD_MINI_HINT = "1️⃣ Зарегистрируйся в 1win по своей 
 
 def mini_hint(text):
     # Older installations may have saved the original Telegram copy in the Mini App editor.
-    if text.split() == OLD_MINI_HINT.split():
+    if promo_copy(text).split() == promo_copy(OLD_MINI_HINT).split():
         return REGISTRATION_HINT
-    return text
+    return promo_copy(text)
 
 
 REGISTRATION_FIELDS = {

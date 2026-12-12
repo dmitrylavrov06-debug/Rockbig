@@ -22,6 +22,12 @@ BASE = {
     'partner.py': 'a9f50240d85dc775c1750d1cff9ada98dfacfa14d636960a25e11764d65d9580',
     'index.html': 'aa550fab74d819dbaca7f8e59b442803290ef2bcdc1610ef05d5fa66d044060e',
 }
+# Also accept the previous release with the six Mini App covers.
+PREVIOUS = {
+    'partner.py': '90412172cd5f976805e306818b12ddebe16147deba7830daf938cd65d49737d4',
+    'bootstrap.py': 'b8047c6b838b66d401c3e9209f7ad7b83aaa6e63419f5771ce00e621bd438ffe',
+    'main.py': 'cab0d3aec5dc878d0b2a31430018dcd9fe4cd4fa58d25ee69ad3841af3c91d48',
+}
 ART = ['assets/stages/'+name+'.webp' for name in
        ('welcome', 'registration', 'deposit', 'access', 'account', 'aviator')]
 
@@ -87,7 +93,7 @@ def update():
         if dst.is_file() and src.read_bytes()==dst.read_bytes():
             continue
         if name in BASE:
-            if not dst.is_file() or hashlib.sha256(dst.read_bytes()).hexdigest()!=BASE[name]:
+            if not dst.is_file() or hashlib.sha256(dst.read_bytes()).hexdigest() not in (BASE[name], PREVIOUS.get(name)):
                 raise RuntimeError('Файл отличается от первой версии, обновление отменено: '+str(dst))
         elif dst.exists():
             raise RuntimeError('Уже есть другая картинка: '+str(dst))

@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
  print('Telegram auth, support, admin OK')
  partner.visit(21,start_tag='')
  text,label,url,k=partner.invitation(21,include_click=True)
- assert 'RAKETKA50' in text and 'РАКЕТКА50' in text
+ assert 'BIGROCKET' in text and 'РАКЕТКА50' in text
  assert 'Ждём' in partner.registration_status_text(21,k)
  for event in ('registration','first_deposit'):
   path='/api/partner/postback/'+event

@@ -38,7 +38,7 @@ def initialize(info):
         partner.configure(info['link'])
     for key,(_,value,_) in partner.BOT_COPY.items():
         partner.validate_bot_text(key,value)
-    if 'RAKETKA50' not in partner.render_bot_stage_copy(partner.stage_text(False,0,False)):
+    if partner.PROMO_CODE not in partner.render_bot_stage_copy(partner.stage_text(False,0,False)):
         raise ValueError("Ошибка приветствия")
 
 

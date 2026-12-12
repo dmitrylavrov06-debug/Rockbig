@@ -95,6 +95,7 @@ def api(token,method):
         raise RuntimeError("Не удалось проверить "+method+". Проверьте новый токен и соединение с Telegram.") from None
 
 def source_texts():
+    from partner import promo_copy
     old=Path('/opt/luckyjet/data.db')
     if not old.is_file(): return {}
     with closing(sqlite3.connect(old.as_uri()+'?mode=ro',uri=True,timeout=3)) as c:
@@ -103,7 +104,7 @@ def source_texts():
         for k,v in c.execute("SELECT key,value FROM site_text_override WHERE key GLOB 'ru.bot.*'"):
             if re.search(r'(?i)https?://|@\w+|t\.me/',v): continue
             v=re.sub(r'(?i)GOLDEN\s+KEF','РАКЕТКА50',v)
-            texts[k]=re.sub(r'(?i)GOLDENKEF','RAKETKA50',v)
+            texts[k]=re.sub(r'(?i)GOLDENKEF','RAKETKA50',promo_copy(v))
         return texts
 
 def as_app(cmd, **kwargs):
