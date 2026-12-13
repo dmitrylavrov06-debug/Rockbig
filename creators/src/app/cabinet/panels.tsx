@@ -1,5 +1,6 @@
 'use client'
 import {useState} from 'react'
+import {telegramName,profileAddress} from './registration'
 import {LockKeyhole,MessageCircle,ShieldCheck,UserRound,TriangleAlert} from 'lucide-react'
 import {countries,availableCountries,localizedCountries,programStatus} from '../countries'
 import {date,icon,regionLabel,type Data,type Lang,type Send} from './data'
@@ -11,32 +12,54 @@ export function Country({value,set,en,choices=countries}:{value:string,set:(v:st
 }
 export function Profile({d,en,t,send}:Props){
  const me=d.me,pr=d.settings
+ const [issue,setIssue]=useState({name:'',message:''})
+ const report=(name:string)=>issue.name===name?<small className="hint" role="alert">{issue.message}</small>:null
  const [country,setCountry]=useState(pr?.country||''),[avatar,setAvatar]=useState(pr?.avatar||'0')
  const choices=availableCountries(d.rules)
  const status=programStatus(country,d.rules)
  return <div className="sheet"><h3><UserRound/>{me?t('Мой профиль','My profile'):t('Регистрация автора','Creator registration')}</h3>
  {!me&&<p>{t('После регистрации откроются материалы и редактор.','Register for immediate access to materials and the editor.')}</p>}
- <form onSubmit={e=>{
+ {d.owner&&!me&&<p>{t('Этот профиль будет привязан к admin. Для отдельного аккаунта сотрудника открой «Управление» → «Авторы» → «Создать код».','This profile belongs to admin. For a separate creator account, go to Manage → Authors → Create code.')}</p>}
+ <form noValidate onInput={()=>setIssue({name:'',message:''})} onSubmit={e=>{
   e.preventDefault()
-  const f=new FormData(e.currentTarget)
+  const form=e.currentTarget, f=new FormData(form)
+  const invalid=(name:string,message:string)=>{
+   setIssue({name,message})
+   const control=form.elements.namedItem(name) as HTMLElement
+   control?.focus({preventScroll:true})
+   control?.scrollIntoView({block:'center',behavior:'instant'})
+  }
+  const username=telegramName(String(f.get('username')||''))
+  if(!username)return invalid('username',t('Введи ник Telegram, например @username или t.me/username. От 5 до 32 знаков, первая буква латинская.','Enter a Telegram handle such as @username or t.me/username. Use 5–32 characters starting with a letter.'))
+  f.set('username',username)
+  if(!choices.includes(country))return invalid('country',t('Выбери страну из списка.','Choose your country from the list.'))
+  const links=new Set<string>()
   for(const key of ['channel','extra','third']){
    const value=String(f.get(key)||'').trim()
-   if(value)f.set(key,/^https?:\/\//i.test(value)?value.replace(/^http:/i,'https:'):'https://'+value)
+   if(!value&&key!=='channel'){f.delete(key);continue}
+   const link=profileAddress(value)
+   if(!link)return invalid(key,/tiktok\.com/i.test(value)?t('Укажи ссылку вида tiktok.com/@username. Замени username на свой ник. Короткие ссылки не подходят.','Use tiktok.com/@username with your own TikTok handle instead of a short link.'):t('Нужна ссылка на профиль, например instagram.com/username, youtube.com/@username или tiktok.com/@username.','Use a profile link such as instagram.com/username, youtube.com/@username or tiktok.com/@username.'))
+   if(links.has(link))return invalid(key,t('Эта ссылка уже указана.','You already entered this link.'))
+   links.add(link)
+   f.set(key,link)
   }
-  send({...Object.fromEntries(f),action:me?'profile':'apply',avatar,consent:f.has('consent')})
+  if(!f.has('consent'))return invalid('consent',t('Для регистрации подтверди согласие на обработку данных.','Confirm your consent to data processing to continue.'))
+  setIssue({name:'',message:''})
+  send({...Object.fromEntries(f),action:me?'profile':'apply',avatar,consent:true})
  }}>
  <div className="avatars">{icon.map((emoji,i)=><button key={i} aria-label={t('Аватар ','Avatar ')+(i+1)} type="button" aria-pressed={+avatar===i} onClick={()=>setAvatar(String(i))}>{emoji}</button>)}</div>
  <div className="fields"><label>{t('Никнейм','Display name')}<input name="nickname" maxLength={32} defaultValue={pr?.nickname||me?.username.slice(1)} placeholder="Creator"/></label>
- <label>Telegram<input name="username" defaultValue={me?.username} placeholder="@username" required pattern="@?[A-Za-z][A-Za-z0-9_]{4,31}" title={t('От 5 до 32 латинских букв, цифр и знаков подчёркивания','5–32 letters, numbers and underscores')}/></label></div>
- <label>{t('Страна проживания','Country of residence')}<Country choices={choices} value={choices.includes(country)?country:''} set={setCountry} en={en}/></label>
+ <label>Telegram<input name="username" autoCapitalize="none" spellCheck={false} defaultValue={me?.username} placeholder="@username" required/><small>@username {t('или','or')} t.me/username</small>{report('username')}</label></div>
+ <label>{t('Страна проживания','Country of residence')}<Country choices={choices} value={choices.includes(country)?country:''} set={setCountry} en={en}/>{report('country')}</label>
  {country&&<div className="hint"><TriangleAlert size={18}/>{regionLabel(status,t)}</div>}
- <label>{me?t('Основной профиль','Primary profile'):t('Ссылка на профиль','Profile link')}<input name="channel" inputMode="url" autoCapitalize="none" spellCheck={false} defaultValue={me?.channel} placeholder="https://www.tiktok.com/@username" required maxLength={512}/><small>{t('Достаточно одной ссылки на TikTok, YouTube или Instagram.','One TikTok, YouTube or Instagram profile link is enough.')}</small></label>
+ <label>{me?t('Основной профиль','Primary profile'):t('Ссылка на профиль','Profile link')}<input name="channel" inputMode="url" autoCapitalize="none" spellCheck={false} defaultValue={me?.channel} placeholder="https://www.tiktok.com/@username" required maxLength={512}/><small>{t('Достаточно одной ссылки на TikTok, YouTube или Instagram.','One TikTok, YouTube or Instagram profile link is enough.')}</small>{report('channel')}</label>
  {me&&<>
- <label>{t('Второй профиль (необязательно)','Second profile (optional)')}<input inputMode="url" autoCapitalize="none" spellCheck={false} name="extra" defaultValue={pr?.extra} placeholder="https://www.youtube.com/@username" maxLength={512}/></label>
- <label>{t('Третий профиль (необязательно)','Third profile (optional)')}<input inputMode="url" autoCapitalize="none" spellCheck={false} name="third" defaultValue={pr?.third} placeholder="https://www.instagram.com/username/" maxLength={512}/></label>
+ <label>{t('Второй профиль (необязательно)','Second profile (optional)')}<input inputMode="url" autoCapitalize="none" spellCheck={false} name="extra" defaultValue={pr?.extra} placeholder="https://www.youtube.com/@username" maxLength={512}/>{report('extra')}</label>
+ <label>{t('Третий профиль (необязательно)','Third profile (optional)')}<input inputMode="url" autoCapitalize="none" spellCheck={false} name="third" defaultValue={pr?.third} placeholder="https://www.instagram.com/username/" maxLength={512}/>{report('third')}</label>
  </>}
  <label className="check"><input type="checkbox" name="consent" required/>{t('Я согласен на обработку данных профиля и связь в Telegram.','I consent to profile data processing and contact via Telegram.')}</label>
- <button className="primary" disabled={!choices.includes(country)}>{me?t('Сохранить профиль','Save profile'):t('Зарегистрироваться','Register')}</button>
+ {report('consent')}
+ <button className="primary" type="submit">{me?t('Сохранить профиль','Save profile'):t('Зарегистрироваться','Register')}</button>
  </form></div>
 }
 export function Social({d,t,send}:Props){

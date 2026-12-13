@@ -34,9 +34,14 @@ export default function Studio(){
    const json=await res.json() as Data&{error?:string,redirect?:string,sync?:{failed:boolean,updated:number}}
    if(sequence.current!==n)return false
    if(json.login){setData(json);return false}
-   if(!res.ok){if(!silent)warn(labels[json.error||'']||(!en&&json.error&&/[а-я]/.test(json.error)?json.error:t('Проверь данные и повтори попытку.','Check your entries and try again.')));return false}
+   if(!res.ok){if(!silent)warn((res.status===429?t('Слишком много запросов. Повтори через минуту.','Too many requests. Try again in a minute.'):res.status>=500?t('Сервер не сохранил данные. Повтори позже или сообщи администратору.','Server error. Try again or contact the administrator.'):'')||labels[json.error||'']||(!en&&json.error&&/[а-я]/.test(json.error)?json.error:t('Проверь данные и повтори попытку.','Check your entries and try again.')));return false}
    if(body?.action==='connect'){if(json.redirect?.startsWith('https://www.tiktok.com/'))location.assign(json.redirect);else warn(t('Подключение недоступно','Connection unavailable'));return false}
    setData(json)
+   if(body?.action==='apply'){
+    history.replaceState(null,'','/cabinet#home')
+    select('home')
+    window.scrollTo({top:0,behavior:'instant'})
+   }
    if(!silent&&body){
     if(json.sync)notify(json.sync.failed?t('Не все счётчики доступны. Можно указать просмотры вручную.','Some counts could not be refreshed. Enter views manually.'):t('Обновлено роликов · ','Videos refreshed · ')+json.sync.updated)
     else notify(body.action==='apply'?t('Профиль создан. Редактор доступен.','Profile created. Your editor is ready.'):body.action==='withdraw'?t('Заявка на вывод создана.','Withdrawal requested.'):body.action==='message'?t('Сообщение отправлено.','Message sent.'):t('Сохранено','Saved'))
@@ -45,11 +50,14 @@ export default function Studio(){
   }catch{if(!silent)warn(t('Ошибка соединения. Попробуй обновить данные.','Could not connect. Please refresh.'));return false}
   finally{if(!silent){lock.current=false;wait(false)}}
  }
+ useEffect(()=>{
+  if(error)document.querySelector<HTMLElement>('.deskBody > [role=alert]')?.scrollIntoView({block:'center',behavior:'instant'})
+ },[error])
  const titles:Record<string,string>={home:t('Главная','Home'),videos:t('Мои видео','Videos'),editor:t('Монтаж','Editor'),wallet:t('Кошелёк','Wallet'),profile:t('Профиль','Profile'),help:t('Поддержка','Support'),alerts:t('Уведомления','Notifications'),admin:t('Управление','Manage')}
  const me=data?.me
  function go(id:string){location.hash=id;select(id);notify('');warn('');window.scrollTo(0,0)}
  useEffect(()=>{
-  function nav(){const key=location.hash.slice(1);select(Object.hasOwn(titles,key)?key:'');window.scrollTo(0,0)}
+  function nav(){const key=location.hash.slice(1);select(key==='join'||Object.hasOwn(titles,key)?key:'');window.scrollTo(0,0)}
   nav();window.addEventListener('hashchange',nav)
   send()
   const timer=setInterval(()=>{if(!document.hidden)send(undefined,true)},60000)
@@ -80,7 +88,7 @@ export default function Studio(){
  const unread=alerts.filter(a=>a.at>seen).length
  const allowed=me?.status==='approved',admin=!!data?.owner
  // An owner can manage creators without ever creating a creator profile.
- const requested=page||(admin?'admin':'home')
+ const requested=page==='join'?(allowed?'home':'profile'):page||(admin?'admin':'home')
  const tab=admin&&!allowed?(requested==='profile'?'profile':'admin'):requested==='admin'&&!admin?'home':requested
  const active=allowed||admin&&tab==='admin'
  const settings=data?.settings

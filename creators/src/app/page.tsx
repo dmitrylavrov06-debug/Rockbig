@@ -71,12 +71,12 @@ export default function Home(){
  const {en,t,toggle}=useLang()
  const [mode,setMode]=useState<Mode|null>(null),[menu,setMenu]=useState(false)
  const dialog=useRef<HTMLDialogElement>(null),player=useRef<HTMLVideoElement>(null)
- function open(next:Mode){if(next!=='video'){location.href='/cabinet'+(next==='admin'?'#admin':'');return}setMenu(false);setMode(next);dialog.current?.showModal()}
+ function open(next:Mode){if(next!=='video'){location.href='/cabinet'+(next==='admin'?'#admin':next==='join'?'#join':'');return}setMenu(false);setMode(next);dialog.current?.showModal()}
  function close(){
  if(dialog.current?.querySelector('[data-rendering]')&&!confirm('Остановить монтаж и закрыть кабинет?'))return
  dialog.current?.close();setMode(null)
  }
- useEffect(()=>{const hash=location.hash.slice(1);if(['join','profile','admin'].includes(hash)){location.replace('/cabinet'+(hash==='admin'?'#admin':''))}},[])
+ useEffect(()=>{const hash=location.hash.slice(1);if(['join','profile','admin'].includes(hash)){location.replace('/cabinet'+(hash==='admin'?'#admin':hash==='join'?'#join':''))}},[])
  function jump(time:number){if(player.current){player.current.currentTime=time;player.current.play().catch(()=>{})}}
  return <div id="top">
  <header><div className="wrap topbar"><Logo/>
