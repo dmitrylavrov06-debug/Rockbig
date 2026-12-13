@@ -16,15 +16,25 @@ export function Profile({d,en,t,send}:Props){
  const status=programStatus(country,d.rules)
  return <div className="sheet"><h3><UserRound/>{me?t('Мой профиль','My profile'):t('Регистрация автора','Creator registration')}</h3>
  {!me&&<p>{t('После регистрации откроются материалы и редактор.','Register for immediate access to materials and the editor.')}</p>}
- <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);send({...Object.fromEntries(f),action:me?'profile':'apply',avatar,consent:f.has('consent')})}}>
+ <form onSubmit={e=>{
+  e.preventDefault()
+  const f=new FormData(e.currentTarget)
+  for(const key of ['channel','extra','third']){
+   const value=String(f.get(key)||'').trim()
+   if(value)f.set(key,/^https?:\/\//i.test(value)?value.replace(/^http:/i,'https:'):'https://'+value)
+  }
+  send({...Object.fromEntries(f),action:me?'profile':'apply',avatar,consent:f.has('consent')})
+ }}>
  <div className="avatars">{icon.map((emoji,i)=><button key={i} aria-label={t('Аватар ','Avatar ')+(i+1)} type="button" aria-pressed={+avatar===i} onClick={()=>setAvatar(String(i))}>{emoji}</button>)}</div>
  <div className="fields"><label>{t('Никнейм','Display name')}<input name="nickname" maxLength={32} defaultValue={pr?.nickname||me?.username.slice(1)} placeholder="Creator"/></label>
  <label>Telegram<input name="username" defaultValue={me?.username} placeholder="@username" required pattern="@?[A-Za-z][A-Za-z0-9_]{4,31}" title={t('От 5 до 32 латинских букв, цифр и знаков подчёркивания','5–32 letters, numbers and underscores')}/></label></div>
  <label>{t('Страна проживания','Country of residence')}<Country choices={choices} value={choices.includes(country)?country:''} set={setCountry} en={en}/></label>
  {country&&<div className="hint"><TriangleAlert size={18}/>{regionLabel(status,t)}</div>}
- <label>{t('Ссылка на профиль TikTok, YouTube или Instagram','TikTok, YouTube or Instagram profile link')}<input name="channel" type="url" defaultValue={me?.channel} placeholder="https://www.tiktok.com/@username" required maxLength={512}/></label>
- <label>{t('Второй профиль (необязательно)','Second profile (optional)')}<input type="url" name="extra" defaultValue={pr?.extra} placeholder="https://www.youtube.com/@username" maxLength={512}/></label>
- <label>{t('Третий профиль (необязательно)','Third profile (optional)')}<input type="url" name="third" defaultValue={pr?.third} placeholder="https://www.instagram.com/username/" maxLength={512}/></label>
+ <label>{me?t('Основной профиль','Primary profile'):t('Ссылка на профиль','Profile link')}<input name="channel" inputMode="url" autoCapitalize="none" spellCheck={false} defaultValue={me?.channel} placeholder="https://www.tiktok.com/@username" required maxLength={512}/><small>{t('Достаточно одной ссылки на TikTok, YouTube или Instagram.','One TikTok, YouTube or Instagram profile link is enough.')}</small></label>
+ {me&&<>
+ <label>{t('Второй профиль (необязательно)','Second profile (optional)')}<input inputMode="url" autoCapitalize="none" spellCheck={false} name="extra" defaultValue={pr?.extra} placeholder="https://www.youtube.com/@username" maxLength={512}/></label>
+ <label>{t('Третий профиль (необязательно)','Third profile (optional)')}<input inputMode="url" autoCapitalize="none" spellCheck={false} name="third" defaultValue={pr?.third} placeholder="https://www.instagram.com/username/" maxLength={512}/></label>
+ </>}
  <label className="check"><input type="checkbox" name="consent" required/>{t('Я согласен на обработку данных профиля и связь в Telegram.','I consent to profile data processing and contact via Telegram.')}</label>
  <button className="primary" disabled={!choices.includes(country)}>{me?t('Сохранить профиль','Save profile'):t('Зарегистрироваться','Register')}</button>
  </form></div>

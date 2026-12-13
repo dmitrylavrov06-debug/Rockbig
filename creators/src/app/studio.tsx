@@ -14,12 +14,12 @@ import Chart from './cabinet/chart'
 import './cabinet/dashboard.css'
 export default function Studio(){
  const {t,en,toggle}=useLang()
- const [page,select]=useState('home'),[data,setData]=useState<Data>(),[busy,wait]=useState(false),[notice,notify]=useState(''),[error,warn]=useState('')
+ const [page,select]=useState(''),[data,setData]=useState<Data>(),[busy,wait]=useState(false),[notice,notify]=useState(''),[error,warn]=useState('')
  const lock=useRef(false),sequence=useRef(0)
  const labels:Record<string,string>={
  pin:t('Неверный PIN.','Incorrect PIN.'),locked:t('Слишком много попыток. Повтори через 15 минут.','Too many attempts. Try again in 15 minutes.'),
  wallet:t('Проверь адрес USDT в сети TRON.','Check your TRON address.'),setup:t('Сначала сохрани кошелёк и PIN.','Save your wallet and PIN first.'),
- channel:t('Проверь ссылки на профили TikTok, YouTube или Instagram. Ссылки должны быть разными.','Use valid, distinct TikTok, YouTube or Instagram profile links.'),
+ channel:!data?.me?t('Вставь одну ссылку на профиль TikTok, YouTube или Instagram. Ссылка на видео не подходит.','Paste one TikTok, YouTube or Instagram profile link. Video links are not accepted.'):t('Проверь ссылки на профили. Ссылки должны быть разными.','Check your profile links. Each link must be unique.'),
  blocked:t('Программа недоступна в этой стране.','Program unavailable in this country.'),
  forbidden:t('Нет доступа.','Access denied.'),
  'Этот ролик уже отправлен.':t('Этот ролик уже добавлен.','This clip has already been added.'),
@@ -49,7 +49,7 @@ export default function Studio(){
  const me=data?.me
  function go(id:string){location.hash=id;select(id);notify('');warn('');window.scrollTo(0,0)}
  useEffect(()=>{
-  function nav(){const key=location.hash.slice(1);select(Object.hasOwn(titles,key)?key:'home');window.scrollTo(0,0)}
+  function nav(){const key=location.hash.slice(1);select(Object.hasOwn(titles,key)?key:'');window.scrollTo(0,0)}
   nav();window.addEventListener('hashchange',nav)
   send()
   const timer=setInterval(()=>{if(!document.hidden)send(undefined,true)},60000)
@@ -79,7 +79,9 @@ export default function Studio(){
  const seen=data?.settings?.seen||0
  const unread=alerts.filter(a=>a.at>seen).length
  const allowed=me?.status==='approved',admin=!!data?.owner
- const tab=page==='admin'&&!admin?'home':page
+ // An owner can manage creators without ever creating a creator profile.
+ const requested=page||(admin?'admin':'home')
+ const tab=admin&&!allowed?(requested==='profile'?'profile':'admin'):requested==='admin'&&!admin?'home':requested
  const active=allowed||admin&&tab==='admin'
  const settings=data?.settings
  const status=programStatus(settings?.country||'',data?.rules||[])
@@ -98,7 +100,7 @@ export default function Studio(){
  <button className="locale" onClick={toggle}>{en?'RU':'EN'}</button>
  {data&&!data.login&&<>
  {!allowed&&<button onClick={logout} aria-label={t("Выйти","Sign out")}><LogOut size={19}/></button>}
- {admin&&<button title={titles.admin} onClick={()=>go(tab==='admin'?'home':'admin')} aria-label={titles.admin}><Settings2 size={21}/></button>}
+ {admin&&allowed&&<button title={titles.admin} onClick={()=>go(tab==='admin'?'home':'admin')} aria-label={titles.admin}><Settings2 size={21}/></button>}
  {allowed&&<><button aria-label={titles.help} title={titles.help} onClick={()=>go('help')}><Headphones size={21}/></button>
  <button className="bell" aria-label={titles.alerts} onClick={()=>go('alerts')}><Bell size={21}/>{!!unread&&<i>{unread}</i>}</button>
  <button className="who" onClick={()=>go('profile')}><i>{icon[+(settings?.avatar||0)]}</i><span>{settings?.nickname||me?.username}</span></button></>}
@@ -109,7 +111,7 @@ export default function Studio(){
  {notice&&<div className="toast" role="status">{notice}</div>}
  {!data?!error&&<p>{t('Загружаем кабинет…','Loading dashboard…')}</p>:
  <fieldset disabled={busy}>
- {!active?<Profile {...props}/>:<>
+ {!active?<>{admin&&<button className="plain" onClick={()=>go('admin')}>← {titles.admin}</button>}<Profile {...props}/></>:<>
  <div className="row pageHeading"><h1>{tab==='home'?t('Обзор','Overview'):titles[tab]}</h1>
  {tab==='home'?<button className="primary" onClick={()=>go('videos')}><Plus size={19}/>{t('Добавить видео','Add video')}</button>:<button className="plain" onClick={()=>send()}><RefreshCw size={17}/>{t('Обновить','Refresh')}</button>}</div>
  {tab==='home'&&<>
@@ -131,7 +133,7 @@ export default function Studio(){
  <a href="/cabinet" onClick={e=>{e.preventDefault();logout()}} className="logout"><LogOut size={18}/>{t('Выйти','Sign out')}</a></div></div>}
  {tab==='alerts'&&notes}
  {tab==='help'&&<Support {...props}/>}
- {admin&&tab==='admin'&&<Admin {...props}/>}
+ {admin&&tab==='admin'&&<><Admin {...props}/>{!allowed&&<button className="plain" onClick={()=>go('profile')}>{t('Создать профиль автора','Create a creator profile')}</button>}</>}
  </>}
  </fieldset>}
  </main></div>
