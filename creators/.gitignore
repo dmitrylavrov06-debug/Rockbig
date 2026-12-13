@@ -1,0 +1,10 @@
+/node_modules/
+/data/
+*.key
+*.sqlite*
+*.env
+/public/cut/*.mp4
+/public/cut/*.mp3
+/public/cut/banner.jpg
+/public/example.mp4
+/public/poster.jpg

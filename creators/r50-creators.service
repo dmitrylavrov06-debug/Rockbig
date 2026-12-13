@@ -1,0 +1,30 @@
+[Unit]
+Description=Raketka50 creator dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=r50-creators
+Group=r50-creators
+WorkingDirectory=/opt/r50-creators/current
+EnvironmentFile=/etc/r50-creators/server.env
+EnvironmentFile=-/run/r50-creators-init.env
+StateDirectory=r50-creators
+StateDirectoryMode=0700
+ExecStart=/opt/r50-creators/current/node /opt/r50-creators/current/server.mjs
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

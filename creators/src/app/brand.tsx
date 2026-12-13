@@ -1,0 +1,2 @@
+export default function Logo(){return <a href="/" aria-label="Ракетка50" className="logo">
+<svg viewBox="0 0 56 48" aria-hidden><g transform="rotate(8 28 24)"><path fill="currentColor" fillRule="evenodd" d="M51 2C39 2 27 7 20 17L10 18 3 27 16 26 25 35 24 46 33 39 34 31C45 25 51 13 51 2ZM37 10a4.5 4.5 0 1 0 .1 0Z"/><path fill="var(--red)" d="M15 29 1 43l17-11zm5 5L10 47l14-10Z"/></g></svg><b>РАКЕТКА<span>50</span></b></a>}

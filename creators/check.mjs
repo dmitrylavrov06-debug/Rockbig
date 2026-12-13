@@ -1,0 +1,72 @@
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {randomBytes,randomUUID} from 'node:crypto'
+import assert from 'node:assert/strict'
+const scratch=mkdtempSync(tmpdir()+'/raketka-check-')
+const secret=()=>randomBytes(28).toString('hex')
+const port=String(25000+Math.floor(Math.random()*10000)),local='http://127.0.0.1:'+port
+const env={ADMIN_INIT:secret(),STUDIO_SECRET:secret(),DATA:scratch,PORT:port,ORIGIN:local}
+let proc
+async function start(){
+ proc=spawn(process.execPath,['server.mjs'],{env,stdio:['ignore','pipe','inherit']})
+ await Promise.race([once(proc.stdout,'data'),once(proc,'exit').then(()=>{throw Error('startup failed')})])
+}
+async function stop(){if(proc&&proc.exitCode===null){proc.kill('SIGTERM');await once(proc,'exit')}}
+const cookies={}
+async function req(user,path,body,status=200,extra={}){
+ const r=await fetch(local+path,{method:body?'POST':'GET',headers:{origin:local,'content-type':'application/json',cookie:cookies[user]||'',...extra},body:body?JSON.stringify(body):undefined,redirect:'manual'})
+ assert.equal(r.status,status,path+' '+r.status+' '+(body?.action||''))
+ if(r.headers.has('set-cookie'))cookies[user]=r.headers.get('set-cookie').split(';')[0]
+ if(r.headers.get('content-type')?.includes('application/json'))return r.json()
+ return r
+}
+const api=(u,action,props={},status=200)=>req(u,'/api/studio',action?{action,...props}:null,status)
+try{
+ await start()
+ await req('x','/healthz')
+ await req('x','/',null,303)
+ await req('x','/cabinet')
+ await req('x','/client.js')
+ await req('x','/cut/overlay.mp4',null,401)
+ await req('x','/api/studio',null,401,{'oai-authenticated-user-id':'admin'})
+ await req('x','/api/login',{},403,{origin:'https://wrong.invalid'})
+ await req('admin','/api/login',{login:'admin',password:env.ADMIN_INIT})
+ assert.equal((await api('admin')).owner,true)
+ const {code}=await req('admin','/api/invite',{})
+ const login={login:'tester',password:secret(),code}
+ await req('a','/api/register',login)
+ await req('dup','/api/register',{...login,login:'second'},403)
+ await req('a','/api/invite',{},403)
+ await req('a','/cut/overlay.mp4',null,403)
+ assert.equal((await req('a','/api/countries')).length,57)
+ const info={country:'UA',username:'testauthor',channel:'https://instagram.com/testauthor',consent:true}
+ await api('a','apply',{...info,country:'US'},400)
+ const result=await api('a','apply',info)
+ assert.equal(result.owner,false)
+ assert.equal(result.me.status,'approved')
+ const media=await req('a','/cut/overlay.mp4',null,206,{range:'bytes=0-19'})
+ assert.equal((await media.arrayBuffer()).byteLength,20)
+ const {videos}=await api('a','submit',{url:'https://instagram.com/reel/Test1234567',claimed:100000})
+ const count={id:videos[0].id,verified:100000}
+ await api('a','recount',count,403)
+ await api('admin','recount',count)
+ assert.equal((await api('a')).events[0].delta,100000)
+ const pin=String(Math.floor(Math.random()*900000)+100000),wallet='TJRabPrwbZy45sbavfcjinPJC18kjpRTv8'
+ await api('a','wallet',{pin,wallet})
+ const w={wallet,pin,amount:20,id:randomUUID()}
+ await api('a','withdraw',w)
+ await api('a','withdraw',{...w,id:randomUUID()},409)
+ await api('admin','reject',{id:w.id})
+ await stop()
+ delete env.ADMIN_INIT
+ await start()
+ assert.equal((await api('a')).videos[0].verified,100000)
+ assert.equal((await api('a')).transfers[0].state,'rejected')
+ await req('a','/api/logout',{})
+ await api('a',null,{},401)
+ await req('a','/api/login',login)
+ assert.equal((await api('a')).me.username,'@testauthor')
+ console.log('PASS · login, single use invites, roles, assets, 57 regions, views, PIN, payout, persistence and logout')
+}finally{await stop();rmSync(scratch,{recursive:true,force:true})}

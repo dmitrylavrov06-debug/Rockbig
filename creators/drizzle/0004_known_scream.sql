@@ -1,0 +1,1 @@
+ALTER TABLE `profiles` ADD `third` text DEFAULT '' NOT NULL;

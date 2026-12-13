@@ -1,0 +1,8 @@
+.desk.loginPage{min-height:100dvh;background:linear-gradient(90deg,#09090bf9,#09090bae),url('/orbit.webp') center/cover}
+.desk.loginPage main{max-width:480px;padding-top:clamp(38px,12vh,140px)}
+.loginPage form,.loginPage label{display:grid;gap:11px}
+.loginPage form{gap:19px;margin:24px 0 12px}
+.loginPage .account{width:100%}
+.loginPage [role=alert]{color:#ff9b89}
+.invite code{display:block;font-size:1.2rem;margin-top:14px;user-select:all;overflow-wrap:anywhere}
+.invite .account{margin-top:14px}
