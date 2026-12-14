@@ -15,7 +15,7 @@ url=http://127.0.0.1:$port
 healthy(){ curl --noproxy '*' -fsS --max-time 4 "$url/healthz" 2>/dev/null | grep -q '"ok":true'; }
 healthy || fail 'Кабинет не отвечает.'
 [[ -x ./node && -f public/cut/overlay.mp4 ]] || fail 'Не найдены файлы кабинета.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/09d1077ebc139c8a55cb47fa69ce3565266a95e2/creators
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/47bc640b5e60d561d52de17d3f6da725e018a465/creators
 files=(public/cut/render.js public/client.css public/client.js link-render.py server.mjs)
 tmp=$(mktemp -d "$base/.link-update.XXXXXXXX")
 backup=''
@@ -39,11 +39,11 @@ trap cleanup EXIT
 trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/public/cut"
 cat >"$tmp/sums" <<'SUMS'
-a247349511f75d38bff95891d4962428e23752fe14f749f67f6d99080f6711e4  public/cut/render.js
-0c741875bbe258107c672f9fbdd0f3bd1ae55ab06de20c8260c44636bcb577b1  public/client.css
-e6231fa5781d35b822306a4ef66ec604a791292b23bf7353dc0676458dd47e0c  public/client.js
-06730914bd89d57cfcb690f28c5cee0febb411be675129b1cfaf47f66fd00267  link-render.py
-bc8220dca8d77ddcd27c9b7c4a4bd19d34173c24162bb5f454a64a546cbe6ed2  server.mjs
+3170403165adc68a42e94739b506edc50794f145c45b36e9b416c872a8e3f2d5  public/cut/render.js
+3f22ba0131b8aa63df81f84dfaf5821480ae792cbb5eb6774d0cb73b260d1554  public/client.css
+ee2cc5766b3b7b2727af7db8ee9b6529557f73b6f2e311efd43b3e85b76d4eb4  public/client.js
+80132e093ef71306bb4e3bd62bf45096d7ae8ccf2f2d0b7cc451b88f3121ec2f  link-render.py
+cfb17ced5d57113fd06161e86323b12399ef7f9e60f32c14677cd20888c562d5  server.mjs
 08eedd7c43d5f007fe72ff5e699a0c9073a5b2a7a633db734906941e5f5fb0e9  setup-link-edit.sh
 SUMS
 for file in "${files[@]}" setup-link-edit.sh;do
@@ -82,4 +82,4 @@ for file in client.css client.js;do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "public/$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Обнови страницу и заново смонтируй видео с оригинальной озвучкой.'
+echo 'Готово. Обнови страницу и открой «Монтаж» → «Авторский разбор».'
