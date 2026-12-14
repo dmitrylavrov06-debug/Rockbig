@@ -78,3 +78,16 @@
 .linkEdit .cutProgress progress{margin:4px 0}
 .orFile{justify-content:center;margin:19px 0 14px;color:#aaaab3;font-size:.8rem}
 .orFile:before,.orFile:after{content:'';height:1px;background:#35353a;flex:1}
+.editor .authorCards{margin:7px 0;padding:0 12px;background:#101014;border:1px solid #37373e;border-radius:12px;min-width:0}
+.editor .authorCards summary{min-height:48px;gap:9px;justify-content:flex-start;font-size:.88rem}
+.editor .authorCards summary svg{transform:none;color:#ff8067}
+.authorCards summary span{color:#ffad9e;font-variant-numeric:tabular-nums;white-space:nowrap}
+.authorCards .cardFields{display:grid;gap:11px;grid-template-columns:minmax(0,1fr);padding:0 0 12px}
+.editor .authorCards small{line-height:1.45;font-size:.8rem}
+.cardFields label span{display:flex;justify-content:space-between;align-items:center}
+.cardFields label{gap:5px}
+.cardFields canvas{display:block;width:100%;border-radius:7px;outline:1px solid #35353a}
+.cardFields button{min-height:40px}
+@media(max-width:360px){.editor .authorCards summary{font-size:.79rem;gap:6px}.editor .authorCards{padding:0 8px}}
+.desk .cardFields textarea{min-height:48px;resize:vertical;line-height:1.4}
+.cardFields textarea:focus{outline:2px solid #ff765d;outline-offset:2px}

@@ -51,6 +51,10 @@ try{
  for(const link of ['http://127.0.0.1/','https://youtu.be.evil.invalid/a1234567890','https://www.youtube.com/@profile','https://example.com@youtu.be/a1234567890','https://tiktok.com/@sample','file:///tmp/foo',null]){
   assert.equal((await req('a','/api/link-edit',{link},400)).error,'url')
  }
+ for(const cards of [{intro:'abc'},{outro:123},{invalid:'frame'},[]]){
+  assert.equal((await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',cards},400)).error,'media')
+ }
+ await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',cards:{intro:'x'.repeat(1000000)}},413)
  await req('admin','/api/link-edit',{link:'https://youtu.be/a1234567890'},403,{origin:'https://wrong.invalid'})
  await req('a','/api/link-edit/'+randomUUID()+'/file',null,404)
  const media=await req('a','/cut/overlay.mp4',null,206,{range:'bytes=0-19'})

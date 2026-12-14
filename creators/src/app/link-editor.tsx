@@ -1,3 +1,4 @@
+import {AnalysisCards,emptyCards,frames} from './analysis-cards'
 import {useState,useRef,useEffect} from 'react'
 import {Link2,Download,Scissors,Check,Copy} from 'lucide-react'
 import {clipLink} from '../video-link'
@@ -14,6 +15,7 @@ function remember(id?:string){
  try{if(id)sessionStorage.setItem(key,id);else sessionStorage.removeItem(key)}catch{}
 }
 export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v:boolean)=>void}){
+ const [draft,change]=useState(emptyCards)
  const t=(ru:string,eng:string)=>en?eng:ru
  const [value,set]=useState(''),[job,update]=useState<Job|undefined>(saved),[pending,wait]=useState(false),[error,show]=useState('')
  const auto=useRef(false),download=useRef<HTMLAnchorElement>(null),player=useRef<HTMLVideoElement>(null)
@@ -42,7 +44,7 @@ export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v
   if(job||pending)return
   show('');wait(true)
   try{
-   const r=await fetch('/api/link-edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({link})})
+   const r=await fetch('/api/link-edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({link,cards:frames(draft,en)})})
    const data=await r.json()
    if(!r.ok||!data.id)return show(r.status===401?'login':r.status===429?'busy':data.error||'source')
    remember(data.id);auto.current=true
@@ -55,7 +57,7 @@ export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v
   try{
    const r=await fetch(path+'/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
    if(!r.ok&&r.status!==404)return show('network')
-   auto.current=false;remember();update(undefined);show('');set('')
+   auto.current=false;remember();update(undefined);change(emptyCards);show('');set('')
   }catch{show('network')}finally{wait(false)}
  }
  useEffect(()=>{
@@ -106,6 +108,7 @@ export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v
    {navigator.clipboard?.readText&&<button type="button" aria-label={t('Вставить ссылку','Paste link')} onClick={paste} disabled={pending}><Copy size={18}/></button>}
   </div>
   <small>{t('Вставка с голосом появится ближе к концу ролика. Сохраним исходные пропорции.','The voice-over and banner appear near the end. We keep the original aspect ratio.')}</small>
+  <AnalysisCards draft={draft} change={change} en={en} disabled={pending}/>
   <button className="primary" disabled={pending||!value.trim()}><Scissors size={17}/>{pending?t('Запускаем…','Starting…'):t('Смонтировать и скачать','Edit and download')}</button>
   <small>{t('От 4,4 с до 3 мин · до 200 МБ. Используй видео, которые тебе разрешено скачивать и редактировать. Встроенные логотипы останутся.','4.4–180 seconds · up to 200 MB. Only use videos you may download and edit. Embedded logos remain.')}</small>
  </form>}

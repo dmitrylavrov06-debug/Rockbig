@@ -7,7 +7,7 @@ var __export = (target, all) => {
 // src/link-jobs.ts
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, statSync, existsSync } from "node:fs";
+import { writeFileSync, mkdtempSync, rmSync, statSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -113,6 +113,17 @@ function linkJob(owner, path, post, payload, sendFile, json, limited2) {
   if (path === "/api/link-edit" && post) {
     const link = clipLink(payload.link);
     if (!link) return json(400, { error: "url" });
+    const cards = payload.cards ?? {};
+    if (typeof cards !== "object" || Array.isArray(cards) || Object.keys(cards).some((k) => k !== "intro" && k !== "outro")) return json(400, { error: "media" });
+    const frames = /* @__PURE__ */ new Map();
+    for (const key3 of ["intro", "outro"]) {
+      const data = cards[key3];
+      if (data === void 0) continue;
+      if (typeof data !== "string" || data.length !== 576 * 216 * 4) return json(400, { error: "media" });
+      const pixels = Buffer.from(data, "base64");
+      if (pixels.length !== 576 * 216 * 3) return json(400, { error: "media" });
+      frames.set(key3, pixels);
+    }
     if (![python, script, overlay].every((p) => existsSync(p))) return json(503, { error: "setup" });
     const all = [...jobs.values()], pending = all.filter((j) => j.state === "running");
     if (pending.length >= 2 || pending.some((j) => j.owner === owner) || all.filter((j) => j.state === "ready" && j.owner !== owner).length >= 10 || limited2("edit:" + owner, 5)) return json(429, { error: "busy" });
@@ -120,6 +131,7 @@ function linkJob(owner, path, post, payload, sendFile, json, limited2) {
     const job2 = { id: randomUUID(), owner, path: folder, state: "running", progress: 1, expires: Date.now() + 33e4 };
     jobs.set(job2.id, job2);
     try {
+      for (const [key3, pixels] of frames) writeFileSync(join(folder, key3 + ".rgb"), pixels, { flag: "wx", mode: 384 });
       start(job2, link);
     } catch {
       clear(job2);
@@ -10212,11 +10224,12 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
     if (post && limited("api:" + (who?.id || ip), 120)) return fail3(429);
     let input = "", payload;
     if (post) {
+      const limit = p === "/api/link-edit" && who ? 1e6 : 16384;
       const chunks = [];
       let len = 0;
       for await (const chunk of req) {
         len += chunk.length;
-        if (len > 16384) return fail3(413);
+        if (len > limit) return fail3(413);
         chunks.push(chunk);
       }
       input = Buffer.concat(chunks).toString();

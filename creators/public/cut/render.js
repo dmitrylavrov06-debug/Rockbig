@@ -6,7 +6,7 @@ async function asset(path){
  if(!response.ok)throw Error('Материалы не загрузились. Проверь подключение и повтори попытку.')
  return response
 }
-async function render({file,width,height,duration,start,position,scale,volume,from=0,vertical=false}){
+async function render({cards={},file,width,height,duration,start,position,scale,volume,from=0,vertical=false}){
  stage('Загружаем редактор',2)
  const [engine,overlay]=await Promise.all([asset('engine.bin'),asset('overlay.mp4')])
  const stream=engine.body.pipeThrough(new DecompressionStream('gzip'))
@@ -49,7 +49,7 @@ async function render({file,width,height,duration,start,position,scale,volume,fr
  const bw=even(Math.min(w*scale, h*1.2)),bh=even(bw*400/1040)
  const y=2*Math.round((h-bh)*position/2)
  const delay=Math.round(1000*start)
- const graph=[
+ let graph=[
   '[0:v:0]setpts=PTS-STARTPTS,fps=30,'+crop+'scale='+w+':'+h+':flags=fast_bilinear,setsar=1,format=yuv420p[base]',
   '[1:v]split[image][mask]',
   '[image]crop=1040:400:0:0[rgb]',
@@ -59,8 +59,27 @@ async function render({file,width,height,duration,start,position,scale,volume,fr
   '[1:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,adelay='+delay+'|'+delay+'[voice]',
   audio?"[0:a:"+track+"]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume="+volume+":enable='between(t,"+start+","+(start+4.4)+")'[music];[music][voice]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.95:level=0,apad[sound]":"[voice]apad[sound]"
  ].join(';')
+ const frames=['intro','outro'].filter(key=>cards[key])
+ const inputs=[]
+ let picture='[out]',sound='[sound]'
+ if(frames.length){
+  const segments=['[body]']
+  graph+=';[out]trim=duration='+duration+',setpts=PTS-STARTPTS[body]'
+  for(const [i,key] of frames.entries()){
+   const rgb=Uint8Array.from(atob(cards[key]),c=>c.charCodeAt(0))
+   if(rgb.length!==576*216*3)throw Error('Не удалось прочитать титры.')
+   ff.FS.writeFile(key+'.rgb',rgb)
+   inputs.push('-f','rawvideo','-pixel_format','rgb24','-video_size','576x216','-framerate','30','-i',key+'.rgb')
+   graph+=';['+(2+i)+':v]scale='+w+':'+h+':force_original_aspect_ratio=decrease,pad='+w+':'+h+':(ow-iw)/2:(oh-ih)/2:color=0x111116,setsar=1,format=yuv420p,loop=loop=119:size=1:start=0,setpts=N/(30*TB)['+key+']'
+   segments.splice(key==='intro'?0:segments.length,0,'['+key+']')
+  }
+  const lead=cards.intro?4000:0
+  graph+=';'+segments.join('')+'concat=n='+segments.length+':v=1:a=0[final];[sound]atrim=duration='+duration+',adelay='+lead+'|'+lead+',apad[full]'
+  picture='[final]';sound='[full]'
+  duration+=4*frames.length
+ }
  stage('Монтируем ролик',7)
- const code=ff.exec('-loglevel','warning','-protocol_whitelist','file','-threads','1','-ss',from.toFixed(3),'-t',duration.toFixed(3),'-i','input','-i','banner.mp4','-filter_complex',graph,'-map','[out]','-map','[sound]','-t',duration.toFixed(3),'-c:v','libx264','-preset','ultrafast','-crf','21','-pix_fmt','yuv420p','-threads','1','-c:a','aac','-b:a','160k','-movflags','+faststart','result.mp4')
+ const code=ff.exec('-loglevel','warning','-protocol_whitelist','file','-threads','1','-ss',from.toFixed(3),'-t',duration.toFixed(3),'-i','input','-i','banner.mp4',...inputs,'-filter_complex',graph,'-map',picture,'-map',sound,'-t',duration.toFixed(3),'-c:v','libx264','-preset','ultrafast','-crf','21','-pix_fmt','yuv420p','-threads','1','-c:a','aac','-b:a','160k','-movflags','+faststart','result.mp4')
  if(code!==0){console.error(logs);throw Error('Не удалось собрать видео. Попробуй более короткий файл MP4 с кодеком H.264.')}
  const result=ff.FS.readFile('result.mp4')
  if(result.length<1500)throw Error('Не удалось прочитать видеодорожку.')

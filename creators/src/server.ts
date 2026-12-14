@@ -106,8 +106,9 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  if(post&&limited('api:'+(who?.id||ip),120))return fail(429)
  let input='',payload
  if(post){
+ const limit=p==='/api/link-edit'&&who?1000000:16384
  const chunks=[];let len=0
- for await(const chunk of req){len+=chunk.length;if(len>16384)return fail(413);chunks.push(chunk)}
+ for await(const chunk of req){len+=chunk.length;if(len>limit)return fail(413);chunks.push(chunk)}
  input=Buffer.concat(chunks).toString()
  try{payload=JSON.parse(input)}catch{return fail(400)}
  if(!payload||typeof payload!=='object'||Array.isArray(payload))return fail(400)

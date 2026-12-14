@@ -1,6 +1,6 @@
 import {spawn,type ChildProcess} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
-import {mkdtempSync,rmSync,statSync,existsSync} from 'node:fs'
+import {writeFileSync,mkdtempSync,rmSync,statSync,existsSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {clipLink} from './video-link'
@@ -66,13 +66,27 @@ export function linkJob(owner:string,path:string,post:boolean,payload:any,sendFi
  if(path==='/api/link-edit'&&post){
   const link=clipLink(payload.link)
   if(!link)return json(400,{error:'url'})
+  const cards=payload.cards??{}
+  if(typeof cards!=='object'||Array.isArray(cards)||Object.keys(cards).some(k=>k!=='intro'&&k!=='outro'))return json(400,{error:'media'})
+  const frames=new Map<string,Buffer>()
+  for(const key of ['intro','outro']){
+   const data=cards[key]
+   if(data===undefined)continue
+   if(typeof data!=='string'||data.length!==576*216*4)return json(400,{error:'media'})
+   const pixels=Buffer.from(data,'base64')
+   if(pixels.length!==576*216*3)return json(400,{error:'media'})
+   frames.set(key,pixels)
+  }
   if(![python,script,overlay].every(p=>existsSync(p)))return json(503,{error:'setup'})
   const all=[...jobs.values()],pending=all.filter(j=>j.state==='running')
   if(pending.length>=2||pending.some(j=>j.owner===owner)||all.filter(j=>j.state==='ready'&&j.owner!==owner).length>=10||limited('edit:'+owner,5))return json(429,{error:'busy'})
   const folder=mkdtempSync(join(tmpdir(),'r50-edit-'))
   const job:Job={id:randomUUID(),owner,path:folder,state:'running',progress:1,expires:Date.now()+330000}
   jobs.set(job.id,job)
-  try{start(job,link)}catch{clear(job);return json(503,{error:'setup'})}
+  try{
+   for(const [key,pixels] of frames)writeFileSync(join(folder,key+'.rgb'),pixels,{flag:'wx',mode:0o600})
+   start(job,link)
+  }catch{clear(job);return json(503,{error:'setup'})}
   for(const prior of all)if(prior.owner===owner)clear(prior)
   return json(202,{id:job.id})
  }

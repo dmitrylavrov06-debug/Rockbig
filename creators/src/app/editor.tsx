@@ -1,4 +1,5 @@
 'use client'
+import {AnalysisCards,emptyCards,frames,extraTime} from './analysis-cards'
 import {useEffect,useRef,useState} from 'react'
 import {Clapperboard,Download,Upload,Scissors,Film,Play,Pause,MoveVertical,Clock3,Volume2,Share2,RotateCcw,Smartphone,Check,ArrowLeftRight} from 'lucide-react'
 import './mobile-editor.css'
@@ -15,6 +16,7 @@ function time(x:number){
  return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10
 }
 export default function Editor({en,visible}:{en:boolean,visible:boolean}){
+ const [draft,change]=useState(emptyCards)
  const t=(ru:string,eng:string)=>en?eng:ru
  const [source,setSource]=useState<Source>(),[meta,setMeta]=useState(blank)
  const [result,setResult]=useState<Source>(),[error,setError]=useState(''),[hover,setHover]=useState(false)
@@ -53,7 +55,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
   setError('')
   if(file.size>200*1024*1024||file.size===0)return setError(t('Выбери непустое видео до 200 МБ.','Choose a non-empty video up to 200 MB.'))
   pause();setMeta(blank);setResult(undefined);choose(0);setVertical(false)
-  setSource({file,url:URL.createObjectURL(file)})
+  change(emptyCards);setSource({file,url:URL.createObjectURL(file)})
  }
  function frame(at:number){
   pause()
@@ -101,7 +103,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
   setError('')
   if(!window.Worker||!window.DecompressionStream)return setError(t('Для монтажа открой эту страницу в свежей версии Chrome или Safari.','Use a recent version of Chrome or Safari.'))
   let w:Worker
-  try{w=new Worker('/cut/render.js?v=mobile1')}catch{return setError(t('Не удалось запустить редактор. Попробуй Chrome.','Editing unavailable. Try Chrome.'))}
+  try{w=new Worker('/cut/render.js?v=cards1')}catch{return setError(t('Не удалось запустить редактор. Попробуй Chrome.','Editing unavailable. Try Chrome.'))}
   worker.current=w
   setStage({name:'Запускаем редактор',percent:1})
   w.onerror=()=>{if(worker.current===w){stop();setError(t('Не удалось запустить редактор. Попробуй файл меньшего размера.','The editor could not start. Try a smaller video.'))}}
@@ -115,7 +117,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
     if(box.current?.offsetWidth)box.current.scrollIntoView({block:'start'})
    }else setStage(data)
   }
-  w.postMessage({file:source.file,...meta,from,duration:length,start,position,scale:bw,volume,vertical})
+  w.postMessage({cards:frames(draft,en),file:source.file,...meta,from,duration:length,start,position,scale:bw,volume,vertical})
  }
  const percent=(x:number)=>Math.round(100*x)+'%'
  function slider(label:string,value:number,min:number,max:number,step:number,change:(n:number)=>void){
@@ -128,14 +130,14 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  const icons=[Clock3,MoveVertical,Scissors,Volume2]
  return <div className="editor" ref={box} data-rendering={active||undefined}>
  <div className="row editorTitle"><b><Clapperboard size={20}/>{t('Монтаж','Editor')}</b>
- {meta.width>0&&!active&&!result?<button className="cutReset" onClick={()=>defaults(meta.width/meta.height,meta.duration)}><RotateCcw size={16}/>{t('Сбросить','Reset')}</button>:<small>{t('MP4 · до 720p','MP4 · up to 720p')}</small>}</div>
+ {meta.width>0&&!active&&!result?<button className="cutReset" onClick={()=>{change(emptyCards);defaults(meta.width/meta.height,meta.duration)}}><RotateCcw size={16}/>{t('Сбросить','Reset')}</button>:<small>{t('MP4 · до 720p','MP4 · up to 720p')}</small>}</div>
  {!source&&<LinkEditor en={en} visible={visible} lock={linkLock}/>}
  {linked?null:result?<div className="ready">
- <video key={result.url} controls playsInline src={result.url} onLoadedMetadata={e=>e.currentTarget.currentTime=start+.5}/>
- <div className="row cutDone"><b><Check size={17}/>{t('Готово','Ready')}</b><small>{time(length)} · {(result.file.size/1048576).toFixed(1)} {t('МБ','MB')}</small></div>
+ <video key={result.url} controls playsInline src={result.url} onLoadedMetadata={e=>e.currentTarget.currentTime=draft.intro.trim()?0:start+.5}/>
+ <div className="row cutDone"><b><Check size={17}/>{t('Готово','Ready')}</b><small>{time(length+extraTime(draft))} · {(result.file.size/1048576).toFixed(1)} {t('МБ','MB')}</small></div>
  <a className="primary" href={result.url} download={result.file.name}><Download size={18}/>{t('Скачать видео','Download video')}</a>
  {navigator.canShare?.({files:[result.file]})&&<button className="account" onClick={async()=>{try{await navigator.share({files:[result.file]})}catch(e){if((e as Error).name!=='AbortError')setError(t('Скачай видео и отправь его из галереи.','Download the video and share it from your gallery.'))}}}><Share2 size={17}/>{t('Поделиться','Share')}</button>}
- <div className="row"><button onClick={()=>{setResult(undefined);setError('')}}>{t('Изменить монтаж','Edit again')}</button><button onClick={()=>{setResult(undefined);setSource(undefined);setMeta(blank);setError('')}}>{t('Новое видео','New video')}</button></div></div>:
+ <div className="row"><button onClick={()=>{setResult(undefined);setError('')}}>{t('Изменить монтаж','Edit again')}</button><button onClick={()=>{setResult(undefined);change(emptyCards);setSource(undefined);setMeta(blank);setError('')}}>{t('Новое видео','New video')}</button></div></div>:
  <><label className={'drop '+(hover?'over':'')+(source?' compact':'')} onDragOver={e=>{e.preventDefault();setHover(true)}} onDragLeave={()=>setHover(false)} onDrop={e=>{e.preventDefault();setHover(false);pick(e.dataTransfer.files[0])}}>
  <input type="file" accept="video/mp4,video/quicktime,video/webm,.mov,.m4v" disabled={active} onChange={e=>{pick(e.target.files?.[0]);e.target.value=''}}/>
  {source?<ArrowLeftRight size={17}/>:<Upload size={27}/>}<b>{source?source.file.name:t('Выбрать видео','Choose a video')}</b>
@@ -194,7 +196,8 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  {presets([t('Только голос','Voice only'),t('Тише','Quiet'),'100%'],[0,.12,1],volume,v=>{pause();setVolume(v)})}
  </>}
  </div>
- <div className="cutExport"><button className="primary" onClick={render}><Scissors size={18}/>{t('Смонтировать','Export')} · {time(length)}</button></div></>}
+ <AnalysisCards draft={draft} change={change} en={en}/>
+ <div className="cutExport"><button className="primary" onClick={render}><Scissors size={18}/>{t('Смонтировать','Export')} · {time(length+extraTime(draft))}</button></div></>}
  {active&&<div className="cutProgress" role="status"><div className="row"><b>{en?(stage.percent<7?'Preparing editor':'Rendering video'):stage.name}</b><b>{stage.percent}%</b></div><progress max={100} value={stage.percent}/><small>{t('Оставь вкладку открытой до окончания монтажа.','Keep this tab open until rendering finishes.')}</small><button className="account" onClick={stop}>{t('Отменить монтаж','Cancel export')}</button></div>}
  </>}
  </>}

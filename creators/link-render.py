@@ -279,7 +279,23 @@ def render(overlay):
         graph.append('[music][voice]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=0,apad[sound]')
     else:
         graph.append('[voice]apad[sound]')
-    cmd+=['-filter_complex',';'.join(graph),'-map','[out]','-map','[sound]','-map_metadata','-1',
+    cards=[key for key in ('intro','outro') if Path(key+'.rgb').is_file()]
+    picture,sound='[out]','[sound]'
+    if cards:
+        segments=['[body]']
+        graph.append(f'[out]trim=duration={d},setpts=PTS-STARTPTS[body]')
+        for index,key in enumerate(cards,3 if separate else 2):
+            cmd+=['-f','rawvideo','-pixel_format','rgb24','-video_size','576x216','-framerate','30','-i',key+'.rgb']
+            graph.append(f'[{index}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,'
+                         f'pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=0x111116,setsar=1,format=yuv420p,'
+                         f'loop=loop=119:size=1:start=0,setpts=N/(30*TB)[{key}]')
+            segments.insert(0 if key=='intro' else len(segments),f'[{key}]')
+        graph.append(''.join(segments)+f'concat=n={len(segments)}:v=1:a=0[final]')
+        delay=4000 if 'intro' in cards else 0
+        graph.append(f'[sound]atrim=duration={d},adelay={delay}|{delay},apad[full]')
+        picture,sound='[final]','[full]'
+        d+=4*len(cards)
+    cmd+=['-filter_complex',';'.join(graph),'-map',picture,'-map',sound,'-map_metadata','-1',
           '-t',str(d),'-c:v','libx264','-preset','veryfast','-crf','22','-threads','2','-pix_fmt','yuv420p',
           '-maxrate','6M','-bufsize','12M','-c:a','aac','-b:a','160k','-movflags','+faststart','ready.mp4']
     with subprocess.Popen(cmd,stdout=subprocess.PIPE,text=True) as proc:
@@ -287,7 +303,7 @@ def render(overlay):
             if line.startswith('out_time_us=') and line[12:].strip().isdigit():
                 emit(min(99,35+int(64*int(line[12:])/(d*1000000))))
         if proc.wait()!=0: raise Stop('encode')
-    for f in ('input.mp4','audio.m4a','audio.webm'):
+    for f in ('input.mp4','audio.m4a','audio.webm','intro.rgb','outro.rgb'):
         Path(f).unlink(missing_ok=True)
 
 def main():
