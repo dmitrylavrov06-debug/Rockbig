@@ -14,7 +14,7 @@ host=$(sed -nE 's|^ORIGIN=https?://([^/]+)/?$|\1|p' "$cfg")
 [[ $port =~ ^1309[0-9]$ && -n $host ]] || fail 'Не удалось прочитать настройки кабинета.'
 url=http://127.0.0.1:$port
 curl --noproxy '*' -fsS --max-time 5 "$url/healthz" | grep -q '"ok":true' || fail 'Кабинет не отвечает.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/47bc640b5e60d561d52de17d3f6da725e018a465/creators/public
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/f76e5ee13e8a65e214578cd69de48ee011d87440/creators/public
 files=(cut/render.js client.css client.js)
 tmp=$(mktemp -d "$base/.mobile.XXXXXXXX")
 backup=''
@@ -33,9 +33,9 @@ trap cleanup EXIT
 trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/cut"
 cat >"$tmp/sums" <<'SUMS'
-3170403165adc68a42e94739b506edc50794f145c45b36e9b416c872a8e3f2d5  cut/render.js
-3f22ba0131b8aa63df81f84dfaf5821480ae792cbb5eb6774d0cb73b260d1554  client.css
-ee2cc5766b3b7b2727af7db8ee9b6529557f73b6f2e311efd43b3e85b76d4eb4  client.js
+ada90a01544c0bca110bf7b45fd81d6d14a29452dd4a444c85a9c1fd17c75f98  cut/render.js
+89b8e6ee8a9e225ee3f7df3ab134ebf4c73d98d1bde84bd104f2c8a62ee62721  client.css
+39508d281997b120633bc8362f34953844d7b9181937045fa0873832379e406d  client.js
 SUMS
 if ! sha256sum -c --status "$tmp/sums"; then
  for file in "${files[@]}"; do

@@ -15,7 +15,7 @@ url=http://127.0.0.1:$port
 healthy(){ curl --noproxy '*' -fsS --max-time 4 "$url/healthz" 2>/dev/null | grep -q '"ok":true'; }
 healthy || fail 'Кабинет не отвечает.'
 [[ -x ./node && -f public/cut/overlay.mp4 ]] || fail 'Не найдены файлы кабинета.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/47bc640b5e60d561d52de17d3f6da725e018a465/creators
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/f76e5ee13e8a65e214578cd69de48ee011d87440/creators
 files=(public/cut/render.js public/client.css public/client.js link-render.py server.mjs)
 tmp=$(mktemp -d "$base/.link-update.XXXXXXXX")
 backup=''
@@ -39,11 +39,11 @@ trap cleanup EXIT
 trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/public/cut"
 cat >"$tmp/sums" <<'SUMS'
-3170403165adc68a42e94739b506edc50794f145c45b36e9b416c872a8e3f2d5  public/cut/render.js
-3f22ba0131b8aa63df81f84dfaf5821480ae792cbb5eb6774d0cb73b260d1554  public/client.css
-ee2cc5766b3b7b2727af7db8ee9b6529557f73b6f2e311efd43b3e85b76d4eb4  public/client.js
-80132e093ef71306bb4e3bd62bf45096d7ae8ccf2f2d0b7cc451b88f3121ec2f  link-render.py
-cfb17ced5d57113fd06161e86323b12399ef7f9e60f32c14677cd20888c562d5  server.mjs
+ada90a01544c0bca110bf7b45fd81d6d14a29452dd4a444c85a9c1fd17c75f98  public/cut/render.js
+89b8e6ee8a9e225ee3f7df3ab134ebf4c73d98d1bde84bd104f2c8a62ee62721  public/client.css
+39508d281997b120633bc8362f34953844d7b9181937045fa0873832379e406d  public/client.js
+1fbeaf24ca050d86df69c3243c898df91c9f99b558e5136c0a38eef2946eced1  link-render.py
+7d9a7f22567a323da064e1ee07e6448f93121f4704b4e83c9f893f9e9a13315f  server.mjs
 08eedd7c43d5f007fe72ff5e699a0c9073a5b2a7a633db734906941e5f5fb0e9  setup-link-edit.sh
 SUMS
 for file in "${files[@]}" setup-link-edit.sh;do
@@ -82,4 +82,4 @@ for file in client.css client.js;do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "public/$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Обнови страницу и открой «Монтаж» → «Авторский разбор».'
+echo 'Готово. Обнови страницу и открой «Монтаж» → «Авто».'
