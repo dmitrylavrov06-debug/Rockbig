@@ -144,15 +144,17 @@
 
 .residence{display:grid;gap:9px;min-width:0;color:#d7d7dc;font-size:.92rem}
 .countryPicker{min-width:0;scroll-margin-block:12px 85px}
-.countryPicker button{width:100%;min-height:48px;text-align:left;justify-content:space-between;padding:11px 13px;font-size:1rem;font-weight:400}
-.countryPicker [data-country],.countryMenu{background:#0b0b0e;border:1px solid #343439;border-radius:10px}
-.countryPicker [data-country][aria-expanded=true]{border-color:#ff604a}
-.countryMenu{margin-top:6px;padding:8px}
+.countryLabel{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px 0 2px}
+.countryLabel button{min-height:44px;font-size:.9rem;font-weight:400;color:#ff8979;gap:6px}
+.desk .countryPicker select{min-height:50px;display:block;cursor:pointer;text-overflow:ellipsis}
+.desk .countryPicker select:focus{outline:2px solid #ff604a;outline-offset:2px}
+.desk .countryPicker select:valid{border-color:#458967}
+.countryMenu{margin-top:6px;padding:8px;background:#0b0b0e;border:1px solid #343439;border-radius:10px}
 .countrySearch{display:flex;position:relative;align-items:center}
 .countrySearch svg{position:absolute;left:12px;color:#aaa9b5;pointer-events:none}
 .desk .countrySearch input[type=search]{padding-left:38px;background:#1d1d23}
 .countryRows{max-height:min(36dvh,270px);overflow-y:auto;overscroll-behavior:contain;margin-top:6px}
-.countryRows button{justify-content:flex-start;border-radius:7px;gap:12px}
+.countryRows button{width:100%;min-height:48px;text-align:left;padding:11px 13px;font-size:1rem;font-weight:400;justify-content:flex-start;border-radius:7px;gap:12px}
 .countryRows button[aria-pressed=true],.countryRows button:active{background:#3e211f;color:#ffb1a5}
 .countryRows small{font-size:.79rem;width:24px;color:#b1b1bc}
 .countryRows span{flex:1}

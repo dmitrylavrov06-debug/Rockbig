@@ -2,6 +2,7 @@
 f77d19e553fddb75f049c462e77d33bd142c0d9ce82cf53c3b4bf2e45e32d2d5  ./LINK-EDIT.md
 457e90acb4e1c04c4857b4ee15d635b0fb11133b81c5c7f241f7c1f96073ff05  ./README.md
 015cd287391956af4d0553eaaa0cc146768fe5e74df5b1c90d0caa063598c1d3  ./backup.sh
+88c0e91f86b6a6b850b790661fb53075439ede6f5c3253c2f1869a554553d42e  ./check-country.py
 da453a500845d6d78d7419e0ee1717bffc55cbbdf37ec3f96c707fcdd4dddced  ./check.mjs
 25fd467b8b2b2e4136fd4a0d500fbb0e8a7ddcbcf92744d92fdec34ac094ca2e  ./drizzle/0000_fine_whirlwind.sql
 8dff2ae51f1aa459d9c8805630e975262fd16f8f74841817758c935748b5d08e  ./drizzle/0001_wandering_pride.sql
@@ -26,8 +27,8 @@ e0f7f627457641034540335e63f50cc66c63d8b5b114a32f23a32c093aac7aea  ./media.sha256
 4573aab9b657032a52e7b8b01a62f1ddbe95425a070d37dabb90de4b7b0bb9a5  ./public/Inter_400Regular.woff
 e5bda2247a9352cfd6276734729f5102219bec685ef8d19f2d75eae05e22a679  ./public/Inter_700Bold.woff
 87a61b485a3c86be60846d4feefe2ed36ce63836c149b4d5e06b4cfd279650e8  ./public/Oswald_700Bold.woff
-bf2097f3e40e2ad277a09096486d28730508d798db0ca33a819240c9d8436c54  ./public/client.css
-b60ce48e0756da0ab1232d1ecebeb43adc1f118ae5cd746fed770132df80143b  ./public/client.js
+0c741875bbe258107c672f9fbdd0f3bd1ae55ab06de20c8260c44636bcb577b1  ./public/client.css
+9ae13d27e4021e19c6d826fc8dd279a8a10952752fa2d9b1c3bb66ecf803436a  ./public/client.js
 a732785cc5439fc0d0f2156b114908dc16d87aadf62ecd26084d938579e649d5  ./public/cut/engine.bin
 b266ab5b952555881dd6310663986994a182acb2b7ff25cf10a25f7a37ac2b21  ./public/cut/ffmpeg-core.js
 edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6  ./public/cut/license.txt
@@ -52,10 +53,10 @@ ddeaa3b9c79e01e01fb60fb738dd43c46e5325c2f82a2c5caad6b23af51a5d1d  ./src/app/api/
 ae20233f674287393f029d7448d4b64938792eb3dfe110d08f1ce0526360b677  ./src/app/api/tiktok/callback/route.ts
 4ac656883edc5082c631e19d5c4b90a447aa76ab0ea63bc311a0acf289bbfdd5  ./src/app/brand.tsx
 2653deb4cddb021b8924fff46f9268fd5a33b7c9d62f0015e8d4740e619eb528  ./src/app/cabinet/chart.tsx
-0f8eac82c5e26c561848cbdad8f5a191dc3fcdb509ea3cb32d4641424463f082  ./src/app/cabinet/country-picker.tsx
-884425f74b860bd7d28868f8b1dbcf5c49718be9853921a5be91f87cb2cd4bcf  ./src/app/cabinet/dashboard.css
+867a7261c3eecad7d406598914c0214eeb57b9c96732822550270e40ab5ebb45  ./src/app/cabinet/country-picker.tsx
+9abab362d5fd836edbd5289727afd438102370929e4b9916a98e7d624c5f7d1f  ./src/app/cabinet/dashboard.css
 1eb19f71a08a250f1c44bb6578476dc0df15f79c6b5662edeb7ccdef8860905a  ./src/app/cabinet/data.ts
-dbbe30b15bb7ce742865930d6902058ec0a01e1f07997d402175f7e284637f44  ./src/app/cabinet/panels.tsx
+350a879ff086680948d0c3a79119f60dae235f4920864c4e43aadf510a5e88a9  ./src/app/cabinet/panels.tsx
 5e8630554d9b67b23f92d627369cf2ed2d266ace1a18a2ca0d3852eca6c38046  ./src/app/cabinet/registration.ts
 c847ef928840a3d49aa0df3be5ccb9de4b59e73eeae7e2fb832c9691127e065a  ./src/app/cabinet/videos.tsx
 e7a2557e8f9d7d8576a72ef7e41477f9ff98047c599ed34c57802b71253c7f59  ./src/app/countries.ts
