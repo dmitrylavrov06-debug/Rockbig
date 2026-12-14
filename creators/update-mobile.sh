@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R50 creators mobile UI. Replaces the three static assets only.
+# Creator registration and mobile UI. Static files only.
 set -Eeuo pipefail
 umask 077
 fail(){ echo "$*" >&2; exit 1; }
@@ -14,7 +14,7 @@ host=$(sed -nE 's|^ORIGIN=https?://([^/]+)/?$|\1|p' "$cfg")
 [[ $port =~ ^1309[0-9]$ && -n $host ]] || fail 'Не удалось прочитать настройки кабинета.'
 url=http://127.0.0.1:$port
 curl --noproxy '*' -fsS --max-time 5 "$url/healthz" | grep -q '"ok":true' || fail 'Кабинет не отвечает.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/3bf613d1f3e5b037c82d82f642577a14aa7787b9/creators/public
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/34720e7688ca1c5888fbb661077e4acb4168be89/creators/public
 files=(cut/render.js client.css client.js)
 tmp=$(mktemp -d "$base/.mobile.XXXXXXXX")
 backup=''
@@ -34,8 +34,8 @@ trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/cut"
 cat >"$tmp/sums" <<'SUMS'
 4958dfff87214bdc14b45ddb6c8e46d2bf4bce055dd0fe6d75586a55b6c8961c  cut/render.js
-756b9d9d328ed92276c9214874823590dd656cad44b33c2155ac834a46902b5e  client.css
-e62f1024ebff401f6d395e701a36ce77b42cb19091fbb41a2c59bb332d0e6030  client.js
+0c741875bbe258107c672f9fbdd0f3bd1ae55ab06de20c8260c44636bcb577b1  client.css
+9ae13d27e4021e19c6d826fc8dd279a8a10952752fa2d9b1c3bb66ecf803436a  client.js
 SUMS
 if ! sha256sum -c --status "$tmp/sums"; then
  for file in "${files[@]}"; do
@@ -59,4 +59,4 @@ for file in client.css client.js; do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Обнови страницу кабинета.'
+echo 'Готово. Открой кабинет заново. Рядом со страной появилась кнопка «Поиск».'

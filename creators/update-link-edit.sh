@@ -15,7 +15,7 @@ url=http://127.0.0.1:$port
 healthy(){ curl --noproxy '*' -fsS --max-time 4 "$url/healthz" 2>/dev/null | grep -q '"ok":true'; }
 healthy || fail 'Кабинет не отвечает.'
 [[ -x ./node && -f public/cut/overlay.mp4 ]] || fail 'Не найдены файлы кабинета.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/54ab398a7d23ca764d09a6e65970e7ce64b8a82a/creators
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/34720e7688ca1c5888fbb661077e4acb4168be89/creators
 files=(public/cut/render.js public/client.css public/client.js link-render.py server.mjs)
 tmp=$(mktemp -d "$base/.link-update.XXXXXXXX")
 backup=''
@@ -40,8 +40,8 @@ trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/public/cut"
 cat >"$tmp/sums" <<'SUMS'
 4958dfff87214bdc14b45ddb6c8e46d2bf4bce055dd0fe6d75586a55b6c8961c  public/cut/render.js
-bf2097f3e40e2ad277a09096486d28730508d798db0ca33a819240c9d8436c54  public/client.css
-b60ce48e0756da0ab1232d1ecebeb43adc1f118ae5cd746fed770132df80143b  public/client.js
+0c741875bbe258107c672f9fbdd0f3bd1ae55ab06de20c8260c44636bcb577b1  public/client.css
+9ae13d27e4021e19c6d826fc8dd279a8a10952752fa2d9b1c3bb66ecf803436a  public/client.js
 803e53f6057a6748fc7ed337e7087ca0ada7a914f39b692bf0d70da28eb4b72c  link-render.py
 5b7400e1d373d7fd422782bdd927c1e5f5193ee5c1f056f19d813b367c667ba3  server.mjs
 08eedd7c43d5f007fe72ff5e699a0c9073a5b2a7a633db734906941e5f5fb0e9  setup-link-edit.sh
