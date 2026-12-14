@@ -1,5 +1,6 @@
 'use client'
 import {useState} from 'react'
+import {CountryPicker} from './country-picker'
 import {telegramName,profileAddress} from './registration'
 import {LockKeyhole,MessageCircle,ShieldCheck,UserRound,TriangleAlert} from 'lucide-react'
 import {countries,availableCountries,localizedCountries,programStatus} from '../countries'
@@ -25,7 +26,7 @@ export function Profile({d,en,t,send}:Props){
   const form=e.currentTarget, f=new FormData(form)
   const invalid=(name:string,message:string)=>{
    setIssue({name,message})
-   const control=form.elements.namedItem(name) as HTMLElement
+   const control=(name==='country'?form.querySelector('[data-country]'):form.elements.namedItem(name)) as HTMLElement
    control?.focus({preventScroll:true})
    control?.scrollIntoView({block:'center',behavior:'instant'})
   }
@@ -33,6 +34,7 @@ export function Profile({d,en,t,send}:Props){
   if(!username)return invalid('username',t('Введи ник Telegram, например @username или t.me/username. От 5 до 32 знаков, первая буква латинская.','Enter a Telegram handle such as @username or t.me/username. Use 5–32 characters starting with a letter.'))
   f.set('username',username)
   if(!choices.includes(country))return invalid('country',t('Выбери страну из списка.','Choose your country from the list.'))
+  f.set('country',country)
   const links=new Set<string>()
   for(const key of ['channel','extra','third']){
    const value=String(f.get(key)||'').trim()
@@ -50,7 +52,7 @@ export function Profile({d,en,t,send}:Props){
  <div className="avatars">{icon.map((emoji,i)=><button key={i} aria-label={t('Аватар ','Avatar ')+(i+1)} type="button" aria-pressed={+avatar===i} onClick={()=>setAvatar(String(i))}>{emoji}</button>)}</div>
  <div className="fields"><label>{t('Никнейм','Display name')}<input name="nickname" maxLength={32} defaultValue={pr?.nickname||me?.username.slice(1)} placeholder="Creator"/></label>
  <label>Telegram<input name="username" autoCapitalize="none" spellCheck={false} defaultValue={me?.username} placeholder="@username" required/><small>@username {t('или','or')} t.me/username</small>{report('username')}</label></div>
- <label>{t('Страна проживания','Country of residence')}<Country choices={choices} value={choices.includes(country)?country:''} set={setCountry} en={en}/>{report('country')}</label>
+ <div className="residence">{t('Страна проживания','Country of residence')}<CountryPicker choices={choices} value={choices.includes(country)?country:''} set={code=>{setCountry(code);setIssue({name:'',message:''})}} en={en}/>{report('country')}</div>
  {country&&<div className="hint"><TriangleAlert size={18}/>{regionLabel(status,t)}</div>}
  <label>{me?t('Основной профиль','Primary profile'):t('Ссылка на профиль','Profile link')}<input name="channel" inputMode="url" autoCapitalize="none" spellCheck={false} defaultValue={me?.channel} placeholder="https://www.tiktok.com/@username" required maxLength={512}/><small>{t('Достаточно одной ссылки на TikTok, YouTube или Instagram.','One TikTok, YouTube or Instagram profile link is enough.')}</small>{report('channel')}</label>
  {me&&<>

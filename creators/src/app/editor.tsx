@@ -1,21 +1,45 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
-import {Clapperboard,Download,Upload,Scissors,Film} from 'lucide-react'
+import {Clapperboard,Download,Upload,Scissors,Film,Play,Pause,MoveVertical,Clock3,Volume2,Share2,RotateCcw,Smartphone,Check,ArrowLeftRight} from 'lucide-react'
+import './mobile-editor.css'
 
 type Source={file:File,url:string}
-const duration=4.4
-const round=(t:number)=>Math.floor(t*10)/10
-const time=(s:number)=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0').replace('.',',')
-export default function Editor({en}:{en:boolean}){
+const ad=4.4
+const blank={width:0,height:0,duration:0}
+const clamp=(x:number,low:number,high:number)=>Math.max(low,Math.min(high,x))
+const tenth=(x:number)=>Math.round(x*10)/10
+const floor=(x:number)=>Math.floor(x*10+.00001)/10
+function time(x:number){
+ const n=Math.round(x*10)
+ return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10
+}
+export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  const t=(ru:string,eng:string)=>en?eng:ru
- const [source,setSource]=useState<Source>(),[meta,setMeta]=useState({width:0,height:0,duration:0})
- const [result,setResult]=useState(''),[error,setError]=useState(''),[hover,setHover]=useState(false)
+ const [source,setSource]=useState<Source>(),[meta,setMeta]=useState(blank)
+ const [result,setResult]=useState<Source>(),[error,setError]=useState(''),[hover,setHover]=useState(false)
  const [stage,setStage]=useState({name:'',percent:0})
  const [start,setStart]=useState(0),[position,setPosition]=useState(.45),[scale,setScale]=useState(.76),[volume,setVolume]=useState(.12)
- const worker=useRef<Worker|null>(null), video=useRef<HTMLVideoElement>(null), box=useRef<HTMLDivElement>(null)
+ const [from,setFrom]=useState(0),[to,setTo]=useState(0),[vertical,setVertical]=useState(false)
+ const [panel,choose]=useState(0),[playing,play]=useState(false),[clock,tick]=useState(0)
+ const worker=useRef<Worker|null>(null),video=useRef<HTMLVideoElement>(null),box=useRef<HTMLDivElement>(null)
+ const voice=useRef<HTMLAudioElement>(null),drag=useRef<{id:number,y:number,pos:number}|null>(null)
  const active=stage.percent>0
+ const ratio=vertical?9/16:meta.width/(meta.height||1)
+ const maxWidth=Math.max(.01,Math.min(.98,Math.floor(120/ratio)/100))
+ const bw=Math.min(scale,maxWidth)
+ const inWindow=clock>=from+start-.025&&clock<=from+start+ad
+ const length=to-from
+ const latest=floor(Math.max(0,length-ad))
+ const pause=()=>{
+  video.current?.pause()
+  voice.current?.pause()
+  play(false)
+ }
  useEffect(()=>()=>{worker.current?.terminate();if(source)URL.revokeObjectURL(source.url)},[source])
- useEffect(()=>()=>{if(result)URL.revokeObjectURL(result)},[result])
+ useEffect(()=>()=>{if(result)URL.revokeObjectURL(result.url)},[result])
+ useEffect(()=>{
+  if(!visible){pause();box.current?.querySelectorAll('video,audio').forEach(el=>(el as HTMLMediaElement).pause())}
+ },[visible])
  useEffect(()=>{
   if(!active)return
   function warn(e:BeforeUnloadEvent){e.preventDefault();e.returnValue=''}
@@ -26,78 +50,157 @@ export default function Editor({en}:{en:boolean}){
   if(active||!file)return
   setError('')
   if(file.size>200*1024*1024||file.size===0)return setError(t('Выбери непустое видео до 200 МБ.','Choose a non-empty video up to 200 MB.'))
-  setMeta({width:0,height:0,duration:0});setResult('')
+  pause();setMeta(blank);setResult(undefined);choose(0);setVertical(false)
   setSource({file,url:URL.createObjectURL(file)})
  }
- function seek(t:number){
-  setStart(t)
-  if(video.current){video.current.pause();video.current.currentTime=t+.75}
+ function frame(at:number){
+  pause()
+  if(video.current)video.current.currentTime=at
+  tick(at)
+ }
+ function seek(at:number){
+  const v=clamp(tenth(at),0,latest)
+  setStart(v)
+  frame(from+v+.5)
+ }
+ function trim(a:number,b:number){
+  setFrom(a);setTo(b)
+  setStart(clamp(tenth(from+start-a),0,floor(b-a-ad)))
+  frame(a===from?Math.max(a,b-.15):a)
+ }
+ function defaults(w:number,d:number){
+  const s=floor(Math.min(d-ad,d*.74))
+  setFrom(0);setTo(d);setStart(s);setVertical(false);setPosition(.45);setScale(w>1 ? .49 : .76);setVolume(.12)
+  frame(s+.5)
+ }
+ async function preview(){
+  const v=video.current,a=voice.current
+  if(!v||!a||active)return
+  if(playing){pause();return}
+  setError('')
+  box.current?.querySelector<HTMLAudioElement>('.downloads audio')?.pause()
+  v.currentTime=from+start
+  v.volume=volume
+  a.currentTime=0
+  tick(v.currentTime)
+  play(true)
+  try{await Promise.all([v.play(),a.play()])}
+  catch(e){if((e as Error).name!=='AbortError'){pause();setError(t('Не удалось запустить предпросмотр со звуком. Проверь файл и подключение.','Preview failed. Check the video and connection.'))}}
  }
  function stop(){worker.current?.terminate();worker.current=null;setStage({name:'',percent:0})}
+ function fit(next:boolean){
+  if(next===vertical)return
+  pause();setVertical(next)
+  setScale(next||meta.width<=meta.height ? .76 : .49)
+ }
  function render(){
   if(!source||!meta.width||worker.current)return
+  pause()
   setError('')
-  if(!window.Worker||!window.DecompressionStream)return setError(t('Для монтажа открой эту страницу в последней версии Chrome или Safari.','Open the editor in a recent version of Chrome or Safari.'))
+  if(!window.Worker||!window.DecompressionStream)return setError(t('Для монтажа открой эту страницу в свежей версии Chrome или Safari.','Use a recent version of Chrome or Safari.'))
   let w:Worker
-  try{w=new Worker('/cut/render.js')}catch{return setError(t('Браузер не поддерживает монтаж. Открой сайт в Chrome.','Editing is unavailable in this browser. Try Chrome.'))}
+  try{w=new Worker('/cut/render.js?v=mobile1')}catch{return setError(t('Не удалось запустить редактор. Попробуй Chrome.','Editing unavailable. Try Chrome.'))}
   worker.current=w
   setStage({name:'Запускаем редактор',percent:1})
-  w.onerror=()=>{stop();setError(t('Не удалось запустить редактор. Попробуй открыть сайт в Chrome или выбрать файл меньшего размера.','The editor could not start. Try Chrome or a smaller file.'))}
+  w.onerror=()=>{if(worker.current===w){stop();setError(t('Не удалось запустить редактор. Попробуй файл меньшего размера.','The editor could not start. Try a smaller video.'))}}
   w.onmessage=({data})=>{
    if(worker.current!==w)return
    if(data.error){stop();setError(t(data.error,'Export failed. Try a shorter MP4 file or update your browser.'))}
    else if(data.result){
-    stop();setResult(URL.createObjectURL(new Blob([data.result],{type:'video/mp4'})))
-    box.current?.scrollIntoView({block:'start'})
+    stop()
+    const file=new File([data.result],'RAKETKA50.mp4',{type:'video/mp4'})
+    setResult({file,url:URL.createObjectURL(file)})
+    if(box.current?.offsetWidth)box.current.scrollIntoView({block:'start'})
    }else setStage(data)
   }
-  w.postMessage({file:source.file,...meta,start,position,scale,volume})
+  w.postMessage({file:source.file,...meta,from,duration:length,start,position,scale:bw,volume,vertical})
  }
- const max=round(Math.max(0,meta.duration-duration+.00001))
- const ratio=meta.width/(meta.height||1)
- const bw=Math.min(scale,1.2/ratio)
+ const percent=(x:number)=>Math.round(100*x)+'%'
+ function slider(label:string,value:number,min:number,max:number,step:number,change:(n:number)=>void){
+  return <label className="cutRange"><span>{label}</span><b>{step===.1?time(value):percent(value)}</b>
+   <input type="range" aria-label={label} min={min} max={max} step={step} disabled={max<=min} value={value} onChange={e=>change(+e.target.value)}/>
+  </label>
+ }
+ const presets=(names:string[],values:number[],value:number,change:(v:number)=>void)=><div className="cutPresets">{names.map((name,i)=><button key={name} aria-pressed={Math.abs(values[i]-value)<.005} onClick={()=>change(values[i])}>{name}</button>)}</div>
+ const modes=[t('Время','Timing'),t('Вставка','Banner'),t('Обрезка','Trim'),t('Звук','Audio')]
+ const icons=[Clock3,MoveVertical,Scissors,Volume2]
  return <div className="editor" ref={box} data-rendering={active||undefined}>
- <div className="row editorTitle"><b><Clapperboard size={19}/>{t('Автомонтаж','Auto editor')}</b><small>{t('MP4 · до 720p · 30 кадр/с','MP4 · up to 720p · 30 fps')}</small></div>
+ <div className="row editorTitle"><b><Clapperboard size={20}/>{t('Монтаж','Editor')}</b>
+ {meta.width>0&&!active&&!result?<button className="cutReset" onClick={()=>defaults(meta.width/meta.height,meta.duration)}><RotateCcw size={16}/>{t('Сбросить','Reset')}</button>:<small>{t('MP4 · до 720p','MP4 · up to 720p')}</small>}</div>
  {result?<div className="ready">
- <video key={result} controls playsInline src={result} onLoadedMetadata={e=>e.currentTarget.currentTime=start+.75}/>
- <a className="primary" href={result} download="RAKETKA50.mp4"><Download size={18}/>{t('Скачать готовое видео','Download edited video')}</a>
- <div className="row"><button onClick={()=>setResult('')}>{t('Изменить монтаж','Edit again')}</button><button onClick={()=>{setResult('');setSource(undefined);setMeta({width:0,height:0,duration:0})}}>{t('Новое видео','New video')}</button></div></div>:
+ <video key={result.url} controls playsInline src={result.url} onLoadedMetadata={e=>e.currentTarget.currentTime=start+.5}/>
+ <div className="row cutDone"><b><Check size={17}/>{t('Готово','Ready')}</b><small>{time(length)} · {(result.file.size/1048576).toFixed(1)} {t('МБ','MB')}</small></div>
+ <a className="primary" href={result.url} download={result.file.name}><Download size={18}/>{t('Скачать видео','Download video')}</a>
+ {navigator.canShare?.({files:[result.file]})&&<button className="account" onClick={async()=>{try{await navigator.share({files:[result.file]})}catch(e){if((e as Error).name!=='AbortError')setError(t('Скачай видео и отправь его из галереи.','Download the video and share it from your gallery.'))}}}><Share2 size={17}/>{t('Поделиться','Share')}</button>}
+ <div className="row"><button onClick={()=>{setResult(undefined);setError('')}}>{t('Изменить монтаж','Edit again')}</button><button onClick={()=>{setResult(undefined);setSource(undefined);setMeta(blank);setError('')}}>{t('Новое видео','New video')}</button></div></div>:
  <><label className={'drop '+(hover?'over':'')+(source?' compact':'')} onDragOver={e=>{e.preventDefault();setHover(true)}} onDragLeave={()=>setHover(false)} onDrop={e=>{e.preventDefault();setHover(false);pick(e.dataTransfer.files[0])}}>
  <input type="file" accept="video/mp4,video/quicktime,video/webm,.mov,.m4v" disabled={active} onChange={e=>{pick(e.target.files?.[0]);e.target.value=''}}/>
- <Upload size={source?18:27}/><b>{source?source.file.name:t('Выбрать видео','Choose a video')}</b>
+ {source?<ArrowLeftRight size={17}/>:<Upload size={27}/>}<b>{source?source.file.name:t('Выбрать видео','Choose a video')}</b>
  <small>{source?t('Заменить','Replace'):t('MP4, MOV или WebM · до 200 МБ','MP4, MOV or WebM · up to 200 MB')}</small>
  </label>
- {!source&&<p className="editNote">{t('Выбери ролик от 4,4 секунды до 3 минут. Вставка с озвучкой появится поверх видео. Монтаж выполняется на устройстве.','Select a video between 4.4 seconds and 3 minutes. The editor adds the banner and voice-over on your device.')}</p>}
+ {!source&&<p className="editNote">{t('Выбери ролик от 4,4 секунды до 3 минут. Настрой вставку и скачай MP4. Исходное видео остаётся на телефоне.','Choose a 4.4–180 second clip. Adjust the banner and download the MP4. The source stays on your device.')}</p>}
  {source&&<>
- <div className="cutPreview" style={{aspectRatio:meta.width?ratio:'9 / 16',width:meta.width?'min(100%, '+(ratio*31)+'dvh)':'100%'}}>
- <video key={source.url} ref={video} muted playsInline preload="auto" src={source.url} onError={()=>setError(t('Видео не открывается. Выбери файл MP4 (H.264).','Unable to open video. Select an H.264 MP4.'))} onLoadedMetadata={e=>{
-  const v=e.currentTarget
-  if(!Number.isFinite(v.duration)||v.duration<duration||v.duration>180||!v.videoWidth)return setError(t('Подходит видео от 4,4 секунды до 3 минут.','Choose a video between 4.4 seconds and 3 minutes.'))
-  setMeta({duration:v.duration,width:v.videoWidth,height:v.videoHeight})
-  if(meta.width){seek(start);return}
-  setScale(v.videoWidth>v.videoHeight ? .49 : .76);setPosition(.45);setVolume(.12)
-  seek(round(Math.min(v.duration-duration,v.duration*.74)))
- }}/>
- {meta.width>0&&<img src="/cut/banner.jpg" alt={t('Положение вставки','Banner position')} style={{width:bw*100+'%',top:position*(1-bw*ratio/2.6)*100+'%'}}/>}
+ <div className="cutStage">
+ <div className="cutPreview" style={{aspectRatio:meta.width?ratio:'9 / 16',width:meta.width?'min(100%, '+(ratio*36)+'dvh)':'110px'}}>
+ <video key={source.url} ref={video} playsInline preload="auto" src={source.url}
+  onTimeUpdate={e=>{const v=e.currentTarget;tick(v.currentTime);if(playing&&v.currentTime>=from+start+ad)pause()}}
+  onEnded={pause} onPause={()=>{voice.current?.pause();play(false)}}
+  onError={()=>{pause();setMeta(blank);setError(t('Видео не открывается. Выбери MP4 (H.264).','Unable to open video. Choose an H.264 MP4.'))}}
+  onLoadedMetadata={e=>{
+   const v=e.currentTarget
+   if(!Number.isFinite(v.duration)||v.duration<ad||v.duration>180||!v.videoWidth||!v.videoHeight)return setError(t('Подходит видео от 4,4 секунды до 3 минут.','Choose a video between 4.4 seconds and 3 minutes.'))
+   if(meta.width){seek(start);return}
+   setMeta({duration:v.duration,width:v.videoWidth,height:v.videoHeight})
+   defaults(v.videoWidth/v.videoHeight,v.duration)
+   requestAnimationFrame(()=>{if(box.current?.offsetWidth)box.current.scrollIntoView({block:'start',behavior:'instant'})})
+  }}/>
+ {meta.width>0&&(panel!==2||inWindow||playing)&&<img src="/cut/banner.jpg" draggable={false} alt={t('Перетащи вставку вверх или вниз','Drag the banner up or down')} style={{width:bw*100+'%',top:position*(1-bw*ratio/2.6)*100+'%'}}
+  onPointerDown={e=>{if(active||!e.isPrimary)return;pause();e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:e.pointerId,y:e.clientY,pos:position}}}
+  onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return
+   const el=e.currentTarget
+   const range=Math.max(1,el.parentElement!.clientHeight-el.clientHeight)
+   setPosition(clamp(d.pos+(e.clientY-d.y)/range,0,1))}}
+  onLostPointerCapture={()=>{drag.current=null}}/>}
  </div>
+ {meta.width>0&&<small>{time(Math.max(0,clock-from))} / {time(length)}</small>}
+ </div>
+ <audio preload="metadata" ref={voice} onEnded={pause} src="/cut/R50-Take2.mp3"/>
  {meta.width>0&&!active&&<>
- <div className="sliders">
- <label>{t('Начало вставки','Start time')} <b>{time(start)} {t('из','of')} {time(meta.duration)}</b><input type="range" min={0} max={max} step={.1} value={start} onChange={e=>seek(+e.target.value)}/></label>
- <label>{t('Положение','Position')} <b>{Math.round(position*100)}%</b><input type="range" min={0} max={1} step={.01} value={position} onChange={e=>setPosition(+e.target.value)}/></label>
- <details><summary>{t('Размер и звук','Size and sound')}</summary>
- <label>{t('Ширина вставки','Banner width')} <b>{Math.round(scale*100)}%</b><input type="range" min={.25} max={Math.min(.98,Math.floor(120/ratio)/100)} step={.01} value={scale} onChange={e=>setScale(+e.target.value)}/></label>
- <label>{t('Звук ролика под озвучкой','Original sound during voice-over')} <b>{Math.round(volume*100)}%</b><input type="range" min={0} max={1} step={.01} value={volume} onChange={e=>setVolume(+e.target.value)}/></label>
- </details></div>
- <button className="primary" onClick={render}><Scissors size={18}/>{t('Смонтировать видео','Render video')}</button></>}
- {active&&<div role="status"><div className="row"><b>{en?(stage.percent<7?'Preparing editor':'Rendering video'):stage.name}</b><b>{stage.percent}%</b></div><progress max={100} value={stage.percent}/><small>{t('Оставь вкладку открытой до окончания монтажа.','Keep this tab open until rendering finishes.')}</small><button className="account" onClick={stop}>{t('Отменить монтаж','Cancel export')}</button></div>}
+ <div className="cutToolbar">
+ <button onClick={preview}>{playing?<Pause size={17}/>:<Play size={17}/>} {playing?t('Пауза','Pause'):t('Просмотр 4,4 с','Preview 4.4 s')}</button>
+ <div className="cutFit"><button aria-pressed={!vertical} onClick={()=>fit(false)}>{t('Исходный','Original')}</button><button aria-pressed={vertical} onClick={()=>fit(true)}><Smartphone size={14}/>9:16</button></div>
+ </div>
+ <div className="cutTabs">{modes.map((title,i)=>{const Icon=icons[i];return <button key={title} aria-pressed={panel===i} onClick={()=>{if(i!==2&&!inWindow)seek(start);else pause();choose(i)}}><Icon size={17}/>{title}</button>})}</div>
+ <div className="cutControls">
+ {panel===0&&<>
+ {slider(t('Начало вставки','Banner starts at'),start,0,latest,.1,seek)}
+ {latest>0?presets([t('Начало','Start'),t('Середина','Middle'),t('Конец','End')],[0,tenth(latest/2),latest],start,seek):<small>{t('Вставка занимает весь фрагмент.','The banner fills this clip.')}</small>}
+ </>}
+ {panel===1&&<>
+ {presets([t('Сверху','Top'),t('Центр','Center'),t('Снизу','Bottom')],[.08,.5,.84],position,setPosition)}
+ {slider(t('Размер вставки','Banner size'),bw,Math.min(.25,maxWidth),maxWidth,.01,setScale)}
+ <small>{t('Перетащи вставку пальцем вверх или вниз.','Drag the banner up or down on the video.')}</small>
+ </>}
+ {panel===2&&<>
+ {slider(t('Начало видео','Trim start'),from,0,floor(to-ad),.1,v=>trim(v,to))}
+ {slider(t('Конец видео','Trim end'),to,tenth(from+ad),meta.duration,.1,v=>trim(from,v))}
+ <small>{t('Длительность','Duration')} · {time(length)} · {t('минимум 4,4 с','4.4 s minimum')}</small>
+ </>}
+ {panel===3&&<>
+ {slider(t('Звук видео под озвучкой','Original audio under voice'),volume,0,1,.01,v=>{pause();setVolume(v)})}
+ {presets([t('Только голос','Voice only'),t('Тише','Quiet'),'100%'],[0,.12,1],volume,v=>{pause();setVolume(v)})}
+ </>}
+ </div>
+ <div className="cutExport"><button className="primary" onClick={render}><Scissors size={18}/>{t('Смонтировать','Export')} · {time(length)}</button></div></>}
+ {active&&<div className="cutProgress" role="status"><div className="row"><b>{en?(stage.percent<7?'Preparing editor':'Rendering video'):stage.name}</b><b>{stage.percent}%</b></div><progress max={100} value={stage.percent}/><small>{t('Оставь вкладку открытой до окончания монтажа.','Keep this tab open until rendering finishes.')}</small><button className="account" onClick={stop}>{t('Отменить монтаж','Cancel export')}</button></div>}
  </>}
  </>}
- {error&&<p className="error" role="alert">{error}</p>}
+ {error&&<p className="hint" role="alert">{error}</p>}
  <details className="downloads" open={!source}><summary><Film size={18}/>{t('Материалы Ракетка50','Ракетка50 assets')}</summary>
  <img src="/cut/banner.jpg" alt="Ракетка50 · Сигналы в Telegram"/>
  <a download href="/cut/R50-Take2-Green.mp4"><Download size={17}/>{t('Вставка на зелёном фоне · MP4','Green screen banner · MP4')}</a>
  <a download href="/cut/R50-Take2.mp3"><Download size={17}/>{t('Озвучка · MP3','Voice-over · MP3')}</a>
- <audio controls preload="none" src="/cut/R50-Take2.mp3"/>
+ <audio controls onPlay={pause} preload="none" src="/cut/R50-Take2.mp3"/>
  <small>{t('Используй только разрешённые материалы. Укажи, что это реклама, и проверь, разрешена ли она на площадке и в твоей стране.','Use licensed materials only. Disclose the ad and check local laws and platform rules.')}</small></details>
  <small className="codec">FFmpeg · <a href="/cut/license.txt" target="_blank" rel="noreferrer">GPL</a> · <a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank" rel="noreferrer">{t('Исходный код','Source code')}</a></small>
  </div>

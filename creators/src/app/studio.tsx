@@ -120,7 +120,7 @@ export default function Studio(){
  {!data?!error&&<p>{t('Загружаем кабинет…','Loading dashboard…')}</p>:
  <fieldset disabled={busy}>
  {!active?<>{admin&&<button className="plain" onClick={()=>go('admin')}>← {titles.admin}</button>}<Profile {...props}/></>:<>
- <div className="row pageHeading"><h1>{tab==='home'?t('Обзор','Overview'):titles[tab]}</h1>
+ <div className="row pageHeading" hidden={tab==='editor'}><h1>{tab==='home'?t('Обзор','Overview'):titles[tab]}</h1>
  {tab==='home'?<button className="primary" onClick={()=>go('videos')}><Plus size={19}/>{t('Добавить видео','Add video')}</button>:<button className="plain" onClick={()=>send()}><RefreshCw size={17}/>{t('Обновить','Refresh')}</button>}</div>
  {tab==='home'&&<>
  <div className="heroGrid">{balancePanel}<div className="kpis">
@@ -129,7 +129,7 @@ export default function Studio(){
  <Videos {...props} items={videos} short/>
  </>}
  {tab==='videos'&&<div className="dashGrid equal">{status==='allowed'?<AddVideo {...props}/>:<div className="sheet"><p>{settings?.country?regionLabel(status,t):t('Укажи страну проживания в профиле.','Set your country of residence in your profile.')}</p><button className="account" onClick={()=>go('profile')}>{titles.profile}</button></div>}<Videos {...props} items={videos}/></div>}
- {allowed&&<div hidden={tab!=='editor'} className="sheet editorSheet"><Editor en={en}/></div>}
+ {allowed&&<div hidden={tab!=='editor'} className="sheet editorSheet"><Editor en={en} visible={tab==='editor'}/></div>}
  {tab==='wallet'&&<><div className="heroGrid">{balancePanel}<div className="sheet sums"><div className="item">{t('Начислено','Earned')}<b>{number(funds.amount)} USDT</b></div><div className="item">{t('На выводе','Reserved')}<b>{number(funds.pending)} USDT</b></div><div className="item">{t('Выведено','Paid out')}<b>{number(funds.paid)} USDT</b></div></div></div>
  <div className="dashGrid equal"><div>{data.saved?<Withdraw {...props} available={funds.available}/>:<WalletSettings {...props}/>}
  {data.saved&&<details className="sheet"><summary>{t('Изменить адрес или PIN','Change address or PIN')}</summary><WalletSettings {...props}/></details>}</div>

@@ -11,7 +11,7 @@ export function availableCountries(rules:RegionRule[]){
  return countries.filter(c=>programStatus(c,rules)==='allowed')
 }
 export function localizedCountries(codes:string[],en:boolean){
- const lang=en?'en':'ru',display=new Intl.DisplayNames([lang],{type:'region'})
+ const lang=en?'en':'ru',display=typeof Intl.DisplayNames==='function'?new Intl.DisplayNames([lang],{type:'region'}):null
  const names:Record<string,string>=en?{CG:'Republic of the Congo',MO:'Macao',KR:'South Korea'}:{CG:'Республика Конго',KG:'Кыргызстан',KR:'Южная Корея',ZA:'Южная Африка',MO:'Макао',CD:'ДР Конго'}
- return codes.map(code=>({code,name:names[code]||display.of(code)||code})).sort((a,b)=>a.name.localeCompare(b.name,lang))
+ return codes.map(code=>({code,name:names[code]||display?.of(code)||code})).sort((a,b)=>a.name.localeCompare(b.name,lang))
 }

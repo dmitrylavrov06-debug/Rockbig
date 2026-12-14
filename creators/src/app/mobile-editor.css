@@ -1,0 +1,66 @@
+.desk .editorSheet{max-width:630px}
+.desk .editor{scroll-margin-top:6px}
+.editor .editorTitle{margin:0 0 10px;min-height:38px}
+.editorTitle b{font-size:1.15rem}
+.cutReset,.cutToolbar button,.ready .row button{font-size:.86rem;min-height:42px;gap:6px;color:#dedee6}
+.editor .cutReset svg{color:inherit}
+.editor .drop{min-width:0;text-align:center}
+.desk .editor .drop.compact{min-height:44px;padding:9px 12px;text-align:left;font-size:.85rem}
+.editor .compact b{min-width:0}
+.editor .drop:not(.compact){min-height:165px}
+.cutStage{position:relative;margin-top:10px;border-radius:13px;background:#08080a;overflow:hidden}
+.editor .cutStage .cutPreview{max-height:36dvh;margin:0 auto;border-radius:0}
+.cutStage .cutPreview video{object-fit:cover}
+.cutStage .cutPreview img{touch-action:none;cursor:grab;-webkit-touch-callout:none;user-select:none;aspect-ratio:2.6;object-fit:fill;outline:1px dashed #ffffffaa;outline-offset:1px}
+.cutStage .cutPreview img:active{outline-color:#ff4a35;cursor:grabbing}
+.editor .cutStage small{position:absolute;pointer-events:none;bottom:6px;right:7px;border-radius:6px;padding:5px 7px;background:#08080bd9;color:white;font-size:.72rem;font-variant-numeric:tabular-nums}
+.cutToolbar,.cutTabs,.cutPresets,.cutDone b{display:flex;align-items:center;gap:6px}
+.cutToolbar{justify-content:space-between;min-height:46px}
+.cutToolbar>button:first-child svg,.cutDone svg{color:#ff6f5f}
+.cutFit{display:flex;gap:2px}
+.cutFit button{padding:0 8px;min-height:40px;border-radius:8px;font-size:.8rem}
+.cutFit button[aria-pressed=true]{background:#38201f}
+.cutToolbar button[aria-pressed=true]{color:#ff9485;border-color:#b5483b}
+.cutTabs{background:#09090c;padding:4px;border:1px solid #28282d;border-radius:13px;gap:2px}
+.cutTabs button,.cutPresets button{flex:1;min-width:0;min-height:44px;font-size:.8rem;color:#c5c5d0;border-radius:9px;gap:5px}
+.cutTabs button{flex-direction:column;min-height:51px}
+.cutTabs button[aria-pressed=true]{background:#302120;color:#ff806d}
+.cutPresets button{background:#25252c;border:1px solid transparent}
+.cutPresets button[aria-pressed=true]{border-color:#cb4e42;background:#40211e;color:#ffa493}
+.cutControls,.cutProgress{display:grid;gap:7px;padding-top:14px;min-width:0}
+.cutRange{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0;font-size:.88rem}
+.cutRange b{font-variant-numeric:tabular-nums;color:white}
+.editor .cutRange input[type=range]{grid-column:1/-1;height:40px;margin:0;touch-action:pan-y}
+.cutRange input::-webkit-slider-thumb{transform:scale(1.35)}
+.cutExport{padding:6px 0}
+.desk .editor .cutExport .primary{min-height:48px;margin:4px 0 0}
+.cutDone{padding-top:10px}
+.editor .downloads a:not(.primary){margin:13px 0;min-height:36px}
+.editor .downloads img{width:100%;max-width:390px}
+.editor .hint[role=alert]{position:static;margin:10px 0}
+@media(max-width:680px){
+ .desk .editorSheet{padding:12px}
+ .editor .cutToolbar>button{font-size:.8rem}
+ .editor .cutControls{padding-top:10px}
+ .editor .cutStage{margin-top:6px}
+ .editor .cutPresets button{padding:0 3px}
+ .editor .cutToolbar,.editor .cutFit{gap:2px}
+ .editor .cutFit button{padding:0 6px}
+ .editor .cutToolbar{min-height:48px}
+ .editor .cutTabs,.editor .cutPresets,.editor .cutControls{scroll-margin-bottom:85px}
+ .editor .cutExport .primary{scroll-margin-bottom:90px}
+ .editor .cutPreview{max-width:100%}
+ .desk .editor .ready video{height:36dvh}
+ .editor .cutRange{font-size:.84rem}
+ .editor .ready .row{gap:6px}
+ .cutTabs button{font-size:.74rem}
+ .cutPresets button{font-size:.77rem}
+ .editor .downloads summary{font-size:.88rem}
+}
+
+@media(max-width:360px){
+ .editor .cutFit button,.editor .cutToolbar>button{font-size:.73rem;gap:3px}
+ .editor .cutFit button{padding:0 5px}
+ .editor .cutFit svg{display:none}
+ .editor .cutPresets button{font-size:.73rem}
+}
