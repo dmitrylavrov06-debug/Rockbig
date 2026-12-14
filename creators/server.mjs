@@ -37,7 +37,7 @@ var jobs = /* @__PURE__ */ new Map();
 var python = resolve("../link-env/bin/python");
 var script = resolve("link-render.py");
 var overlay = resolve("public/cut/overlay.mp4");
-var errors = /* @__PURE__ */ new Set(["access", "duration", "limit", "clean", "media", "encode", "setup", "timeout", "source"]);
+var errors = /* @__PURE__ */ new Set(["access", "duration", "limit", "original", "clean", "media", "encode", "setup", "timeout", "source"]);
 function removeTemp(path) {
   try {
     rmSync(path, { recursive: true, force: true, maxRetries: 2 });

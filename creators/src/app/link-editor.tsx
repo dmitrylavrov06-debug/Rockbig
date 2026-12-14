@@ -25,6 +25,7 @@ export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v
   duration:t('Нужен ролик от 4,4 секунды до 3 минут.','Choose a clip between 4.4 and 180 seconds.'),
   access:t('Скачивание недоступно. Загрузи свой исходный файл.','Download unavailable. Upload your original file.'),
   source:t('Площадка не отдала видео. Проверь ссылку или выбери файл на устройстве.','Video unavailable. Check the link or choose a file from your device.'),
+  original:t('Не удалось получить оригинальную звуковую дорожку. Загрузи файл с нужной озвучкой с телефона.','Original audio is unavailable or unclear. Upload a file with the intended audio track.'),
   clean:t('Доступна только версия с водяным знаком. Выбери оригинал с телефона.','Only a watermarked copy is available. Upload your original.'),
   media:t('Не удалось прочитать ролик. Попробуй загрузить MP4.','Could not read video. Try uploading an MP4.'),
   encode:t('Не удалось собрать MP4. Выбери другой исходник.','Could not export MP4. Try another source.'),

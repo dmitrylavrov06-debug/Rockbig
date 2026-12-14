@@ -17,8 +17,19 @@ async function render({file,width,height,duration,start,position,scale,volume,fr
  ff.FS.writeFile('banner.mp4',new Uint8Array(await overlay.arrayBuffer()))
  const logs=[]
  ff.setLogger(({message})=>{logs.push(message);if(logs.length>20)logs.shift()})
- ff.ffprobe('-v','error','-protocol_whitelist','file','-select_streams','a:0','-show_entries','stream=index','-of','csv=p=0','-o','audio.txt','input')
- const audio=ff.FS.readFile('audio.txt',{encoding:'utf8'}).trim().length>0
+ ff.ffprobe('-v','error','-protocol_whitelist','file','-select_streams','a','-show_entries','stream=index:stream_disposition=original,dub,visual_impaired:stream_tags=handler_name,title','-of','json','-o','audio.txt','input')
+ const tracks=JSON.parse(ff.FS.readFile('audio.txt',{encoding:'utf8'})).streams||[]
+ const audio=tracks.length>0
+ let track=0
+ if(tracks.length>1){
+  const options=tracks.map(({disposition:d={},tags:t={}},i)=>{
+   const name=[t.title,t.handler_name].join(' ')
+   return {i,dub:d.dub||d.visual_impaired||/\bdubbed\b|дубляж|автоперевод/i.test(name),original:d.original||/\boriginal\b|оригинал/i.test(name)}
+  }).filter(t=>!t.dub)
+  const original=options.find(t=>t.original)
+  if(!original&&options.length!==1)throw Error('В файле несколько озвучек. Загрузи видео с одной оригинальной дорожкой.')
+  track=(original||options[0]).i
+ }
  ff.reset()
  let percent=7
  ff.setProgress(({time})=>{
@@ -46,7 +57,7 @@ async function render({file,width,height,duration,start,position,scale,volume,fr
   '[rgb][alpha]alphamerge,scale='+bw+':'+bh+',format=yuva420p,setpts=PTS-STARTPTS+'+start+'/TB[ad]',
   '[base][ad]overlay=(W-w)/2:'+y+':eof_action=pass:repeatlast=0[out]',
   '[1:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,adelay='+delay+'|'+delay+'[voice]',
-  audio?"[0:a:0]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume="+volume+":enable='between(t,"+start+","+(start+4.4)+")'[music];[music][voice]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.95:level=0,apad[sound]":"[voice]apad[sound]"
+  audio?"[0:a:"+track+"]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume="+volume+":enable='between(t,"+start+","+(start+4.4)+")'[music];[music][voice]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.95:level=0,apad[sound]":"[voice]apad[sound]"
  ].join(';')
  stage('Монтируем ролик',7)
  const code=ff.exec('-loglevel','warning','-protocol_whitelist','file','-threads','1','-ss',from.toFixed(3),'-t',duration.toFixed(3),'-i','input','-i','banner.mp4','-filter_complex',graph,'-map','[out]','-map','[sound]','-t',duration.toFixed(3),'-c:v','libx264','-preset','ultrafast','-crf','21','-pix_fmt','yuv420p','-threads','1','-c:a','aac','-b:a','160k','-movflags','+faststart','result.mp4')

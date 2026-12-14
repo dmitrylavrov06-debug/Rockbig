@@ -107,7 +107,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
   w.onerror=()=>{if(worker.current===w){stop();setError(t('Не удалось запустить редактор. Попробуй файл меньшего размера.','The editor could not start. Try a smaller video.'))}}
   w.onmessage=({data})=>{
    if(worker.current!==w)return
-   if(data.error){stop();setError(t(data.error,'Export failed. Try a shorter MP4 file or update your browser.'))}
+   if(data.error){stop();setError(t(data.error,data.error.includes('несколько озвучек')?'Multiple audio tracks. Upload the file with only its original audio track.':'Export failed. Try a shorter MP4 file or update your browser.'))}
    else if(data.result){
     stop()
     const file=new File([data.result],'RAKETKA50.mp4',{type:'video/mp4'})

@@ -10,7 +10,7 @@ const jobs=new Map<string,Job>()
 const python=resolve('../link-env/bin/python')
 const script=resolve('link-render.py')
 const overlay=resolve('public/cut/overlay.mp4')
-const errors=new Set(['access','duration','limit','clean','media','encode','setup','timeout','source'])
+const errors=new Set(['access','duration','limit','original','clean','media','encode','setup','timeout','source'])
 function removeTemp(path:string){
  try{rmSync(path,{recursive:true,force:true,maxRetries:2})}
  catch{console.error('Temporary video cleanup failed')}

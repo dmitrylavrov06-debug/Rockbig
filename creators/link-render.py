@@ -70,6 +70,60 @@ def validate(link):
         return 'TikTokVM'
     raise Stop('access')
 
+def youtube_tracks(info, videos, audios):
+    """Return only safe soundtracks. A video may keep its image even if its audio is dubbed."""
+    def normalize(raw):
+        code=str(raw or '').lower().replace('_','-')
+        return '' if code in ('und','mul') else code
+
+    def lang(f):
+        return normalize(f.get('language'))
+
+    def dubbed(f):
+        return (lang(f).endswith('-desc') or f.get('language_preference') == -10
+                or re.search(r'\b(dub(?:bed|bing)?|descriptive|audio description|дубляж|автоперевод)\b',
+                             str(f.get('format_note') or ''),re.I))
+
+    def original(f):
+        # yt-dlp's YouTube extractor gives original audio 10 and the player default 5.
+        return (f.get('language_preference') == 10 or f.get('is_original')
+                or re.search(r'\b(original|оригинал)\b',str(f.get('format_note') or ''),re.I))
+
+    tracks=[f for f in info['formats'] if f.get('acodec')!='none'
+            and (f.get('acodec') or f.get('vcodec')=='none' or f.get('ext')=='mp4')]
+    eligible=[f for f in tracks if not dubbed(f)]
+    marked=[f for f in eligible if original(f)]
+    if marked:
+        # Don't let an unlabelled progressive MP4 or a retry override an explicit original.
+        allowed=marked
+    else:
+        hints={normalize(c[:-5]) for c in (info.get('automatic_captions') or {}) if c.endswith('-orig')}
+        source=normalize(info.get('original_language')) or (
+            next(iter(hints)) if len(hints)==1 else '')
+        languages={lang(f) for f in eligible if lang(f)}
+        if source:
+            allowed=[f for f in eligible if lang(f)==source]
+            if not allowed:
+                matches={v for v in languages if v.split('-')[0]==source.split('-')[0]}
+                if len(matches)==1:
+                    allowed=[f for f in eligible if lang(f) in matches]
+                elif not languages and len(tracks)==len(eligible):
+                    allowed=eligible
+        elif len(languages)>1:
+            raise Stop('original')
+        elif languages:
+            allowed=[f for f in eligible if lang(f)]
+        elif len(tracks)==len(eligible):
+            allowed=eligible
+        else:
+            allowed=[]
+    audios=[f for f in audios if f in allowed]
+    if not audios:
+        videos=[f for f in videos if f in allowed]
+        if not videos:
+            raise Stop('original' if tracks else 'source')
+    return videos,audios
+
 def select_formats(info, platform):
     if (info.get('_type', 'video') != 'video' or info.get('is_live')
             or info.get('live_status') in ('is_live','is_upcoming','post_live')
@@ -89,7 +143,7 @@ def select_formats(info, platform):
             marked = True
             continue
         if f.get('vcodec')=='none':
-            if f.get('ext') in ('mp4','m4a') and f.get('acodec')!='none':
+            if (f.get('ext') in ('mp4','m4a') or platform=='Youtube' and f.get('ext')=='webm') and f.get('acodec')!='none':
                 audios.append(f)
         elif f.get('ext')=='mp4' and f.get('vcodec') not in ('bytevc2','images'):
             videos.append(f)
@@ -98,10 +152,12 @@ def select_formats(info, platform):
     def score(f):
         short = min(f.get('width') or 0, f.get('height') or 0)
         return (short<=1080, str(f.get('vcodec')).startswith(('h264','avc')), min(720,short), -abs(720-short))
-    if not audios and (platform=='Youtube' or any(f.get('acodec')!='none' for f in videos)):
+    if platform=='Youtube':
+        videos,audios=youtube_tracks(info,videos,audios)
+    elif not audios and any(f.get('acodec')!='none' for f in videos):
         videos = [f for f in videos if f.get('acodec')!='none']
     if not videos: raise Stop('source')
-    videos.sort(key=score, reverse=True)
+    videos.sort(key=lambda f:(score(f),platform=='Youtube' and f.get('acodec')=='none' and bool(audios)),reverse=True)
     audios.sort(key=lambda f:f.get('abr') or 0,reverse=True)
     return videos, audios
 
@@ -150,13 +206,38 @@ def download(link,node):
                     return f
             raise Stop('limit' if too_big else 'source')
         chosen=get(videos,'input.mp4')
-        if chosen.get('acodec')=='none' and audios:
-            get(audios,'audio.m4a')
+        if audios and (platform=='Youtube' or chosen.get('acodec')=='none'):
+            try:
+                audio=get(audios,'audio.m4a')
+            except Stop as error:
+                if platform=='Youtube' and str(error)=='source':
+                    raise Stop('original') from error
+                raise
+            if audio.get('ext')=='webm':
+                Path('audio.m4a').rename('audio.webm')
+
+def embedded_audio(streams):
+    tracks=[s for s in streams if s.get('codec_type')=='audio']
+    if not tracks:
+        return 0
+    candidates=[]
+    for i,track in enumerate(tracks):
+        flags=track.get('disposition') or {}
+        tags=track.get('tags') or {}
+        title=' '.join(str(tags.get(k,'')) for k in ('handler_name','title'))
+        if flags.get('dub') or flags.get('visual_impaired') or re.search(r'\b(dubbed|дубляж|автоперевод)\b',title,re.I):
+            continue
+        if flags.get('original') or re.search(r'\b(original|оригинал)\b',title,re.I):
+            return i
+        candidates.append(i)
+    if len(candidates)==1:
+        return candidates[0]
+    raise Stop('original')
 
 def render(overlay):
     emit(34)
     probe=subprocess.run(['/usr/bin/ffprobe','-v','error','-protocol_whitelist','file','-f','mov',
-        '-show_entries','stream=codec_type,width,height,duration:stream_side_data=rotation:format=duration',
+        '-show_entries','stream=codec_type,width,height,duration:stream_side_data=rotation:stream_disposition=original,dub,visual_impaired:stream_tags=handler_name,title:format=duration',
         '-of','json','input.mp4'],capture_output=True,check=True,timeout=12)
     info=json.loads(probe.stdout)
     v=next((s for s in info['streams'] if s['codec_type']=='video'),None)
@@ -185,14 +266,16 @@ def render(overlay):
       f'[1:a:0]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,adelay={delay}|{delay}[voice]']
     cmd=['/usr/bin/ffmpeg','-v','error','-nostdin','-progress','pipe:1','-filter_complex_threads','1']
     def add(path):
-        cmd.extend(['-threads','1','-protocol_whitelist','file','-f','mov','-i',str(path)])
+        cmd.extend(['-threads','1','-protocol_whitelist','file','-f','matroska' if path=='audio.webm' else 'mov','-i',str(path)])
     add('input.mp4')
     add(overlay)
     audio=any(s['codec_type']=='audio' for s in info['streams'])
-    separate=Path('audio.m4a').exists()
-    if separate: add('audio.m4a')
+    track='audio.webm' if Path('audio.webm').exists() else 'audio.m4a'
+    separate=Path(track).exists()
+    if separate: add(track)
     if audio or separate:
-        graph.append(f"[{2 if separate else 0}:a:0]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=0.12:enable='between(t,{start},{start+4.4})'[music]")
+        index=0 if separate else embedded_audio(info['streams'])
+        graph.append(f"[{2 if separate else 0}:a:{index}]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=0.12:enable='between(t,{start},{start+4.4})'[music]")
         graph.append('[music][voice]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=0,apad[sound]')
     else:
         graph.append('[voice]apad[sound]')
@@ -204,7 +287,7 @@ def render(overlay):
             if line.startswith('out_time_us=') and line[12:].strip().isdigit():
                 emit(min(99,35+int(64*int(line[12:])/(d*1000000))))
         if proc.wait()!=0: raise Stop('encode')
-    for f in ('input.mp4','audio.m4a'):
+    for f in ('input.mp4','audio.m4a','audio.webm'):
         Path(f).unlink(missing_ok=True)
 
 def main():
