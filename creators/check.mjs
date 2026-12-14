@@ -26,6 +26,7 @@ const api=(u,action,props={},status=200)=>req(u,'/api/studio',action?{action,...
 try{
  await start()
  await req('x','/healthz')
+ await req('x','/api/link-edit',{link:'https://youtu.be/a1234567890'},401)
  await req('x','/',null,303)
  await req('x','/cabinet')
  await req('x','/client.js')
@@ -39,6 +40,7 @@ try{
  await req('a','/api/register',login)
  await req('dup','/api/register',{...login,login:'second'},403)
  await req('a','/api/invite',{},403)
+ await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890'},403)
  await req('a','/cut/overlay.mp4',null,403)
  assert.equal((await req('a','/api/countries')).length,57)
  const info={country:'UA',username:'testauthor',channel:'https://instagram.com/testauthor',consent:true}
@@ -46,6 +48,11 @@ try{
  const result=await api('a','apply',info)
  assert.equal(result.owner,false)
  assert.equal(result.me.status,'approved')
+ for(const link of ['http://127.0.0.1/','https://youtu.be.evil.invalid/a1234567890','https://www.youtube.com/@profile','https://example.com@youtu.be/a1234567890','https://tiktok.com/@sample','file:///tmp/foo',null]){
+  assert.equal((await req('a','/api/link-edit',{link},400)).error,'url')
+ }
+ await req('admin','/api/link-edit',{link:'https://youtu.be/a1234567890'},403,{origin:'https://wrong.invalid'})
+ await req('a','/api/link-edit/'+randomUUID()+'/file',null,404)
  const media=await req('a','/cut/overlay.mp4',null,206,{range:'bytes=0-19'})
  assert.equal((await media.arrayBuffer()).byteLength,20)
  const {videos}=await api('a','submit',{url:'https://instagram.com/reel/Test1234567',claimed:100000})

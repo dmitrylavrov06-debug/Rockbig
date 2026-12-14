@@ -1,3 +1,4 @@
+import {linkJob} from './link-jobs'
 import {createServer} from 'node:http'
 import {createHash,randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
@@ -55,6 +56,24 @@ clean()
 setInterval(clean,60000).unref()
 const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeout:12000},async(req,res)=>{
  const json=(status,object={})=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(object))}
+ function sendFile(file:string,disposition?:string){
+ const size=statSync(file).size
+ const headers={'Content-Type':types[extname(file)]||'application/octet-stream','Accept-Ranges':'bytes','Cache-Control':disposition?'private, no-store':'private, no-cache'}
+ if(disposition)headers["Content-Disposition"]=disposition+'; filename="RAKETKA50.mp4"'
+ let start=0,end=size-1,code=200
+ if(req.headers.range){
+ const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
+ if(m&&(m[1]||m[2])){
+ if(m[1]){start=Number(m[1]);if(m[2])end=Math.min(end,Number(m[2]))}
+ else start=Math.max(0,size-Number(m[2]))
+ if(start>end||start>=size){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+ headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+ code=206
+ }}
+ res.writeHead(code,{...headers,'Content-Length':end-start+1})
+ if(req.method==='HEAD')return res.end()
+ const stream=createReadStream(file,{start,end});res.once('close',()=>stream.destroy());stream.on('error',()=>res.destroy());return stream.pipe(res)
+ }
  const fail=(status)=>json(status,{error:'request'})
  const redirect=to=>{res.writeHead(303,{Location:to});res.end()}
  res.setHeader('Cache-Control','private, no-store')
@@ -80,21 +99,7 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  if(!post&&allowed.has(p)){
  if(!who&&!['/client.css','/client.js','/orbit.webp','/favicon.svg','/Inter_400Regular.woff','/Inter_700Bold.woff','/Oswald_700Bold.woff'].includes(p))return fail(401)
  if(p.startsWith('/cut/')&&!who?.owner&&!stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id))return fail(403)
- const file=allowed.get(p),size=statSync(file).size
- const headers={'Content-Type':types[extname(file)]||'application/octet-stream','Accept-Ranges':'bytes','Cache-Control':'private, no-cache'}
- let start=0,end=size-1,code=200
- if(req.headers.range){
- const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
- if(m&&(m[1]||m[2])){
- if(m[1]){start=Number(m[1]);if(m[2])end=Math.min(end,Number(m[2]))}
- else start=Math.max(0,size-Number(m[2]))
- if(start>end||start>=size){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
- headers['Content-Range']='bytes '+start+'-'+end+'/'+size
- code=206
- }}
- res.writeHead(code,{...headers,'Content-Length':end-start+1})
- if(req.method==='HEAD')return res.end()
- const stream=createReadStream(file,{start,end});res.once('close',()=>stream.destroy());stream.on('error',()=>res.destroy());return stream.pipe(res)
+ return sendFile(allowed.get(p))
  }
  if(!p.startsWith('/api/'))return fail(404)
  const ip=process.env.TRUST_PROXY==='1'?String(req.headers['x-forwarded-for']||'').split(',').at(-1).trim():req.socket.remoteAddress
@@ -139,6 +144,10 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  cookie(token,seconds);return json(200,{ok:true})
  }
  if(!who)return json(401,{login:true})
+ if(p==='/api/link-edit'||p.startsWith('/api/link-edit/')){
+  if(!who.owner&&!stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id))return fail(403)
+  return linkJob(who.id,p,post,payload,sendFile,json,limited)
+ }
  if(post&&p==='/api/invite'){
  if(!who.owner)return fail(403)
  const code=randomBytes(16).toString('hex')

@@ -1,0 +1,230 @@
+"""Isolated, one-job importer. No account cookies or user-specified download paths."""
+import ipaddress
+import json
+import math
+from pathlib import Path
+import re
+import resource
+import socket
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+from yt_dlp import YoutubeDL
+from yt_dlp.extractor.tiktok import TikTokIE
+from yt_dlp.utils import DownloadError
+from yt_dlp.networking.exceptions import RequestError
+
+LIMIT = 200 * 1024 * 1024
+HOSTS = ('youtube.com', 'youtu.be', 'googlevideo.com', 'ytimg.com', 'youtubei.googleapis.com',
+         'youtube-nocookie.com', 'tiktok.com', 'tiktokv.com', 'tiktokcdn.com', 'tiktokcdn-us.com',
+         'tiktokcdn-eu.com', 'tiktokv.us', 'tiktokcdn-us.net', 'tiktokcdn-eu.net',
+         'byteoversea.com', 'ibytedtos.com', 'muscdn.com', 'bytefcdn-oversea.com')
+LOOKUP = socket.getaddrinfo
+
+class Stop(Exception):
+    pass
+
+def emit(value):
+    print(value, flush=True)
+
+def public_lookup(host, port, *args, **kwargs):
+    # Check every destination, including HTTP redirects, before opening a socket.
+    host = host.decode('ascii') if isinstance(host, bytes) else host
+    if port not in (443, '443') or not isinstance(host, str) or not any(
+            host == root or host.endswith('.'+root) for root in HOSTS):
+        raise socket.gaierror('destination')
+    records = LOOKUP(host, port, *args, **kwargs)
+    for record in records:
+        ip = ipaddress.ip_address(record[4][0])
+        if not ip.is_global or ip.is_multicast or ip.is_reserved or getattr(ip, 'ipv4_mapped', None):
+            raise socket.gaierror('destination')
+    return records
+
+class PublicTikTok(TikTokIE):
+    @classmethod
+    def ie_key(cls):
+        return 'TikTok'
+
+    def _parse_aweme_video_web(self, item, *args, **kwargs):
+        permissions = item.get('downloadSetting')
+        denied = any(x is False or x == 0 for x in (
+            item.get('allowDownload'), item.get('downloadEnabled'),
+            (item.get('video') or {}).get('allowDownload'),
+            permissions.get('allowDownload') if isinstance(permissions, dict) else None))
+        if denied or item.get('privateItem') or item.get('secret'):
+            raise Stop('access')
+        return super()._parse_aweme_video_web(item, *args, **kwargs)
+
+class Quiet:
+    def debug(self, message): pass
+    def warning(self, message): pass
+    def error(self, message): pass
+
+def validate(link):
+    if re.fullmatch(r'https://www\.youtube\.com/watch\?v=[a-zA-Z0-9_-]{11}', link):
+        return 'Youtube'
+    if re.fullmatch(r'https://www\.tiktok\.com/(?:@[a-zA-Z0-9_.]{1,32}|share)/video/\d{10,22}', link):
+        return 'TikTok'
+    if re.fullmatch(r'https://(?:(?:vm|vt)\.tiktok\.com/|www\.tiktok\.com/t/)[a-zA-Z0-9_-]{5,50}/', link):
+        return 'TikTokVM'
+    raise Stop('access')
+
+def select_formats(info, platform):
+    if (info.get('_type', 'video') != 'video' or info.get('is_live')
+            or info.get('live_status') in ('is_live','is_upcoming','post_live')
+            or info.get('availability') not in (None, 'public','unlisted')
+            or info.get('age_limit', 0) and info['age_limit'] >= 18):
+        raise Stop('access')
+    if info.get('duration') and (info['duration'] < 4 or info['duration'] > 181):
+        raise Stop('duration')
+    videos, audios = [], []
+    marked = False
+    for f in info.get('formats') or []:
+        if (f.get('has_drm') or f.get('fragments') or f.get('protocol') not in ('https',None)
+                or not f.get('url','').startswith('https://')):
+            continue
+        if ('watermark' in str(f.get('format_note','')).lower() or f.get('has_watermark')
+                or platform=='TikTok' and str(f.get('format_id','')).startswith('download')):
+            marked = True
+            continue
+        if f.get('vcodec')=='none':
+            if f.get('ext') in ('mp4','m4a') and f.get('acodec')!='none':
+                audios.append(f)
+        elif f.get('ext')=='mp4' and f.get('vcodec') not in ('bytevc2','images'):
+            videos.append(f)
+    if not videos:
+        raise Stop('clean' if marked else 'source')
+    def score(f):
+        short = min(f.get('width') or 0, f.get('height') or 0)
+        return (short<=1080, str(f.get('vcodec')).startswith(('h264','avc')), min(720,short), -abs(720-short))
+    if not audios and (platform=='Youtube' or any(f.get('acodec')!='none' for f in videos)):
+        videos = [f for f in videos if f.get('acodec')!='none']
+    if not videos: raise Stop('source')
+    videos.sort(key=score, reverse=True)
+    audios.sort(key=lambda f:f.get('abr') or 0,reverse=True)
+    return videos, audios
+
+def download(link,node):
+    platform=validate(link)
+    downloaded=0
+    def check(data):
+        if downloaded+(data.get('downloaded_bytes') or 0)>LIMIT:
+            raise Stop('limit')
+    options=dict(quiet=True, logger=Quiet(), noprogress=True, no_warnings=True, noplaylist=True,
+                 allowed_extractors=['^youtube$','^tiktok$','^vm[.]tiktok$'], cachedir=False,
+                 js_runtimes={'node':{'path':node}}, remote_components=[], proxy='', geo_bypass=False,
+                 socket_timeout=12, retries=1, extractor_retries=1, max_filesize=LIMIT,
+                 continuedl=False, nopart=True, progress_hooks=[check])
+    with YoutubeDL(options) as ydl:
+        ydl.add_info_extractor(PublicTikTok())
+        if platform=='TikTokVM':
+            target=ydl.extract_info(link,ie_key=platform,download=False,process=False)['url']
+            u=urlsplit(target)
+            link=f'{u.scheme}://{u.netloc}{u.path.rstrip("/")}'
+            platform=validate(link)
+            if platform!='TikTok':
+                raise Stop('access')
+        info=ydl.extract_info(link,ie_key=platform,download=False,process=False)
+        videos,audios=select_formats(info,platform)
+        emit(14)
+        def get(formats,path):
+            nonlocal downloaded
+            too_big=True
+            for f in formats[:5]:
+                if downloaded+(f.get('filesize') or 0)>LIMIT:
+                    continue
+                too_big=False
+                Path(path).unlink(missing_ok=True)
+                headers={**(info.get('http_headers') or {}),**(f.get('http_headers') or {})}
+                try:
+                    ok,_=ydl.dl(path,{**f,'protocol':'https','http_headers':headers})
+                except Stop:
+                    raise
+                except (RequestError,DownloadError,OSError):
+                    continue
+                if ok and Path(path).is_file() and Path(path).stat().st_size>100:
+                    downloaded+=Path(path).stat().st_size
+                    if downloaded>LIMIT:
+                        raise Stop('limit')
+                    return f
+            raise Stop('limit' if too_big else 'source')
+        chosen=get(videos,'input.mp4')
+        if chosen.get('acodec')=='none' and audios:
+            get(audios,'audio.m4a')
+
+def render(overlay):
+    emit(34)
+    probe=subprocess.run(['/usr/bin/ffprobe','-v','error','-protocol_whitelist','file','-f','mov',
+        '-show_entries','stream=codec_type,width,height,duration:stream_side_data=rotation:format=duration',
+        '-of','json','input.mp4'],capture_output=True,check=True,timeout=12)
+    info=json.loads(probe.stdout)
+    v=next((s for s in info['streams'] if s['codec_type']=='video'),None)
+    if not v: raise Stop('media')
+    width,height=v['width'],v['height']
+    if not 0<width*height<=4096*2304: raise Stop('media')
+    if any(abs(s.get('rotation',0))%180==90 for s in v.get('side_data_list',[])):
+        width,height=height,width
+    d=float(v.get('duration') or info['format']['duration'])
+    if not math.isfinite(d) or d<4.4 or d>180.05: raise Stop('duration')
+    d=min(d,180)
+    start=math.floor(10*min(d-4.4,d*.74)+.0001)/10
+    delay=int(round(start*1000))
+    scale=min(1,1280/max(width,height),720/min(width,height))
+    even=lambda x:max(2,int(x/2+.5)*2)
+    w,h=even(width*scale),even(height*scale)
+    bw=even(min(w*(.49 if width>height else .76),h*1.2))
+    bh=even(bw/2.6)
+    y=2*round((h-bh)*.45/2)
+    graph=[
+      f'[0:v:0]setpts=PTS-STARTPTS,fps=30,scale={w}:{h},setsar=1,format=yuv420p[base]',
+      '[1:v:0]split[image][mask]','[image]crop=1040:400:0:0[rgb]',
+      '[mask]crop=1040:400:0:400,extractplanes=y[alpha]',
+      f'[rgb][alpha]alphamerge,scale={bw}:{bh},format=yuva420p,setpts=PTS-STARTPTS+{start}/TB[ad]',
+      f'[base][ad]overlay=(W-w)/2:{y}:eof_action=pass:repeatlast=0[out]',
+      f'[1:a:0]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,adelay={delay}|{delay}[voice]']
+    cmd=['/usr/bin/ffmpeg','-v','error','-nostdin','-progress','pipe:1','-filter_complex_threads','1']
+    def add(path):
+        cmd.extend(['-threads','1','-protocol_whitelist','file','-f','mov','-i',str(path)])
+    add('input.mp4')
+    add(overlay)
+    audio=any(s['codec_type']=='audio' for s in info['streams'])
+    separate=Path('audio.m4a').exists()
+    if separate: add('audio.m4a')
+    if audio or separate:
+        graph.append(f"[{2 if separate else 0}:a:0]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=0.12:enable='between(t,{start},{start+4.4})'[music]")
+        graph.append('[music][voice]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=0,apad[sound]')
+    else:
+        graph.append('[voice]apad[sound]')
+    cmd+=['-filter_complex',';'.join(graph),'-map','[out]','-map','[sound]','-map_metadata','-1',
+          '-t',str(d),'-c:v','libx264','-preset','veryfast','-crf','22','-threads','2','-pix_fmt','yuv420p',
+          '-maxrate','6M','-bufsize','12M','-c:a','aac','-b:a','160k','-movflags','+faststart','ready.mp4']
+    with subprocess.Popen(cmd,stdout=subprocess.PIPE,text=True) as proc:
+        for line in proc.stdout:
+            if line.startswith('out_time_us=') and line[12:].strip().isdigit():
+                emit(min(99,35+int(64*int(line[12:])/(d*1000000))))
+        if proc.wait()!=0: raise Stop('encode')
+    for f in ('input.mp4','audio.m4a'):
+        Path(f).unlink(missing_ok=True)
+
+def main():
+    resource.setrlimit(resource.RLIMIT_FSIZE,(210*1024*1024,)*2)
+    resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+    socket.getaddrinfo=public_lookup
+    emit(3)
+    if sys.argv[1]=='--check':
+        # Used from a disposable directory by the installer, never from the web API.
+        subprocess.run(['/usr/bin/ffmpeg','-nostdin','-v','error','-f','lavfi','-i',
+            'color=black:size=270x480:duration=5','-threads','1','-c:v','libx264','input.mp4'],check=True)
+    else:
+        download(sys.argv[1],sys.argv[3])
+    render(sys.argv[2])
+
+if __name__=='__main__':
+    try: main()
+    except Stop as exc:
+        emit(str(exc))
+        sys.exit(1)
+    except Exception:
+        emit('source')
+        sys.exit(1)

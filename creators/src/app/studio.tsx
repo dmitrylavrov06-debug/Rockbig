@@ -89,8 +89,8 @@ export default function Studio(){
  const allowed=me?.status==='approved',admin=!!data?.owner
  // An owner can manage creators without ever creating a creator profile.
  const requested=page==='join'?(allowed?'home':'profile'):page||(admin?'admin':'home')
- const tab=admin&&!allowed?(requested==='profile'?'profile':'admin'):requested==='admin'&&!admin?'home':requested
- const active=allowed||admin&&tab==='admin'
+ const tab=admin&&!allowed?(['profile','editor'].includes(requested)?requested:'admin'):requested==='admin'&&!admin?'home':requested
+ const active=allowed||admin&&['admin','editor'].includes(tab)
  const settings=data?.settings
  const status=programStatus(settings?.country||'',data?.rules||[])
  const props={t,en,send,d:data!}
@@ -129,7 +129,8 @@ export default function Studio(){
  <Videos {...props} items={videos} short/>
  </>}
  {tab==='videos'&&<div className="dashGrid equal">{status==='allowed'?<AddVideo {...props}/>:<div className="sheet"><p>{settings?.country?regionLabel(status,t):t('Укажи страну проживания в профиле.','Set your country of residence in your profile.')}</p><button className="account" onClick={()=>go('profile')}>{titles.profile}</button></div>}<Videos {...props} items={videos}/></div>}
- {allowed&&<div hidden={tab!=='editor'} className="sheet editorSheet"><Editor en={en} visible={tab==='editor'}/></div>}
+ {admin&&!allowed&&tab==='editor'&&<button className="plain" onClick={()=>go('admin')}>← {titles.admin}</button>}
+ {(allowed||admin)&&<div hidden={tab!=='editor'} className="sheet editorSheet"><Editor en={en} visible={tab==='editor'}/></div>}
  {tab==='wallet'&&<><div className="heroGrid">{balancePanel}<div className="sheet sums"><div className="item">{t('Начислено','Earned')}<b>{number(funds.amount)} USDT</b></div><div className="item">{t('На выводе','Reserved')}<b>{number(funds.pending)} USDT</b></div><div className="item">{t('Выведено','Paid out')}<b>{number(funds.paid)} USDT</b></div></div></div>
  <div className="dashGrid equal"><div>{data.saved?<Withdraw {...props} available={funds.available}/>:<WalletSettings {...props}/>}
  {data.saved&&<details className="sheet"><summary>{t('Изменить адрес или PIN','Change address or PIN')}</summary><WalletSettings {...props}/></details>}</div>
@@ -141,7 +142,7 @@ export default function Studio(){
  <a href="/cabinet" onClick={e=>{e.preventDefault();logout()}} className="logout"><LogOut size={18}/>{t('Выйти','Sign out')}</a></div></div>}
  {tab==='alerts'&&notes}
  {tab==='help'&&<Support {...props}/>}
- {admin&&tab==='admin'&&<><Admin {...props}/>{!allowed&&<button className="plain" onClick={()=>go('profile')}>{t('Создать профиль автора','Create a creator profile')}</button>}</>}
+ {admin&&tab==='admin'&&<>{!allowed&&<button className="account adminEdit" onClick={()=>go('editor')}><Scissors size={18}/>{t('Открыть монтаж','Open editor')}</button>}<Admin {...props}/>{!allowed&&<button className="plain" onClick={()=>go('profile')}>{t('Создать профиль автора','Create a creator profile')}</button>}</>}
  </>}
  </fieldset>}
  </main></div>

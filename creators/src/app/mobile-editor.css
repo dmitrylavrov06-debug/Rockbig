@@ -64,3 +64,17 @@
  .editor .cutFit svg{display:none}
  .editor .cutPresets button{font-size:.73rem}
 }
+.adminEdit{margin:0 0 16px}
+.linkEdit{margin-bottom:12px;min-width:0}
+.sheet .linkEdit form{display:grid;gap:11px;min-width:0;grid-template-columns:minmax(0,1fr);margin:0}
+.linkEdit label b,.orFile{display:flex;align-items:center;gap:9px}
+.linkEdit label svg,.linkField button{color:#ff785f}
+.linkField{display:flex;position:relative;align-items:center}
+.desk .linkField #video-link{padding-right:48px}
+.linkField button{position:absolute;right:2px;width:44px;height:44px}
+.editor .linkEdit small{display:block;line-height:1.52;font-size:.82rem}
+.desk .linkEdit .primary{margin:0;min-height:49px;white-space:normal}
+.linkEdit .ready .primary{margin:10px 0}
+.linkEdit .cutProgress progress{margin:4px 0}
+.orFile{justify-content:center;margin:19px 0 14px;color:#aaaab3;font-size:.8rem}
+.orFile:before,.orFile:after{content:'';height:1px;background:#35353a;flex:1}

@@ -4,12 +4,148 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// src/link-jobs.ts
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, statSync, existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+
+// src/video-link.ts
+function clipLink(raw) {
+  if (typeof raw !== "string" || raw.length > 2048) return "";
+  const s = raw.trim();
+  if (!s || /[\\\s\x00-\x1f]/.test(s)) return "";
+  try {
+    const u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
+    if (u.username || u.password || u.port) return "";
+    const host = u.hostname.replace(/^(www|m)\./, ""), path = u.pathname.replace(/\/+$/, "");
+    if (host === "youtube.com" || host === "youtu.be") {
+      const id = host === "youtu.be" ? path.slice(1) : path === "/watch" ? u.searchParams.get("v") : path.match(/^\/(?:shorts|embed)\/([\w-]{11})$/)?.[1];
+      if (id && /^[\w-]{11}$/.test(id)) return "https://www.youtube.com/watch?v=" + id;
+    }
+    if (host === "tiktok.com" && /^\/(?:@[a-z0-9._]{1,32}|share)\/video\/\d{10,22}$/i.test(path)) return "https://www.tiktok.com" + path;
+    if (host === "tiktok.com" && /^\/t\/[a-zA-Z0-9_-]{5,50}$/.test(path)) return "https://www.tiktok.com" + path + "/";
+    if (["vm.tiktok.com", "vt.tiktok.com"].includes(u.hostname) && /^\/[a-zA-Z0-9_-]{5,50}$/.test(path)) return "https://" + u.hostname + path + "/";
+  } catch {
+  }
+  return "";
+}
+
+// src/link-jobs.ts
+var jobs = /* @__PURE__ */ new Map();
+var python = resolve("../link-env/bin/python");
+var script = resolve("link-render.py");
+var overlay = resolve("public/cut/overlay.mp4");
+var errors = /* @__PURE__ */ new Set(["access", "duration", "limit", "clean", "media", "encode", "setup", "timeout", "source"]);
+function removeTemp(path) {
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 2 });
+  } catch {
+    console.error("Temporary video cleanup failed");
+  }
+}
+function clear(job) {
+  jobs.delete(job.id);
+  if (job.child?.pid) {
+    try {
+      process.kill(-job.child.pid, "SIGKILL");
+    } catch {
+    }
+  }
+  removeTemp(job.path);
+}
+function fail(job, error) {
+  job.state = "error";
+  job.error = error;
+  job.expires = Date.now() + 12e4;
+  removeTemp(job.path);
+}
+function start(job, link) {
+  const child = spawn(python, ["-I", script, link, overlay, process.execPath], {
+    detached: true,
+    cwd: job.path,
+    stdio: ["ignore", "pipe", "ignore"],
+    env: { HOME: job.path, TMPDIR: job.path, PATH: "/usr/bin:/bin", LANG: "C.UTF-8", OPENBLAS_NUM_THREADS: "1" }
+  });
+  job.child = child;
+  let error = "source", buf = "";
+  const timer = setTimeout(() => {
+    error = "timeout";
+    if (child.pid) try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+    }
+  }, 3e5);
+  child.on("error", () => {
+    error = "setup";
+  });
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => {
+    const lines = (buf + chunk).split("\n");
+    buf = lines.pop().slice(0, 100);
+    for (const line of lines) {
+      if (errors.has(line)) error = line;
+      if (/^\d{1,2}$/.test(line)) job.progress = Math.max(job.progress, Number(line));
+    }
+  });
+  child.once("close", (code) => {
+    clearTimeout(timer);
+    job.child = void 0;
+    if (!jobs.has(job.id)) return removeTemp(job.path);
+    if (code === 0) {
+      const file = statSync(join(job.path, "ready.mp4"), { throwIfNoEntry: false });
+      if (file?.isFile() && file.size > 1500 && file.size <= 210 * 1024 * 1024) {
+        job.state = "ready";
+        job.progress = 100;
+        job.expires = Date.now() + 15 * 6e4;
+        return;
+      }
+      error = "encode";
+    }
+    fail(job, error);
+  });
+}
+setInterval(() => {
+  for (const job of jobs.values()) if (job.expires <= Date.now()) clear(job);
+}, 3e4).unref();
+function linkJob(owner, path, post, payload, sendFile, json, limited2) {
+  if (path === "/api/link-edit" && post) {
+    const link = clipLink(payload.link);
+    if (!link) return json(400, { error: "url" });
+    if (![python, script, overlay].every((p) => existsSync(p))) return json(503, { error: "setup" });
+    const all = [...jobs.values()], pending = all.filter((j) => j.state === "running");
+    if (pending.length >= 2 || pending.some((j) => j.owner === owner) || all.filter((j) => j.state === "ready" && j.owner !== owner).length >= 10 || limited2("edit:" + owner, 5)) return json(429, { error: "busy" });
+    const folder = mkdtempSync(join(tmpdir(), "r50-edit-"));
+    const job2 = { id: randomUUID(), owner, path: folder, state: "running", progress: 1, expires: Date.now() + 33e4 };
+    jobs.set(job2.id, job2);
+    try {
+      start(job2, link);
+    } catch {
+      clear(job2);
+      return json(503, { error: "setup" });
+    }
+    for (const prior of all) if (prior.owner === owner) clear(prior);
+    return json(202, { id: job2.id });
+  }
+  const match = path.match(/^\/api\/link-edit\/([a-f0-9-]{36})(?:\/(file|preview|cancel))?$/);
+  const job = match && jobs.get(match[1]);
+  if (!match || !job || job.owner !== owner || job.expires <= Date.now()) return json(404, { error: "expired" });
+  if (post && match[2] === "cancel") {
+    clear(job);
+    return json(200, { ok: true });
+  }
+  if (!post && !match[2]) return json(200, { state: job.state, progress: job.progress, error: job.error });
+  if (post || job.state !== "ready") return json(409, { error: "expired" });
+  return sendFile(join(job.path, "ready.mp4"), match[2] === "preview" ? "inline" : "attachment");
+}
+
 // src/server.ts
 import { createServer } from "node:http";
-import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID as randomUUID2, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { resolve as resolve2, extname } from "node:path";
-import { createReadStream, readdirSync as readdirSync2, statSync } from "node:fs";
+import { resolve as resolve3, extname } from "node:path";
+import { createReadStream, readdirSync as readdirSync2, statSync as statSync2 } from "node:fs";
 
 // src/runtime.ts
 import { DatabaseSync } from "node:sqlite";
@@ -1077,7 +1213,7 @@ function sql(strings, ...params) {
     return new SQL([new StringChunk(str)]);
   }
   sql2.raw = raw;
-  function join(chunks, separator) {
+  function join2(chunks, separator) {
     const result = [];
     for (const [i, chunk] of chunks.entries()) {
       if (i > 0 && separator !== void 0) {
@@ -1087,7 +1223,7 @@ function sql(strings, ...params) {
     }
     return new SQL(result);
   }
-  sql2.join = join;
+  sql2.join = join2;
   function identifier(value) {
     return new Name(value);
   }
@@ -3513,7 +3649,7 @@ var SQLiteSelectQueryBuilderBase = class extends TypedQueryBuilder {
       const baseTableName = this.tableName;
       const tableName = getTableLikeName(table);
       for (const item of extractUsedTable(table)) this.usedTables.add(item);
-      if (typeof tableName === "string" && this.config.joins?.some((join) => join.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins?.some((join2) => join2.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (!this.isPartialSelect) {
@@ -4372,7 +4508,7 @@ var SQLiteUpdateBase = class extends QueryPromise {
   createJoin(joinType) {
     return (table, on) => {
       const tableName = getTableLikeName(table);
-      if (typeof tableName === "string" && this.config.joins.some((join) => join.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins.some((join2) => join2.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (typeof on === "function") {
@@ -5453,11 +5589,11 @@ function drizzle(client, config = {}) {
 }
 
 // src/runtime.ts
-import { resolve } from "node:path";
+import { resolve as resolve2 } from "node:path";
 process.umask(63);
-var root = resolve(process.env.DATA || "data");
+var root = resolve2(process.env.DATA || "data");
 mkdirSync(root, { recursive: true, mode: 448 });
-var sqlite = new DatabaseSync(resolve(root, "app.sqlite"));
+var sqlite = new DatabaseSync(resolve2(root, "app.sqlite"));
 sqlite.exec("PRAGMA foreign_keys=ON;PRAGMA journal_mode=WAL;PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS migrations(file TEXT PRIMARY KEY);");
 function atomic(fn) {
   sqlite.exec("BEGIN IMMEDIATE");
@@ -5473,7 +5609,7 @@ function atomic(fn) {
 atomic(() => {
   for (const file of readdirSync("drizzle").filter((n) => n.endsWith(".sql")).sort()) {
     if (sqlite.prepare("SELECT 1 FROM migrations WHERE file=?").get(file)) continue;
-    sqlite.exec(readFileSync(resolve("drizzle", file), "utf8"));
+    sqlite.exec(readFileSync(resolve2("drizzle", file), "utf8"));
     sqlite.prepare("INSERT INTO migrations VALUES(?)").run(file);
   }
   sqlite.exec(`
@@ -9766,7 +9902,7 @@ var NEVER = INVALID;
 
 // src/app/api/studio/route.ts
 var reply = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
-var fail = (error, code = 400) => reply({ error }, code);
+var fail2 = (error, code = 400) => reply({ error }, code);
 var identity = currentUser;
 function normalize(value, clip = false) {
   try {
@@ -9841,23 +9977,23 @@ async function GET() {
 async function POST(req) {
   const who = await identity();
   if (!who) return reply({ login: true }, 401);
-  if (!req.headers.get("content-type")?.startsWith("application/json") || req.headers.get("sec-fetch-site") === "cross-site") return fail("\u0417\u0430\u043F\u0440\u043E\u0441 \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D", 403);
+  if (!req.headers.get("content-type")?.startsWith("application/json") || req.headers.get("sec-fetch-site") === "cross-site") return fail2("\u0417\u0430\u043F\u0440\u043E\u0441 \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D", 403);
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0432\u0432\u0435\u0434\u0451\u043D\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.");
+  if (!parsed.success) return fail2("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0432\u0432\u0435\u0434\u0451\u043D\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.");
   const data = parsed.data, db = getDb();
   const id = who.id, now = Date.now();
   const me = await db.select().from(authors).where(eq(authors.id, id)).get();
   if (data.action === "region") {
-    if (!who.owner) return fail("forbidden", 403);
+    if (!who.owner) return fail2("forbidden", 403);
     await db.insert(regions).values({ country: data.country, status: data.status }).onConflictDoUpdate({ target: regions.country, set: { status: data.status } });
   } else if (data.action === "apply" || data.action === "profile") {
-    if (data.action === "profile" && !me) return fail("register");
-    if (data.action === "apply" && me?.status === "approved") return fail("exists");
+    if (data.action === "profile" && !me) return fail2("register");
+    if (data.action === "apply" && me?.status === "approved") return fail2("exists");
     const rule = await db.select().from(regions).where(eq(regions.country, data.country)).get();
-    if (programStatus(data.country, rule ? [rule] : []) !== "allowed") return fail("blocked");
+    if (programStatus(data.country, rule ? [rule] : []) !== "allowed") return fail2("blocked");
     const channel = normalize(data.channel), extra = data.extra ? normalize(data.extra) : "";
     const third = data.third ? normalize(data.third) : "";
-    if (!channel || data.extra && (!extra || extra === channel) || data.third && (!third || third === channel || third === extra)) return fail("channel");
+    if (!channel || data.extra && (!extra || extra === channel) || data.third && (!third || third === channel || third === extra)) return fail2("channel");
     const username = "@" + data.username.replace(/^@/, "");
     const fields = { nickname: data.nickname || username.slice(1), avatar: data.avatar, country: data.country, extra, third };
     await db.batch([db.insert(authors).values({ id, username, channel, created: now, status: "approved" }).onConflictDoUpdate({ target: authors.id, set: { username, channel, status: "approved" } }), db.insert(profiles).values({ id, ...fields }).onConflictDoUpdate({ target: profiles.id, set: fields })]);
@@ -9865,44 +10001,44 @@ async function POST(req) {
     await db.update(profiles).set({ seen: now }).where(eq(profiles.id, id));
   } else if (data.action === "message" || data.action === "close") {
     const row = data.thread ? await db.select().from(messages).where(eq(messages.id, data.thread)).get() : null;
-    if (data.thread && (!row || row.closed || !who.owner && row.author !== id)) return fail("forbidden", 403);
+    if (data.thread && (!row || row.closed || !who.owner && row.author !== id)) return fail2("forbidden", 403);
     if (data.action === "close") await db.update(messages).set({ closed: 1 }).where(eq(messages.id, data.thread));
     else {
-      if (!me && !who.owner) return fail("register");
-      if (data.staff && (!who.owner || !row)) return fail("forbidden", 403);
+      if (!me && !who.owner) return fail2("register");
+      if (data.staff && (!who.owner || !row)) return fail2("forbidden", 403);
       const mid = crypto.randomUUID();
       await db.insert(messages).values({ id: mid, author: row?.author || id, thread: row?.thread || mid, created: now, owner: data.staff ? 1 : 0, body: data.body });
     }
   } else if (data.action === "sync" || data.action === "connect" || data.action === "disconnect") {
-    if (!me) return fail("register");
+    if (!me) return fail2("register");
     if (data.action === "connect") return reply({ redirect: await oauthStart(id, new URL(req.url).origin) });
     if (data.action === "disconnect") {
       await db.delete(tokens).where(eq(tokens.id, id));
       await db.run(sql`DELETE FROM counters WHERE clip IN (SELECT id FROM clips WHERE author=${id} AND url LIKE 'https://www.tiktok.com/%')`);
     } else return list(who, { sync: await sync(id) });
   } else if (data.action === "wallet" || data.action === "withdraw") {
-    if (!me) return fail("register", 403);
+    if (!me) return fail2("register", 403);
     const auth = await db.select().from(security).where(eq(security.id, id)).get();
     if (auth) {
-      if (auth.until > now) return fail("locked", 429);
+      if (auth.until > now) return fail2("locked", 429);
       const hash = await pinHash(data.pin, auth.salt, id);
       let mismatch = 0;
       for (let i = 0; i < hash.length; i++) mismatch |= hash.charCodeAt(i) ^ auth.hash.charCodeAt(i);
       if (mismatch) {
         await db.run(sql`UPDATE security SET until=CASE WHEN attempts>=4 THEN ${now + 9e5} ELSE until END, attempts=(attempts+1)%5 WHERE id=${id}`);
-        return fail("pin", 403);
+        return fail2("pin", 403);
       }
       await db.update(security).set({ attempts: 0, until: 0 }).where(eq(security.id, id));
-    } else if (data.action === "withdraw") return fail("setup");
+    } else if (data.action === "withdraw") return fail2("setup");
     if (data.action === "wallet") {
-      if (!await validTron(data.wallet)) return fail("wallet");
+      if (!await validTron(data.wallet)) return fail2("wallet");
       const salt = crypto.randomUUID(), hash = await pinHash(data.next || data.pin, salt, id);
       if (auth) await db.update(security).set({ salt, hash, wallet: data.wallet }).where(and(eq(security.id, id), eq(security.hash, auth.hash)));
       else await db.insert(security).values({ id, wallet: data.wallet, salt, hash }).onConflictDoNothing();
       return list(who);
     }
-    if (!auth || auth.wallet !== data.wallet) return fail("wallet");
-    if (!await validTron(data.wallet)) return fail("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0430\u0434\u0440\u0435\u0441 \u043A\u043E\u0448\u0435\u043B\u044C\u043A\u0430 TRON (TRC-20).");
+    if (!auth || auth.wallet !== data.wallet) return fail2("wallet");
+    if (!await validTron(data.wallet)) return fail2("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0430\u0434\u0440\u0435\u0441 \u043A\u043E\u0448\u0435\u043B\u044C\u043A\u0430 TRON (TRC-20).");
     const cents = data.amount * 100;
     const row = await db.get(sql`INSERT INTO payouts (id,author,wallet,blocks,cents,created,state)
  SELECT ${data.id},${who.id},${data.wallet},0,${cents},${Date.now()},'pending'
@@ -9911,20 +10047,20 @@ async function POST(req) {
  AND (SELECT CAST(COALESCE(SUM(verified),0)/${block} AS INTEGER)*${rate * 100} FROM clips WHERE author=${who.id} AND status='approved')
  - (SELECT COALESCE(SUM(cents),0) FROM payouts WHERE author=${who.id} AND state IN ('pending','paid')) >= ${cents}
  ON CONFLICT DO NOTHING RETURNING id`);
-    if (!row) return fail("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432 \u0438\u043B\u0438 \u0437\u0430\u044F\u0432\u043A\u0430 \u0443\u0436\u0435 \u0441\u043E\u0437\u0434\u0430\u043D\u0430. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0431\u0430\u043B\u0430\u043D\u0441.", 409);
+    if (!row) return fail2("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432 \u0438\u043B\u0438 \u0437\u0430\u044F\u0432\u043A\u0430 \u0443\u0436\u0435 \u0441\u043E\u0437\u0434\u0430\u043D\u0430. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0431\u0430\u043B\u0430\u043D\u0441.", 409);
   } else if (data.action === "refresh") {
     const update = await db.update(clips).set({ claimed: data.claimed }).where(and(eq(clips.author, who.id), eq(clips.id, data.id), eq(clips.status, "approved"), lt(clips.claimed, data.claimed), lt(clips.verified, data.claimed))).returning().get();
-    if (!update) return fail("\u041D\u043E\u0432\u044B\u0439 \u0441\u0447\u0451\u0442\u0447\u0438\u043A \u0434\u043E\u043B\u0436\u0435\u043D \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u0442\u044C \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439.");
+    if (!update) return fail2("\u041D\u043E\u0432\u044B\u0439 \u0441\u0447\u0451\u0442\u0447\u0438\u043A \u0434\u043E\u043B\u0436\u0435\u043D \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u0442\u044C \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439.");
   } else if (data.action === "submit") {
-    if (me?.status !== "approved") return fail("\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0439\u0442\u0435\u0441\u044C \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435.", 403);
+    if (me?.status !== "approved") return fail2("\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0439\u0442\u0435\u0441\u044C \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435.", 403);
     const profile = await db.select({ country: profiles.country, status: regions.status }).from(profiles).leftJoin(regions, eq(profiles.country, regions.country)).where(eq(profiles.id, id)).get();
-    if (!profile || programStatus(profile.country, profile.status ? [{ country: profile.country, status: profile.status }] : []) !== "allowed") return fail("blocked");
+    if (!profile || programStatus(profile.country, profile.status ? [{ country: profile.country, status: profile.status }] : []) !== "allowed") return fail2("blocked");
     const url2 = normalize(data.url, true);
-    if (!url2) return fail("videoLink");
+    if (!url2) return fail2("videoLink");
     const row = await db.insert(clips).values({ id: crypto.randomUUID(), url: url2, claimed: data.claimed, verified: 0, status: "approved", author: who.id, created: Date.now() }).onConflictDoNothing().returning().get();
-    if (!row) return fail("\u042D\u0442\u043E\u0442 \u0440\u043E\u043B\u0438\u043A \u0443\u0436\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D.");
+    if (!row) return fail2("\u042D\u0442\u043E\u0442 \u0440\u043E\u043B\u0438\u043A \u0443\u0436\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D.");
   } else {
-    if (!who.owner) return fail("\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0430", 403);
+    if (!who.owner) return fail2("\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0430", 403);
     if (data.action === "recount") {
       const d = env.DB;
       const [, done] = await d.batch([
@@ -9932,15 +10068,15 @@ async function POST(req) {
         d.prepare("UPDATE clips SET verified=?,claimed=? WHERE id=? AND status='approved' AND claimed>verified AND verified<=? AND claimed>=? RETURNING id").bind(data.verified, data.verified, data.id, data.verified, data.verified)
       ]);
       const update = done.results[0];
-      if (!update) return fail("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0447\u0438\u0441\u043B\u043E \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u043E\u0432 \u0438 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0434\u0430\u043D\u043D\u044B\u0435.");
+      if (!update) return fail2("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0447\u0438\u0441\u043B\u043E \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u043E\u0432 \u0438 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0434\u0430\u043D\u043D\u044B\u0435.");
     }
     if (data.action === "reject" || data.action === "paid") {
       const tx = data.action === "paid" ? data.tx.toLowerCase() : null;
       try {
         const updated = await db.update(payouts).set({ state: tx ? "paid" : "rejected", tx, resolved: Date.now() }).where(and(eq(payouts.id, data.id), eq(payouts.state, "pending"))).returning().get();
-        if (!updated) return fail("\u0417\u0430\u044F\u0432\u043A\u0430 \u0443\u0436\u0435 \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u0430\u043D\u0430.", 409);
+        if (!updated) return fail2("\u0417\u0430\u044F\u0432\u043A\u0430 \u0443\u0436\u0435 \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u0430\u043D\u0430.", 409);
       } catch (e) {
-        if (String(e).includes("UNIQUE") || String(e.cause).includes("UNIQUE")) return fail("\u042D\u0442\u043E\u0442 TXID \u0443\u0436\u0435 \u0443\u043A\u0430\u0437\u0430\u043D \u0434\u043B\u044F \u0434\u0440\u0443\u0433\u043E\u0439 \u0432\u044B\u043F\u043B\u0430\u0442\u044B.", 409);
+        if (String(e).includes("UNIQUE") || String(e.cause).includes("UNIQUE")) return fail2("\u042D\u0442\u043E\u0442 TXID \u0443\u0436\u0435 \u0443\u043A\u0430\u0437\u0430\u043D \u0434\u043B\u044F \u0434\u0440\u0443\u0433\u043E\u0439 \u0432\u044B\u043F\u043B\u0430\u0442\u044B.", 409);
         throw e;
       }
     }
@@ -9981,15 +10117,15 @@ if (!admin || process.argv.includes("--reset-admin")) {
     if (admin) {
       stmt("UPDATE accounts SET hash=?,salt=? WHERE id=?").run(hash, salt, admin.id);
       stmt("DELETE FROM sessions WHERE account=?").run(admin.id);
-    } else stmt("INSERT INTO accounts VALUES(?,?,?,?,1)").run(randomUUID(), "admin", salt, hash);
+    } else stmt("INSERT INTO accounts VALUES(?,?,?,?,1)").run(randomUUID2(), "admin", salt, hash);
   });
   if (process.argv.includes("--reset-admin")) process.exit(0);
 }
 delete process.env.ADMIN_INIT;
 var allowed = /* @__PURE__ */ new Map();
 for (const p of readdirSync2("public", { recursive: true })) {
-  const file = resolve2("public", p);
-  if (statSync(file).isFile()) allowed.set("/" + p, file);
+  const file = resolve3("public", p);
+  if (statSync2(file).isFile()) allowed.set("/" + p, file);
 }
 var types = { ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".woff": "font/woff", ".svg": "image/svg+xml", ".webp": "image/webp", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".txt": "text/plain" };
 var html = '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg"><title>\u0420\u0430\u043A\u0435\u0442\u043A\u043050</title><link rel="stylesheet" href="/client.css"><script src="/client.js" defer></script></head><body><div id="root"></div></body></html>';
@@ -10013,7 +10149,34 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(object));
   };
-  const fail2 = (status) => json(status, { error: "request" });
+  function sendFile(file, disposition) {
+    const size = statSync2(file).size;
+    const headers = { "Content-Type": types[extname(file)] || "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": disposition ? "private, no-store" : "private, no-cache" };
+    if (disposition) headers["Content-Disposition"] = disposition + '; filename="RAKETKA50.mp4"';
+    let start2 = 0, end = size - 1, code = 200;
+    if (req.headers.range) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+      if (m && (m[1] || m[2])) {
+        if (m[1]) {
+          start2 = Number(m[1]);
+          if (m[2]) end = Math.min(end, Number(m[2]));
+        } else start2 = Math.max(0, size - Number(m[2]));
+        if (start2 > end || start2 >= size) {
+          res.writeHead(416, { "Content-Range": "bytes */" + size });
+          return res.end();
+        }
+        headers["Content-Range"] = "bytes " + start2 + "-" + end + "/" + size;
+        code = 206;
+      }
+    }
+    res.writeHead(code, { ...headers, "Content-Length": end - start2 + 1 });
+    if (req.method === "HEAD") return res.end();
+    const stream = createReadStream(file, { start: start2, end });
+    res.once("close", () => stream.destroy());
+    stream.on("error", () => res.destroy());
+    return stream.pipe(res);
+  }
+  const fail3 = (status) => json(status, { error: "request" });
   const redirect = (to) => {
     res.writeHead(303, { Location: to });
     res.end();
@@ -10025,12 +10188,12 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
   res.setHeader("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: blob:; worker-src 'self' blob:");
   try {
     if (req.url === "/healthz" && req.method === "GET") return json(200, { ok: stmt("SELECT 1 AS ok").get().ok === 1 });
-    if (req.headers.host !== origin.host || !req.url.startsWith("/") || req.url.startsWith("//")) return fail2(400);
+    if (req.headers.host !== origin.host || !req.url.startsWith("/") || req.url.startsWith("//")) return fail3(400);
     const url2 = new URL(req.url, origin), p = url2.pathname;
-    if (url2.origin !== origin.origin) return fail2(400);
+    if (url2.origin !== origin.origin) return fail3(400);
     const post = req.method === "POST";
-    if (!post && !["GET", "HEAD"].includes(req.method)) return fail2(405);
-    if (post && (req.headers.origin !== origin.origin || req.headers["content-type"]?.split(";")[0] !== "application/json")) return fail2(403);
+    if (!post && !["GET", "HEAD"].includes(req.method)) return fail3(405);
+    if (post && (req.headers.origin !== origin.origin || req.headers["content-type"]?.split(";")[0] !== "application/json")) return fail3(403);
     const sid = (req.headers.cookie || "").split(";").map((s) => s.trim()).find((s) => s.startsWith(prefix + "="))?.split("=")[1];
     const account2 = sid && stmt("SELECT a.id,a.owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.hash=? AND s.expires>?").get(sha(sid), Date.now());
     const who = account2 ? { id: account2.id, owner: !!account2.owner } : null;
@@ -10040,52 +10203,29 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
       return res.end(html);
     }
     if (!post && allowed.has(p)) {
-      if (!who && !["/client.css", "/client.js", "/orbit.webp", "/favicon.svg", "/Inter_400Regular.woff", "/Inter_700Bold.woff", "/Oswald_700Bold.woff"].includes(p)) return fail2(401);
-      if (p.startsWith("/cut/") && !who?.owner && !stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id)) return fail2(403);
-      const file = allowed.get(p), size = statSync(file).size;
-      const headers = { "Content-Type": types[extname(file)] || "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": "private, no-cache" };
-      let start = 0, end = size - 1, code = 200;
-      if (req.headers.range) {
-        const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
-        if (m && (m[1] || m[2])) {
-          if (m[1]) {
-            start = Number(m[1]);
-            if (m[2]) end = Math.min(end, Number(m[2]));
-          } else start = Math.max(0, size - Number(m[2]));
-          if (start > end || start >= size) {
-            res.writeHead(416, { "Content-Range": "bytes */" + size });
-            return res.end();
-          }
-          headers["Content-Range"] = "bytes " + start + "-" + end + "/" + size;
-          code = 206;
-        }
-      }
-      res.writeHead(code, { ...headers, "Content-Length": end - start + 1 });
-      if (req.method === "HEAD") return res.end();
-      const stream = createReadStream(file, { start, end });
-      res.once("close", () => stream.destroy());
-      stream.on("error", () => res.destroy());
-      return stream.pipe(res);
+      if (!who && !["/client.css", "/client.js", "/orbit.webp", "/favicon.svg", "/Inter_400Regular.woff", "/Inter_700Bold.woff", "/Oswald_700Bold.woff"].includes(p)) return fail3(401);
+      if (p.startsWith("/cut/") && !who?.owner && !stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id)) return fail3(403);
+      return sendFile(allowed.get(p));
     }
-    if (!p.startsWith("/api/")) return fail2(404);
+    if (!p.startsWith("/api/")) return fail3(404);
     const ip = process.env.TRUST_PROXY === "1" ? String(req.headers["x-forwarded-for"] || "").split(",").at(-1).trim() : req.socket.remoteAddress;
-    if (post && limited("api:" + (who?.id || ip), 120)) return fail2(429);
+    if (post && limited("api:" + (who?.id || ip), 120)) return fail3(429);
     let input = "", payload;
     if (post) {
       const chunks = [];
       let len = 0;
       for await (const chunk of req) {
         len += chunk.length;
-        if (len > 16384) return fail2(413);
+        if (len > 16384) return fail3(413);
         chunks.push(chunk);
       }
       input = Buffer.concat(chunks).toString();
       try {
         payload = JSON.parse(input);
       } catch {
-        return fail2(400);
+        return fail3(400);
       }
-      if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail2(400);
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail3(400);
     }
     const cookie = (token, seconds) => res.setHeader("Set-Cookie", prefix + "=" + token + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + seconds + (tls ? "; Secure" : ""));
     if (post && p === "/api/logout") {
@@ -10095,11 +10235,11 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
     }
     if (post && (p === "/api/register" || p === "/api/login")) {
       const login = String(payload.login || "").toLowerCase().trim(), password = payload.password;
-      if (limited("ip:" + ip, 15) || limited("name:" + login.slice(0, 32), 8) || hashing >= 4) return fail2(429);
-      if (!/^[a-z0-9_]{3,32}$/.test(login) || typeof password !== "string" || password.length < 12 || password.length > 128) return fail2(400);
+      if (limited("ip:" + ip, 15) || limited("name:" + login.slice(0, 32), 8) || hashing >= 4) return fail3(429);
+      if (!/^[a-z0-9_]{3,32}$/.test(login) || typeof password !== "string" || password.length < 12 || password.length > 128) return fail3(400);
       const register = p === "/api/register", code = sha(String(payload.code || "").trim());
       let row = stmt("SELECT id,salt,hash FROM accounts WHERE login=?").get(login);
-      if (register && (row || !stmt("SELECT 1 FROM invites WHERE hash=? AND expires>?").get(code, Date.now()))) return fail2(403);
+      if (register && (row || !stmt("SELECT 1 FROM invites WHERE hash=? AND expires>?").get(code, Date.now()))) return fail3(403);
       const salt = row?.salt || key2();
       hashing++;
       let hash;
@@ -10109,16 +10249,16 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
         hashing--;
       }
       if (register) {
-        const id = randomUUID();
+        const id = randomUUID2();
         const ok = atomic(() => {
           if (stmt("SELECT 1 FROM accounts WHERE login=?").get(login)) return false;
           if (!stmt("DELETE FROM invites WHERE hash=? AND expires>?").run(code, Date.now()).changes) return false;
           stmt("INSERT INTO accounts VALUES(?,?,?,?,0)").run(id, login, salt, hash);
           return true;
         });
-        if (!ok) return fail2(403);
+        if (!ok) return fail3(403);
         row = { id };
-      } else if (!row || !timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(row.hash, "hex"))) return fail2(401);
+      } else if (!row || !timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(row.hash, "hex"))) return fail3(401);
       const token = key2(), seconds = 7 * 86400;
       if (sid) stmt("DELETE FROM sessions WHERE hash=?").run(sha(sid));
       stmt("INSERT INTO sessions VALUES(?,?,?)").run(sha(token), row.id, Date.now() + seconds * 1e3);
@@ -10126,8 +10266,12 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
       return json(200, { ok: true });
     }
     if (!who) return json(401, { login: true });
+    if (p === "/api/link-edit" || p.startsWith("/api/link-edit/")) {
+      if (!who.owner && !stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id)) return fail3(403);
+      return linkJob(who.id, p, post, payload, sendFile, json, limited);
+    }
     if (post && p === "/api/invite") {
-      if (!who.owner) return fail2(403);
+      if (!who.owner) return fail3(403);
       const code = randomBytes(16).toString("hex");
       stmt("INSERT INTO invites VALUES(?,?)").run(sha(code), Date.now() + 864e5);
       return json(200, { code });
@@ -10139,12 +10283,12 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
       if (!post && p === "/api/tiktok/callback") return GET3(request);
       return null;
     });
-    if (!result) return fail2(404);
+    if (!result) return fail3(404);
     res.writeHead(result.status, Object.fromEntries(result.headers));
     res.end(Buffer.from(await result.arrayBuffer()));
   } catch (e) {
     console.error("Request failed", e.name, e.code || "", e.stack?.split("\n").find((line) => line.includes("server.mjs:"))?.trim());
-    if (!res.headersSent) fail2(500);
+    if (!res.headersSent) fail3(500);
     else res.destroy();
   }
 });

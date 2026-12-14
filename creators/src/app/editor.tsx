@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Clapperboard,Download,Upload,Scissors,Film,Play,Pause,MoveVertical,Clock3,Volume2,Share2,RotateCcw,Smartphone,Check,ArrowLeftRight} from 'lucide-react'
 import './mobile-editor.css'
+import {LinkEditor} from './link-editor'
 
 type Source={file:File,url:string}
 const ad=4.4
@@ -23,6 +24,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  const [panel,choose]=useState(0),[playing,play]=useState(false),[clock,tick]=useState(0)
  const worker=useRef<Worker|null>(null),video=useRef<HTMLVideoElement>(null),box=useRef<HTMLDivElement>(null)
  const voice=useRef<HTMLAudioElement>(null),drag=useRef<{id:number,y:number,pos:number}|null>(null)
+ const [linked,linkLock]=useState(false)
  const active=stage.percent>0
  const ratio=vertical?9/16:meta.width/(meta.height||1)
  const maxWidth=Math.max(.01,Math.min(.98,Math.floor(120/ratio)/100))
@@ -127,7 +129,8 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  return <div className="editor" ref={box} data-rendering={active||undefined}>
  <div className="row editorTitle"><b><Clapperboard size={20}/>{t('Монтаж','Editor')}</b>
  {meta.width>0&&!active&&!result?<button className="cutReset" onClick={()=>defaults(meta.width/meta.height,meta.duration)}><RotateCcw size={16}/>{t('Сбросить','Reset')}</button>:<small>{t('MP4 · до 720p','MP4 · up to 720p')}</small>}</div>
- {result?<div className="ready">
+ {!source&&<LinkEditor en={en} visible={visible} lock={linkLock}/>}
+ {linked?null:result?<div className="ready">
  <video key={result.url} controls playsInline src={result.url} onLoadedMetadata={e=>e.currentTarget.currentTime=start+.5}/>
  <div className="row cutDone"><b><Check size={17}/>{t('Готово','Ready')}</b><small>{time(length)} · {(result.file.size/1048576).toFixed(1)} {t('МБ','MB')}</small></div>
  <a className="primary" href={result.url} download={result.file.name}><Download size={18}/>{t('Скачать видео','Download video')}</a>
@@ -196,7 +199,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  </>}
  </>}
  {error&&<p className="hint" role="alert">{error}</p>}
- <details className="downloads" open={!source}><summary><Film size={18}/>{t('Материалы Ракетка50','Ракетка50 assets')}</summary>
+ <details className="downloads" open={!source&&!linked}><summary><Film size={18}/>{t('Материалы Ракетка50','Ракетка50 assets')}</summary>
  <img src="/cut/banner.jpg" alt="Ракетка50 · Сигналы в Telegram"/>
  <a download href="/cut/R50-Take2-Green.mp4"><Download size={17}/>{t('Вставка на зелёном фоне · MP4','Green screen banner · MP4')}</a>
  <a download href="/cut/R50-Take2.mp3"><Download size={17}/>{t('Озвучка · MP3','Voice-over · MP3')}</a>

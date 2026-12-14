@@ -1,0 +1,86 @@
+import {spawn,type ChildProcess} from 'node:child_process'
+import {randomUUID} from 'node:crypto'
+import {mkdtempSync,rmSync,statSync,existsSync} from 'node:fs'
+import {join,resolve} from 'node:path'
+import {tmpdir} from 'node:os'
+import {clipLink} from './video-link'
+
+type Job={id:string,owner:string,path:string,state:string,progress:number,expires:number,child?:ChildProcess,error?:string}
+const jobs=new Map<string,Job>()
+const python=resolve('../link-env/bin/python')
+const script=resolve('link-render.py')
+const overlay=resolve('public/cut/overlay.mp4')
+const errors=new Set(['access','duration','limit','clean','media','encode','setup','timeout','source'])
+function removeTemp(path:string){
+ try{rmSync(path,{recursive:true,force:true,maxRetries:2})}
+ catch{console.error('Temporary video cleanup failed')}
+}
+function clear(job:Job){
+ jobs.delete(job.id)
+ if(job.child?.pid){try{process.kill(-job.child.pid,'SIGKILL')}catch{}}
+ removeTemp(job.path)
+}
+function fail(job:Job,error:string){
+ job.state='error';job.error=error;job.expires=Date.now()+120000
+ removeTemp(job.path)
+}
+function start(job:Job,link:string){
+ const child=spawn(python,['-I',script,link,overlay,process.execPath],{
+  detached:true,cwd:job.path,stdio:['ignore','pipe','ignore'],
+  env:{HOME:job.path,TMPDIR:job.path,PATH:'/usr/bin:/bin',LANG:'C.UTF-8',OPENBLAS_NUM_THREADS:'1'}
+ })
+ job.child=child
+ let error='source',buf=''
+ const timer=setTimeout(()=>{
+  error='timeout'
+  if(child.pid)try{process.kill(-child.pid,'SIGKILL')}catch{}
+ },300000)
+ child.on('error',()=>{error='setup'})
+ child.stdout.setEncoding('utf8')
+ child.stdout.on('data',chunk=>{
+  const lines=(buf+chunk).split('\n')
+  buf=lines.pop()!.slice(0,100)
+  for(const line of lines){
+   if(errors.has(line))error=line
+   if(/^\d{1,2}$/.test(line))job.progress=Math.max(job.progress,Number(line))
+  }
+ })
+ child.once('close',code=>{
+  clearTimeout(timer)
+  job.child=undefined
+  if(!jobs.has(job.id))return removeTemp(job.path)
+  if(code===0){
+   const file=statSync(join(job.path,'ready.mp4'),{throwIfNoEntry:false})
+   if(file?.isFile()&&file.size>1500&&file.size<=210*1024*1024){
+    job.state='ready';job.progress=100;job.expires=Date.now()+15*60000
+    return
+   }
+   error='encode'
+  }
+  fail(job,error)
+ })
+}
+setInterval(()=>{for(const job of jobs.values())if(job.expires<=Date.now())clear(job)},30000).unref()
+
+export function linkJob(owner:string,path:string,post:boolean,payload:any,sendFile:(file:string,disposition:string)=>void,json:(status:number,body:unknown)=>void,limited:(id:string,max:number)=>boolean){
+ if(path==='/api/link-edit'&&post){
+  const link=clipLink(payload.link)
+  if(!link)return json(400,{error:'url'})
+  if(![python,script,overlay].every(p=>existsSync(p)))return json(503,{error:'setup'})
+  const all=[...jobs.values()],pending=all.filter(j=>j.state==='running')
+  if(pending.length>=2||pending.some(j=>j.owner===owner)||all.filter(j=>j.state==='ready'&&j.owner!==owner).length>=10||limited('edit:'+owner,5))return json(429,{error:'busy'})
+  const folder=mkdtempSync(join(tmpdir(),'r50-edit-'))
+  const job:Job={id:randomUUID(),owner,path:folder,state:'running',progress:1,expires:Date.now()+330000}
+  jobs.set(job.id,job)
+  try{start(job,link)}catch{clear(job);return json(503,{error:'setup'})}
+  for(const prior of all)if(prior.owner===owner)clear(prior)
+  return json(202,{id:job.id})
+ }
+ const match=path.match(/^\/api\/link-edit\/([a-f0-9-]{36})(?:\/(file|preview|cancel))?$/)
+ const job=match&&jobs.get(match[1])
+ if(!match||!job||job.owner!==owner||job.expires<=Date.now())return json(404,{error:'expired'})
+ if(post&&match[2]==='cancel'){clear(job);return json(200,{ok:true})}
+ if(!post&&!match[2])return json(200,{state:job.state,progress:job.progress,error:job.error})
+ if(post||job.state!=='ready')return json(409,{error:'expired'})
+ return sendFile(join(job.path,'ready.mp4'),match[2]==='preview'?'inline':'attachment')
+}
