@@ -116,6 +116,14 @@ function linkJob(owner, path, post, payload, sendFile, json, limited2) {
     const cards = payload.cards ?? {};
     if (typeof cards !== "object" || Array.isArray(cards) || Object.keys(cards).some((k) => k !== "intro" && k !== "outro")) return json(400, { error: "media" });
     const frames = /* @__PURE__ */ new Map();
+    if (payload.lower !== void 0 && (typeof payload.lower !== "boolean" || payload.header === void 0)) return json(400, { error: "media" });
+    if (payload.header !== void 0) {
+      const h = payload.header;
+      if (Object.keys(cards).length || typeof h !== "string" || h.length !== 540 * 64 * 4) return json(400, { error: "media" });
+      const rgb = Buffer.from(h, "base64");
+      if (rgb.length !== 540 * 64 * 3) return json(400, { error: "media" });
+      frames.set("header", rgb);
+    }
     for (const key3 of ["intro", "outro"]) {
       const data = cards[key3];
       if (data === void 0) continue;
@@ -132,6 +140,7 @@ function linkJob(owner, path, post, payload, sendFile, json, limited2) {
     jobs.set(job2.id, job2);
     try {
       for (const [key3, pixels] of frames) writeFileSync(join(folder, key3 + ".rgb"), pixels, { flag: "wx", mode: 384 });
+      if (payload.lower) writeFileSync(join(folder, "lower"), "1", { flag: "wx", mode: 384 });
       start(job2, link);
     } catch {
       clear(job2);

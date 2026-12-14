@@ -6,7 +6,7 @@ async function asset(path){
  if(!response.ok)throw Error('Материалы не загрузились. Проверь подключение и повтори попытку.')
  return response
 }
-async function render({cards={},file,width,height,duration,start,position,scale,volume,from=0,vertical=false}){
+async function render({cards={},header,lower=false,file,width,height,duration,start,position,scale,volume,from=0,vertical=false}){
  stage('Загружаем редактор',2)
  const [engine,overlay]=await Promise.all([asset('engine.bin'),asset('overlay.mp4')])
  const stream=engine.body.pipeThrough(new DecompressionStream('gzip'))
@@ -45,12 +45,32 @@ async function render({cards={},file,width,height,duration,start,position,scale,
  }
  const crop=vertical?'crop='+width+':'+height+',':''
  const ratio=Math.min(1,1280/Math.max(width,height),720/Math.min(width,height))
- const w=even(width*ratio),h=even(height*ratio)
+ const w=header?(width>=720?720:540):even(width*ratio),h=header?(width>=720?1280:960):even(height*ratio)
+ const inputs=[]
+ let layout='[0:v:0]setpts=PTS-STARTPTS,fps=30,'+crop+'scale='+w+':'+h+':flags=fast_bilinear,setsar=1,format=yuv420p[base]'
+ if(header){
+  ff.FS.writeFile('header.rgb',Uint8Array.from(atob(header),c=>c.charCodeAt(0)))
+  inputs.push('-f','rawvideo','-pixel_format','rgb24','-video_size','540x64','-framerate','30','-i','header.rgb')
+  const head=even(w*64/540),top=even(h*.05),bar=even(h*.006),available=h-head-2*top-bar
+  const brandY=lower?h-top-head:top,barY=lower?top:h-top-bar,videoY=top+(lower?bar:head)
+  if(lower)position=.24
+  layout=[
+   '[0:v]setpts=PTS-STARTPTS,fps=30,setsar=1,split[fill][subject]',
+   '[fill]scale=54:96:force_original_aspect_ratio=increase,crop=54:96,boxblur=6:2,eq=brightness=-0.16:saturation=1.25,scale='+w+':'+h+':flags=fast_bilinear,setsar=1,format=yuv420p[bg]',
+   '[subject]scale='+w+':'+available+':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg]',
+   '[bg][fg]overlay=(W-w)/2:'+videoY+'+('+available+'-h)/2:shortest=1[clip]',
+   '[2:v]split[brand][swatch]',
+   '[brand]scale='+w+':'+head+',setsar=1[tag]',
+   '[swatch]crop=4:4:0:0,scale='+w+':'+bar+',setsar=1[line]',
+   '[clip][tag]overlay=0:'+brandY+'[tagged]',
+   "[tagged][line]overlay=x='W*(min(t/"+duration+",1)-1)':y="+barY+":eval=frame,format=yuv420p[base]"
+  ].join(';')
+ }
  const bw=even(Math.min(w*scale, h*1.2)),bh=even(bw*400/1040)
  const y=2*Math.round((h-bh)*position/2)
  const delay=Math.round(1000*start)
  let graph=[
-  '[0:v:0]setpts=PTS-STARTPTS,fps=30,'+crop+'scale='+w+':'+h+':flags=fast_bilinear,setsar=1,format=yuv420p[base]',
+  layout,
   '[1:v]split[image][mask]',
   '[image]crop=1040:400:0:0[rgb]',
   '[mask]crop=1040:400:0:400,extractplanes=y[alpha]',
@@ -60,7 +80,6 @@ async function render({cards={},file,width,height,duration,start,position,scale,
   audio?"[0:a:"+track+"]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume="+volume+":enable='between(t,"+start+","+(start+4.4)+")'[music];[music][voice]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.95:level=0,apad[sound]":"[voice]apad[sound]"
  ].join(';')
  const frames=['intro','outro'].filter(key=>cards[key])
- const inputs=[]
  let picture='[out]',sound='[sound]'
  if(frames.length){
   const segments=['[body]']

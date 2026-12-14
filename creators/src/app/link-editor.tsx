@@ -1,6 +1,7 @@
 import {AnalysisCards,emptyCards,frames} from './analysis-cards'
 import {useState,useRef,useEffect} from 'react'
 import {Link2,Download,Scissors,Check,Copy} from 'lucide-react'
+import {autoStyle} from './auto-style'
 import {clipLink} from '../video-link'
 
 type Job={id:string,progress:number,state:string,error?:string}
@@ -14,7 +15,7 @@ function saved(){
 function remember(id?:string){
  try{if(id)sessionStorage.setItem(key,id);else sessionStorage.removeItem(key)}catch{}
 }
-export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v:boolean)=>void}){
+export function LinkEditor({automatic,en,visible,lock}:{automatic:boolean,en:boolean,visible:boolean,lock:(v:boolean)=>void}){
  const [draft,change]=useState(emptyCards)
  const t=(ru:string,eng:string)=>en?eng:ru
  const [value,set]=useState(''),[job,update]=useState<Job|undefined>(saved),[pending,wait]=useState(false),[error,show]=useState('')
@@ -38,18 +39,25 @@ export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v
   login:t('Войди в кабинет ещё раз.','Sign in again.'),
   network:t('Нет связи с сервером. Проверь интернет.','Could not connect. Check your connection.')
  }
- async function begin(){
-  const link=clipLink(value)
+ const sending=useRef(false)
+ function pasted(raw:string){
+  const text=raw.trim()
+  set(text);show('')
+  if(automatic&&clipLink(text))begin(text)
+ }
+ async function begin(raw=value,replace=false){
+  const link=clipLink(raw)
   if(!link)return show('url')
-  if(job||pending)return
+  if((job&&!replace)||pending||sending.current)return
+  sending.current=true
   show('');wait(true)
   try{
-   const r=await fetch('/api/link-edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({link,cards:frames(draft,en)})})
+   const r=await fetch('/api/link-edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(automatic?{link,...autoStyle(link)}:{link,cards:frames(draft,en)})})
    const data=await r.json()
    if(!r.ok||!data.id)return show(r.status===401?'login':r.status===429?'busy':data.error||'source')
    remember(data.id);auto.current=true
    update({id:data.id,state:'running',progress:1})
-  }catch{show('network')}finally{wait(false)}
+  }catch{show('network')}finally{sending.current=false;wait(false)}
  }
  async function reset(){
   if(!path)return
@@ -88,7 +96,7 @@ export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v
   if(ready&&visible&&auto.current&&download.current){auto.current=false;download.current.click()}
  },[ready,visible])
  async function paste(){
-  try{set((await navigator.clipboard.readText()).trim());show('')}catch{document.getElementById('video-link')?.focus()}
+  try{pasted(await navigator.clipboard.readText())}catch{document.getElementById('video-link')?.focus()}
  }
  return <section className="linkEdit">
  {ready?<div className="ready">
@@ -96,6 +104,7 @@ export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v
   <video ref={player} src={path+'/preview'} playsInline controls preload="none"/>
   <a className="primary" ref={download} href={path+'/file'} download="RAKETKA50.mp4"><Download size={18}/>{t('Скачать MP4','Download MP4')}</a>
   <small>{t('Если загрузка не началась, нажми «Скачать MP4». Файл хранится 15 минут.','If the download did not start, tap Download MP4. The file expires in 15 minutes.')}</small>
+  {automatic&&value&&<button className="account" disabled={pending} onClick={()=>begin(value,true)}>{t('Другой стиль','Another style')}</button>}
   <button className="account" disabled={pending} onClick={reset}>{t('Удалить и начать заново','Delete and start over')}</button>
  </div>:active?<div role="status" className="cutProgress">
   <div className="row"><b>{job.progress<14?t('Проверяем ссылку','Checking link'):job.progress<34?t('Загружаем видео','Downloading video'):t('Добавляем Ракетка50','Adding Ракетка50')}</b><b>{job.progress}%</b></div>
@@ -104,12 +113,20 @@ export function LinkEditor({en,visible,lock}:{en:boolean,visible:boolean,lock:(v
   <button className="account" onClick={reset} disabled={pending}>{t('Отменить монтаж','Cancel export')}</button>
  </div>:<form onSubmit={e=>{e.preventDefault();begin()}}>
   <label htmlFor="video-link"><b><Link2 size={18}/>YouTube · Shorts · TikTok</b></label>
-  <div className="linkField"><input id="video-link" type="text" inputMode="url" placeholder={t('Ссылка на видео','Video link')} autoCapitalize="none" spellCheck={false} autoComplete="off" value={value} maxLength={2048} disabled={pending} onChange={e=>{set(e.target.value);show('')}}/>
+  <div className="linkField"><input id="video-link" type="text" inputMode="url" placeholder={t('Ссылка на видео','Video link')} autoCapitalize="none" spellCheck={false} autoComplete="off" value={value} maxLength={2048} disabled={pending} onPaste={e=>{
+    const text=e.clipboardData.getData('text/plain')
+    if(text&&automatic&&clipLink(text)){e.preventDefault();pasted(text)}
+   }} onChange={e=>{
+    const text=e.currentTarget.value
+    if(automatic&&text.length-value.length>4&&clipLink(text))pasted(text)
+    else {set(text);show('')}
+   }}/>
    {navigator.clipboard?.readText&&<button type="button" aria-label={t('Вставить ссылку','Paste link')} onClick={paste} disabled={pending}><Copy size={18}/></button>}
   </div>
+  {automatic?<small>{t('9:16 без обрезки · Размытый фон, логотип, шкала времени и вставка с озвучкой.','9:16 · Full frame, matching background, logo, progress bar and voice-over.')}</small>:<>
   <small>{t('Вставка с голосом появится ближе к концу ролика. Сохраним исходные пропорции.','The voice-over and banner appear near the end. We keep the original aspect ratio.')}</small>
-  <AnalysisCards draft={draft} change={change} en={en} disabled={pending}/>
-  <button className="primary" disabled={pending||!value.trim()}><Scissors size={17}/>{pending?t('Запускаем…','Starting…'):t('Смонтировать и скачать','Edit and download')}</button>
+  <AnalysisCards draft={draft} change={change} en={en} disabled={pending}/></>}
+  {(!automatic||value.trim())&&<button className="primary" disabled={pending||!value.trim()}><Scissors size={17}/>{pending?t('Запускаем…','Starting…'):t('Смонтировать и скачать','Edit and download')}</button>}
   <small>{t('От 4,4 с до 3 мин · до 200 МБ. Используй видео, которые тебе разрешено скачивать и редактировать. Встроенные логотипы останутся.','4.4–180 seconds · up to 200 MB. Only use videos you may download and edit. Embedded logos remain.')}</small>
  </form>}
  {error&&<p role="alert" className="hint">{messages[error]||messages.source}</p>}

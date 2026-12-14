@@ -54,6 +54,10 @@ try{
  for(const cards of [{intro:'abc'},{outro:123},{invalid:'frame'},[]]){
   assert.equal((await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',cards},400)).error,'media')
  }
+ await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',lower:'yes'},400)
+ for(const header of [null,42,'short','!'.repeat(540*64*4)]){
+  assert.equal((await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',header},400)).error,'media')
+ }
  await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',cards:{intro:'x'.repeat(1000000)}},413)
  await req('admin','/api/link-edit',{link:'https://youtu.be/a1234567890'},403,{origin:'https://wrong.invalid'})
  await req('a','/api/link-edit/'+randomUUID()+'/file',null,404)

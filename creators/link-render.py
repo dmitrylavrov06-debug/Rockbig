@@ -234,6 +234,27 @@ def embedded_audio(streams):
         return candidates[0]
     raise Stop('original')
 
+def auto_layout(w,h,d,index,lower):
+    # Keep the full picture inside a portrait canvas. Only the background is cropped.
+    head=2*round(w*64/1080)
+    top=2*round(h*.05/2)
+    bar=2*round(h*.006/2)
+    available=h-head-2*top-bar
+    brand_y=h-top-head if lower else top
+    bar_y=top if lower else h-top-bar
+    video_y=top+(bar if lower else head)
+    return ';'.join([
+        '[0:v]setpts=PTS-STARTPTS,fps=30,setsar=1,split[fill][subject]',
+        f'[fill]scale=54:96:force_original_aspect_ratio=increase,crop=54:96,boxblur=6:2,'
+        f'eq=brightness=-0.16:saturation=1.25,scale={w}:{h},setsar=1,format=yuv420p[bg]',
+        f'[subject]scale={w}:{available}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg]',
+        f'[bg][fg]overlay=(W-w)/2:{video_y}+({available}-h)/2:shortest=1[clip]',
+        f'[{index}:v]split[brand][swatch]',
+        f'[brand]scale={w}:{head},setsar=1[tag]',
+        f'[swatch]crop=4:4:0:0,scale={w}:{bar},setsar=1[line]',
+        f'[clip][tag]overlay=0:{brand_y}[tagged]',
+        f"[tagged][line]overlay=x='W*(min(t/{d},1)-1)':y={bar_y}:eval=frame,format=yuv420p[base]"])
+
 def render(overlay):
     emit(34)
     probe=subprocess.run(['/usr/bin/ffprobe','-v','error','-protocol_whitelist','file','-f','mov',
@@ -254,9 +275,13 @@ def render(overlay):
     scale=min(1,1280/max(width,height),720/min(width,height))
     even=lambda x:max(2,int(x/2+.5)*2)
     w,h=even(width*scale),even(height*scale)
-    bw=even(min(w*(.49 if width>height else .76),h*1.2))
+    auto=Path('header.rgb').is_file()
+    lower=auto and Path('lower').exists()
+    if auto:
+        w,h=(720,1280) if width>=720 else (540,960)
+    bw=even(min(w*(.76 if auto or width<=height else .49),h*1.2))
     bh=even(bw/2.6)
-    y=2*round((h-bh)*.45/2)
+    y=2*round((h-bh)*((.24 if lower else .76) if auto else .45)/2)
     graph=[
       f'[0:v:0]setpts=PTS-STARTPTS,fps=30,scale={w}:{h},setsar=1,format=yuv420p[base]',
       '[1:v:0]split[image][mask]','[image]crop=1040:400:0:0[rgb]',
@@ -273,6 +298,9 @@ def render(overlay):
     track='audio.webm' if Path('audio.webm').exists() else 'audio.m4a'
     separate=Path(track).exists()
     if separate: add(track)
+    if auto:
+        cmd+=['-f','rawvideo','-pixel_format','rgb24','-video_size','540x64','-framerate','30','-i','header.rgb']
+        graph[0]=auto_layout(w,h,d,3 if separate else 2,lower)
     if audio or separate:
         index=0 if separate else embedded_audio(info['streams'])
         graph.append(f"[{2 if separate else 0}:a:{index}]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=0.12:enable='between(t,{start},{start+4.4})'[music]")
@@ -303,7 +331,7 @@ def render(overlay):
             if line.startswith('out_time_us=') and line[12:].strip().isdigit():
                 emit(min(99,35+int(64*int(line[12:])/(d*1000000))))
         if proc.wait()!=0: raise Stop('encode')
-    for f in ('input.mp4','audio.m4a','audio.webm','intro.rgb','outro.rgb'):
+    for f in ('input.mp4','audio.m4a','audio.webm','intro.rgb','outro.rgb','header.rgb','lower'):
         Path(f).unlink(missing_ok=True)
 
 def main():
@@ -312,7 +340,8 @@ def main():
     socket.getaddrinfo=public_lookup
     emit(3)
     if sys.argv[1]=='--check':
-        # Used from a disposable directory by the installer, never from the web API.
+        # Exercise the full automatic layout inside the installer's disposable folder.
+        Path('header.rgb').write_bytes(bytes([32,24,24])*(540*64))
         subprocess.run(['/usr/bin/ffmpeg','-nostdin','-v','error','-f','lavfi','-i',
             'color=black:size=270x480:duration=5','-threads','1','-c:v','libx264','input.mp4'],check=True)
     else:

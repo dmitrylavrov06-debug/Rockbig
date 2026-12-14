@@ -69,6 +69,14 @@ export function linkJob(owner:string,path:string,post:boolean,payload:any,sendFi
   const cards=payload.cards??{}
   if(typeof cards!=='object'||Array.isArray(cards)||Object.keys(cards).some(k=>k!=='intro'&&k!=='outro'))return json(400,{error:'media'})
   const frames=new Map<string,Buffer>()
+  if(payload.lower!==undefined&&(typeof payload.lower!=='boolean'||payload.header===undefined))return json(400,{error:'media'})
+  if(payload.header!==undefined){
+   const h=payload.header
+   if(Object.keys(cards).length||typeof h!=='string'||h.length!==540*64*4)return json(400,{error:'media'})
+   const rgb=Buffer.from(h,'base64')
+   if(rgb.length!==540*64*3)return json(400,{error:'media'})
+   frames.set('header',rgb)
+  }
   for(const key of ['intro','outro']){
    const data=cards[key]
    if(data===undefined)continue
@@ -85,6 +93,7 @@ export function linkJob(owner:string,path:string,post:boolean,payload:any,sendFi
   jobs.set(job.id,job)
   try{
    for(const [key,pixels] of frames)writeFileSync(join(folder,key+'.rgb'),pixels,{flag:'wx',mode:0o600})
+   if(payload.lower)writeFileSync(join(folder,'lower'),'1',{flag:'wx',mode:0o600})
    start(job,link)
   }catch{clear(job);return json(503,{error:'setup'})}
   for(const prior of all)if(prior.owner===owner)clear(prior)
