@@ -14,7 +14,7 @@ host=$(sed -nE 's|^ORIGIN=https?://([^/]+)/?$|\1|p' "$cfg")
 [[ $port =~ ^1309[0-9]$ && -n $host ]] || fail 'Не удалось прочитать настройки кабинета.'
 url=http://127.0.0.1:$port
 curl --noproxy '*' -fsS --max-time 5 "$url/healthz" | grep -q '"ok":true' || fail 'Кабинет не отвечает.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/676e5a069df8f62909af998e185a2c5952f4353f/creators/public
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/5b02f3bcd33a470ff867d0020675ccb198ffc55b/creators/public
 files=(cut/render.js client.css client.js)
 tmp=$(mktemp -d "$base/.mobile.XXXXXXXX")
 backup=''
@@ -35,7 +35,7 @@ mkdir -p "$tmp/cut"
 cat >"$tmp/sums" <<'SUMS'
 ada90a01544c0bca110bf7b45fd81d6d14a29452dd4a444c85a9c1fd17c75f98  cut/render.js
 aa78f2907a27b6a0757066c823955bfff3e8afa8c787f83bde8442392935b8ec  client.css
-fce3a2405ee1de1b5eed6a7a9df073fe68fd1a71e737f4837377e53cab43d491  client.js
+5b9ab4b0c54db80eef7aa247bbab58780bb0c05e60508a67a0f72877e1aa55f8  client.js
 SUMS
 if ! sha256sum -c --status "$tmp/sums"; then
  for file in "${files[@]}"; do
@@ -59,4 +59,4 @@ for file in client.css client.js; do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Открой кабинет заново. Рядом со страной появилась кнопка «Поиск».'
+echo 'Готово. Обнови страницу кабинета и смонтируй видео с YouTube заново.'
