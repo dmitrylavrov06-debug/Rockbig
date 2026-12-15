@@ -1,9 +1,10 @@
 'use client'
 import {AnalysisCards,emptyCards,frames,extraTime} from './analysis-cards'
 import {useEffect,useRef,useState} from 'react'
-import {Clapperboard,Download,Upload,Scissors,Film,Play,Pause,MoveVertical,Clock3,Volume2,Share2,RotateCcw,Smartphone,Check,ArrowLeftRight} from 'lucide-react'
+import {Clapperboard,Download,Upload,Scissors,Film,Play,Pause,MoveVertical,Clock3,Volume2,RotateCcw,Smartphone,Check,ArrowLeftRight} from 'lucide-react'
 import './mobile-editor.css'
 import {autoMode,autoStyle,rememberMode} from './auto-style'
+import {ShareVideo} from './share-video'
 import {LinkEditor} from './link-editor'
 
 type Source={file:File,url:string}
@@ -159,7 +160,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  <video key={result.url} controls playsInline src={result.url} onLoadedMetadata={e=>e.currentTarget.currentTime=automatic||draft.intro.trim()?0:start+.5}/>
  <div className="row cutDone"><b><Check size={17}/>{t('Готово','Ready')}</b><small>{time(automatic?meta.duration:length+extraTime(draft))} · {(result.file.size/1048576).toFixed(1)} {t('МБ','MB')}</small></div>
  <a ref={save} className="primary" href={result.url} download={result.file.name}><Download size={18}/>{t('Скачать видео','Download video')}</a>
- {navigator.canShare?.({files:[result.file]})&&<button className="account" onClick={async()=>{try{await navigator.share({files:[result.file]})}catch(e){if((e as Error).name!=='AbortError')setError(t('Скачай видео и отправь его из галереи.','Download the video and share it from your gallery.'))}}}><Share2 size={17}/>{t('Поделиться','Share')}</button>}
+ <ShareVideo key={result.url} en={en} file={result.file} topic={automatic?'':draft.intro||draft.outro}/>
  {automatic&&<button className="account" onClick={()=>{pendingFile.current=true;setResult(undefined)}}>{t('Другой стиль','Another style')}</button>}
  <div className="row"><button onClick={()=>{if(automatic)mode(false);setResult(undefined);setError('')}}>{t('Изменить монтаж','Edit again')}</button><button onClick={()=>{setResult(undefined);change(emptyCards);setSource(undefined);setMeta(blank);setError('')}}>{t('Новое видео','New video')}</button></div></div>:
  <><label className={'drop '+(hover?'over':'')+(source?' compact':'')} onDragOver={e=>{e.preventDefault();setHover(true)}} onDragLeave={()=>setHover(false)} onDrop={e=>{e.preventDefault();setHover(false);pick(e.dataTransfer.files[0])}}>

@@ -97,3 +97,21 @@
 .modeChoice button{min-height:44px;flex:1;border-radius:9px;color:#bcbcc6;font-size:.93rem}
 .modeChoice button[aria-pressed=true]{background:#45231f;color:#ffad99;box-shadow:inset 0 0 0 1px #a74434}
 .modeChoice button[aria-pressed=true]:before{content:'';height:7px;width:7px;background:#ff654e;border-radius:50%}
+.postBox{margin:15px 0 9px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;border:1px solid #35353a;padding:14px;border-radius:15px;background:#101014}
+.postBox>b{font-size:1rem}
+.postNetworks,.postTools{display:flex;gap:5px}
+.postNetworks{padding:4px;background:#08080a;border-radius:11px}
+.postNetworks button,.postTools button{flex:1;min-width:0;min-height:43px;font-size:.85rem;border-radius:8px;color:#cac9d3}
+.postNetworks button[aria-pressed=true]{color:#ffad99;background:#45231f;box-shadow:inset 0 0 0 1px #a74434}
+.postBox .postTopic{gap:5px;font-size:.84rem}
+.desk .postBox textarea,.desk .postBox input[type=text]{padding:11px;font:1rem/1.4 Text,Arial,sans-serif}
+.desk .postBox textarea{min-height:134px}
+.postBox textarea:focus,.postBox input:focus{outline:2px solid #ff705e;outline-offset:1px}
+.postTools button{gap:5px;background:#25252c;color:#f8f7ff}
+.postTools svg{flex:none;color:#ff9784}
+.desk .editor .postBox .sendVideo{margin:0;min-height:48px}
+.editor .postBox small{line-height:1.45;font-size:.82rem}
+.postBox small[role=status]:empty{display:none}
+.editor .postBox small[role=status]{color:#ffad99}
+@media(max-width:390px){.postBox{padding:10px}.postTools button{font-size:.78rem}}
+@media(max-width:340px){.postTools svg{display:none}.postBox{padding:8px}}

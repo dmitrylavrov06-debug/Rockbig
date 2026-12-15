@@ -2,9 +2,10 @@ import {AnalysisCards,emptyCards,frames} from './analysis-cards'
 import {useState,useRef,useEffect} from 'react'
 import {Link2,Download,Scissors,Check,Copy} from 'lucide-react'
 import {autoStyle} from './auto-style'
+import {ShareVideo} from './share-video'
 import {clipLink} from '../video-link'
 
-type Job={id:string,progress:number,state:string,error?:string}
+type Job={id:string,progress:number,state:string,error?:string,title?:string}
 const key='r50-link-job'
 function saved(){
  try{
@@ -104,6 +105,7 @@ export function LinkEditor({automatic,en,visible,lock}:{automatic:boolean,en:boo
   <video ref={player} src={path+'/preview'} playsInline controls preload="none"/>
   <a className="primary" ref={download} href={path+'/file'} download="RAKETKA50.mp4"><Download size={18}/>{t('Скачать MP4','Download MP4')}</a>
   <small>{t('Если загрузка не началась, нажми «Скачать MP4». Файл хранится 15 минут.','If the download did not start, tap Download MP4. The file expires in 15 minutes.')}</small>
+  <ShareVideo key={job.id} en={en} path={path+'/file'} topic={(!automatic&&(draft.intro||draft.outro))||job.title||''}/>
   {automatic&&value&&<button className="account" disabled={pending} onClick={()=>begin(value,true)}>{t('Другой стиль','Another style')}</button>}
   <button className="account" disabled={pending} onClick={reset}>{t('Удалить и начать заново','Delete and start over')}</button>
  </div>:active?<div role="status" className="cutProgress">

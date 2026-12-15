@@ -183,6 +183,9 @@ def download(link,node):
                 raise Stop('access')
         info=ydl.extract_info(link,ie_key=platform,download=False,process=False)
         videos,audios=select_formats(info,platform)
+        title=info.get('title')
+        if isinstance(title,str) and title.strip():
+            emit('title='+json.dumps(title[:180],ensure_ascii=True))
         emit(14)
         def get(formats,path):
             nonlocal downloaded

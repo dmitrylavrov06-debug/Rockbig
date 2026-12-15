@@ -83,8 +83,16 @@ function start(job, link) {
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (chunk) => {
     const lines = (buf + chunk).split("\n");
-    buf = lines.pop().slice(0, 100);
+    buf = lines.pop().slice(0, 2400);
     for (const line of lines) {
+      if (line.startsWith("title=")) {
+        try {
+          const title = JSON.parse(line.slice(6));
+          if (typeof title === "string") job.title = title.slice(0, 360);
+        } catch {
+        }
+        continue;
+      }
       if (errors.has(line)) error = line;
       if (/^\d{1,2}$/.test(line)) job.progress = Math.max(job.progress, Number(line));
     }
@@ -156,7 +164,7 @@ function linkJob(owner, path, post, payload, sendFile, json, limited2) {
     clear(job);
     return json(200, { ok: true });
   }
-  if (!post && !match[2]) return json(200, { state: job.state, progress: job.progress, error: job.error });
+  if (!post && !match[2]) return json(200, { state: job.state, progress: job.progress, error: job.error, title: job.state === "ready" ? job.title : void 0 });
   if (post || job.state !== "ready") return json(409, { error: "expired" });
   return sendFile(join(job.path, "ready.mp4"), match[2] === "preview" ? "inline" : "attachment");
 }
