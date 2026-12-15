@@ -1,5 +1,5 @@
 97b1e692a0124036d806b0ffcf24bb26efff68da6c25879dadfd550f4196d922  ./.gitignore
-fc68bf28ac44a7c2d630d8c7583ee328001b0d86b9db814d0f943fdd3d0032cf  ./LINK-EDIT.md
+c01c200afa763cccb00321bb2dc7f872fc62d7bdbcb9ebc3838881b54e01f216  ./LINK-EDIT.md
 457e90acb4e1c04c4857b4ee15d635b0fb11133b81c5c7f241f7c1f96073ff05  ./README.md
 015cd287391956af4d0553eaaa0cc146768fe5e74df5b1c90d0caa063598c1d3  ./backup.sh
 c9a673fef16402fb006bf71882c8d9e76127374411249a6395cf75db1eb201ed  ./check-audio.py
@@ -30,7 +30,7 @@ e0f7f627457641034540335e63f50cc66c63d8b5b114a32f23a32c093aac7aea  ./media.sha256
 e5bda2247a9352cfd6276734729f5102219bec685ef8d19f2d75eae05e22a679  ./public/Inter_700Bold.woff
 87a61b485a3c86be60846d4feefe2ed36ce63836c149b4d5e06b4cfd279650e8  ./public/Oswald_700Bold.woff
 aa78f2907a27b6a0757066c823955bfff3e8afa8c787f83bde8442392935b8ec  ./public/client.css
-fce3a2405ee1de1b5eed6a7a9df073fe68fd1a71e737f4837377e53cab43d491  ./public/client.js
+5b9ab4b0c54db80eef7aa247bbab58780bb0c05e60508a67a0f72877e1aa55f8  ./public/client.js
 a732785cc5439fc0d0f2156b114908dc16d87aadf62ecd26084d938579e649d5  ./public/cut/engine.bin
 b266ab5b952555881dd6310663986994a182acb2b7ff25cf10a25f7a37ac2b21  ./public/cut/ffmpeg-core.js
 edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6  ./public/cut/license.txt
@@ -54,7 +54,7 @@ afab1d9842226db7f10a0fdc585a28774281f0bf5f3303226e88d1079d054e30  ./src/app/anal
 9bdeeedd95803c532634ec36db2e5be1efeffe097c3956417e1c66ec243612d7  ./src/app/api/studio/social.ts
 ddeaa3b9c79e01e01fb60fb738dd43c46e5325c2f82a2c5caad6b23af51a5d1d  ./src/app/api/studio/validation.ts
 ae20233f674287393f029d7448d4b64938792eb3dfe110d08f1ce0526360b677  ./src/app/api/tiktok/callback/route.ts
-710ab8fc926a53a229a9cc248a16fe35da85f697394307eb08035d97c881b4a2  ./src/app/auto-style.ts
+0fe248abadcb3c4f44f966b9183ef12c4db62bd2ead842572ccb00ef295cfc00  ./src/app/auto-style.ts
 4ac656883edc5082c631e19d5c4b90a447aa76ab0ea63bc311a0acf289bbfdd5  ./src/app/brand.tsx
 2653deb4cddb021b8924fff46f9268fd5a33b7c9d62f0015e8d4740e619eb528  ./src/app/cabinet/chart.tsx
 867a7261c3eecad7d406598914c0214eeb57b9c96732822550270e40ab5ebb45  ./src/app/cabinet/country-picker.tsx

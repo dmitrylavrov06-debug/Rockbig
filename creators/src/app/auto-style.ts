@@ -25,9 +25,12 @@ export function autoStyle(link=''){
  c.fillStyle='white';c.fillText('РАКЕТКА',70,41)
  c.fillStyle=accent;c.fillText('50',70+c.measureText('РАКЕТКА').width+2,41)
  const u=link?new URL(link):null
- const label=u?.hostname==='www.youtube.com'?'YouTube · '+u.searchParams.get('v'):
-  u?'TikTok'+(u.pathname.startsWith('/@')?' · '+u.pathname.split('/')[1]:''):'R50 STUDIO'
- c.font='bold 18px Text, sans-serif';c.textAlign='right';c.fillText(label,519,39,258)
+ // Only TikTok and local uploads have a secondary label. Never draw a YouTube ID.
+ const label=!u?'R50 STUDIO':u.hostname.endsWith('.tiktok.com')?
+  'TikTok'+(u.pathname.startsWith('/@')?' · '+u.pathname.split('/')[1]:''):''
+ if(label){
+  c.font='bold 18px Text, sans-serif';c.textAlign='right';c.fillText(label,519,39,258)
+ }
  const data=c.getImageData(0,0,540,64).data,rgb=new Uint8Array(540*64*3)
  for(let i=0,j=0;i<data.length;i+=4){rgb[j++]=data[i];rgb[j++]=data[i+1];rgb[j++]=data[i+2]}
  let bytes=''
