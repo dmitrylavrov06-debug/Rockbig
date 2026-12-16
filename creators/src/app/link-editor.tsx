@@ -127,7 +127,7 @@ export function LinkEditor({automatic,en,visible,lock,split,subtitles}:{subtitle
    }}/>
    {navigator.clipboard?.readText&&<button type="button" aria-label={t('Вставить ссылку','Paste link')} onClick={paste} disabled={pending}><Copy size={18}/></button>}
   </div>
-  {automatic?<small>{t('9:16 без обрезки · Размытый фон, логотип, шкала времени и вставка с озвучкой.','9:16 · Full frame, matching background, logo, progress bar and voice-over.')}</small>:<>
+  {automatic?<small>{t('9:16 без обрезки · Размытый фон, логотип и Telegram-бот raketka50_bot, шкала времени и вставка с озвучкой.','9:16 · Full frame, matching background, logo and Telegram bot raketka50_bot, progress bar and voice-over.')}</small>:<>
   <small>{t('Вставка с голосом появится ближе к концу ролика. Сохраним исходные пропорции.','The voice-over and banner appear near the end. We keep the original aspect ratio.')}</small>
   <AnalysisCards draft={draft} change={change} en={en} disabled={pending}/></>}
   {(!automatic||value.trim())&&<button className="primary" disabled={pending||!value.trim()}><Scissors size={17}/>{pending?t('Запускаем…','Starting…'):t('Смонтировать и скачать','Edit and download')}</button>}
