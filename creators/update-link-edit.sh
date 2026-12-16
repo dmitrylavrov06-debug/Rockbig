@@ -15,7 +15,7 @@ url=http://127.0.0.1:$port
 healthy(){ curl --noproxy '*' -fsS --max-time 4 "$url/healthz" 2>/dev/null | grep -q '"ok":true'; }
 healthy || fail 'Кабинет не отвечает.'
 [[ -x ./node && -f public/cut/overlay.mp4 ]] || fail 'Не найдены файлы кабинета.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/d1486a3630df4f99b16c87e185d6da00d6a742bf/creators
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/4d23576417a171a30a9ce0d7ff2aab088991a9f0/creators
 files=(public/cut/render.js public/client.css public/client.js link-render.py server.mjs)
 tmp=$(mktemp -d "$base/.link-update.XXXXXXXX")
 backup=''
@@ -40,10 +40,10 @@ trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/public/cut"
 cat >"$tmp/sums" <<'SUMS'
 1aa954e9298e44e967eb1f2136b8ca7a4089634645f9058f24989a900b60c76d  public/cut/render.js
-305e75280374865c5d69acecd916b4396e8aaa6187ab7f41400b740ab6a7a843  public/client.css
-6c72c58f470811aff2d7cf7734587e319efea51e8bf43f33f0d1add43643d3a0  public/client.js
-d14c6f4a7096d6303b73d014d66adb8fcf8fb13b4013991fbcf34c684a865ca5  link-render.py
-fd2887173116aa995a3613dcc7e6e76e904a7e4a166c0fe1692087df3b978e6d  server.mjs
+19f449c6adcd1fa3ebc3ea9af5d13c64392f3583486fcbddd7f2f6635cc8ba4f  public/client.css
+958c6178d4063abf1627e9c8eda494e8504b56b0c0710e634da913a87ec129e9  public/client.js
+65897db440dc8349ad5602a563d98e696eb3c9aa1970f4aeae47d47ecf30b35e  link-render.py
+04519e82a06ac24ee5a7c18bf445830b12563d55b91e31fef1ddca1df40406a8  server.mjs
 08eedd7c43d5f007fe72ff5e699a0c9073a5b2a7a633db734906941e5f5fb0e9  setup-link-edit.sh
 SUMS
 for file in "${files[@]}" setup-link-edit.sh;do
@@ -82,4 +82,4 @@ for file in client.css client.js;do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "public/$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Обнови кабинет и открой «Монтаж» → «Нарезка».'
+echo 'Готово. Обнови кабинет и открой «Монтаж» → «Нарезка» → «YouTube».'
