@@ -1,3 +1,4 @@
+import {youtubeLink} from './video-link'
 import {spawn,type ChildProcess} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {existsSync,mkdirSync,mkdtempSync,readdirSync,rmSync,statfsSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
@@ -8,7 +9,7 @@ import type {IncomingMessage,ServerResponse} from 'node:http'
 type Job={
  id:string,owner:string,folder:string,state:'upload'|'queued'|'running'|'ready'|'error',
  total:number,received:number,seconds:number,expires:number,progress:number,plan:number[],done:number,
- writing?:boolean,child?:ChildProcess,error?:string,archive?:ChildProcess
+ link?:string,importing?:boolean,title?:string,bytes?:number,writing?:boolean,child?:ChildProcess,error?:string,archive?:ChildProcess
 }
 const jobs=new Map<string,Job>()
 const root=resolve(process.env.DATA||'data','series')
@@ -39,7 +40,7 @@ function finish(job:Job,error?:string){
  if(!error)job.progress=100
  job.error=error
  job.expires=Date.now()+(job.done?120:10)*minute
- for(const name of ['input.mp4','ready.mp4','header.rgb','lower'])try{unlinkSync(join(job.folder,name))}catch{}
+ for(const name of ['input.mp4','ready.mp4','audio.webm','audio.m4a','header.rgb','lower'])try{unlinkSync(join(job.folder,name))}catch{}
 }
 function schedule(){
  const all=[...jobs.values()]
@@ -48,11 +49,12 @@ function schedule(){
  if(!job)return
  job.state='running'
  job.expires=Date.now()+6*60*minute
- const child=spawn(python,['-I',worker,'--series',overlay,String(job.seconds)],{
+ const args=job.link?['--youtube-series',overlay,String(job.seconds),job.link,process.execPath]:['--series',overlay,String(job.seconds)]
+ const child=spawn(python,['-I',worker,...args],{
   detached:true,cwd:job.folder,env:{...env,HOME:job.folder,TMPDIR:job.folder},stdio:['ignore','pipe','ignore']
  })
  job.child=child
- let error='encode',buffer=''
+ let error=job.link?'source':'encode',buffer=''
  child.on('error',()=>{error='setup'})
  child.stdout.setEncoding('utf8')
  child.stdout.on('data',data=>{
@@ -60,7 +62,16 @@ function schedule(){
   const lines=(buffer+data).split('\n')
   buffer=lines.pop()!.slice(0,8192)
   for(const line of lines){
-   if(line.startsWith('plan=')){
+   if(line.startsWith('title=')){
+    try{
+     const title=JSON.parse(line.slice(6))
+     if(typeof title==='string')job.title=title.slice(0,360)
+    }catch{}
+   }else if(/^bytes=\d+$/.test(line)){
+    job.bytes=Number(line.slice(6))
+   }else if(line==='imported'){
+    job.importing=false;error='encode'
+   }else if(line.startsWith('plan=')){
     try{
      const plan=JSON.parse(line.slice(5))
      if(Array.isArray(plan)&&plan.length<=240&&plan.every(t=>Number.isFinite(t)&&t>=4.4&&t<=job.seconds+.001))job.plan=plan
@@ -72,7 +83,7 @@ function schedule(){
      if(file?.isFile()&&file.size>1500)job.done=index
     }
    }else if(/^\d{1,2}$/.test(line))job.progress=Math.max(job.progress,+line)
-   else if(['space','media','duration','original','encode'].includes(line))error=line
+   else if(['space','media','duration','original','encode','limit','source','access','clean'].includes(line))error=line
   }
  })
  child.once('close',code=>{
@@ -116,8 +127,11 @@ export async function series(owner:string,path:string,req:IncomingMessage,res:Se
   const current=all.find(j=>j.owner===owner)
   if(!post)return json(200,{id:current?.id})
   if(current)return json(409,{id:current.id,error:'exists'})
-  const {total,seconds,header,lower}=payload
-  if(!Number.isSafeInteger(total)||total<1||total>2048*MiB||![30,60,90].includes(seconds))return fail(400,'limit')
+  const {seconds,header,lower}=payload
+  const link=payload.link===undefined?undefined:youtubeLink(payload.link)
+  if(link===''||(link&&payload.total!==undefined))return fail(400,'url')
+  const total=link?0:payload.total
+  if(![30,60,90].includes(seconds)||(!link&&(!Number.isSafeInteger(total)||total<1||total>2048*MiB)))return fail(400,'limit')
   if(typeof header!=='string'||header.length!==540*64*4||typeof lower!=='boolean')return fail(400,'media')
   const pixels=Buffer.from(header,'base64')
   if(pixels.length!==540*64*3)return fail(400,'media')
@@ -128,10 +142,12 @@ export async function series(owner:string,path:string,req:IncomingMessage,res:Se
   try{
    writeFileSync(join(folder,'header.rgb'),pixels,{flag:'wx'})
    if(lower)writeFileSync(join(folder,'lower'),'1',{flag:'wx'})
-   writeFileSync(join(folder,'input.mp4'),'',{flag:'wx'})
+   if(!link)writeFileSync(join(folder,'input.mp4'),'',{flag:'wx'})
   }catch{remove(folder);return fail(507,'space')}
   const id=randomUUID()
-  jobs.set(id,{id,owner,folder,state:'upload',total,received:0,seconds,expires:Date.now()+30*minute,plan:[],done:0,progress:0})
+  jobs.set(id,{id,owner,folder,link,importing:!!link,state:link?'queued':'upload',total,received:0,seconds,
+   expires:Date.now()+(link?18*60:30)*minute,plan:[],done:0,progress:0})
+  if(link)schedule()
   return json(201,{id})
  }
  const match=path.match(/^\/api\/series\/([a-f0-9-]{36})(?:\/(cancel|chunk|zip|file|preview)(?:\/(\d{1,10}))?)?$/)
@@ -141,7 +157,8 @@ export async function series(owner:string,path:string,req:IncomingMessage,res:Se
  if(post&&action==='cancel'){clear(job);schedule();return json(200,{ok:true})}
  if(!post&&!action){
   const {id,state,received,total,plan,progress,done,error,expires,seconds}=job
-  return json(200,{id,state,received,total,plan,progress,done,error,expires,seconds})
+  return json(200,{id,state,received,total,plan,progress,done,error,expires,seconds,
+   youtube:!!job.link,importing:job.importing&&state==='running',bytes:job.bytes,title:job.title})
  }
  if(post&&action==='chunk'){
   const length=Number(req.headers['content-length'])

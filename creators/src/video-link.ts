@@ -17,3 +17,8 @@ export function clipLink(raw:unknown):string {
  }catch{}
  return ''
 }
+
+export function youtubeLink(raw:unknown):string{
+ const url=clipLink(raw)
+ return url.startsWith('https://www.youtube.com/watch?v=')?url:''
+}

@@ -133,3 +133,9 @@
 .series .ready video{display:block;width:100%;object-fit:contain;background:#09090b;border-radius:12px}
 .series .postBox{margin:0}
 @media(max-width:400px){.editor .modeChoice button{font-size:.8rem;padding:0 3px}.editor .modeChoice button[aria-pressed=true]:before{display:none}.seriesRow button,.seriesRow a{padding:0 7px;gap:5px}.seriesRow button svg{display:none}}
+
+.seriesLink{display:grid;gap:7px;min-width:0}
+.seriesLink label{font-size:.88rem;color:#dedee6}
+.desk .seriesLink #series-link{padding-right:46px;font-size:1rem;min-width:0;width:100%}
+.seriesSource button{display:flex;align-items:center;justify-content:center;gap:7px}
+.seriesName{font-weight:600;overflow-wrap:anywhere}

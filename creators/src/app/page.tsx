@@ -34,7 +34,7 @@ const faqs=[
  ['Кто может стать автором?','Присоединиться могут авторы из доступных стран. Перед публикацией проверь местные требования к рекламе и правила площадки.'],
  ['Что нужно для регистрации?','Введи код приглашения, создай логин и пароль, выбери страну, укажи свой ник в Telegram и добавь ссылку на профиль TikTok, YouTube или Instagram. После регистрации сразу откроется личный кабинет.'],
  ['Где взять вставку с озвучкой?','Сразу после регистрации открой «Монтаж» в кабинете. Там доступны автоматический монтаж, отдельная вставка на зелёном фоне и озвучка.'],
- ['Как работает автомонтаж?','Короткие файлы до 200 МБ и 3 минут можно смонтировать на устройстве. В режиме «Нарезка» сервер разделит видео до 2 ГБ и 2 часов на вертикальные части со вставкой в каждой. Готовые части доступны два часа.'],
+ ['Как работает автомонтаж?','Короткие файлы до 200 МБ и 3 минут можно смонтировать на устройстве. В «Нарезке» вставь ссылку YouTube или загрузи файл до 2 ГБ и 2 часов. Сервер подготовит вертикальные части со вставкой в каждой. Готовые части доступны два часа.'],
  ['Какие просмотры учитываются?','Для добавления ролика достаточно ссылки. Число просмотров можно указать позже. Команда сверяет число просмотров перед начислением. Накрутка и купленные просмотры в расчёт не входят.'],
  ['Как получить оплату?','За каждые 100 000 подтверждённых просмотров на баланс поступает 20 USDT. Просмотры суммируются по всем роликам и площадкам. Для вывода сохрани адрес кошелька в сети TRON (TRC-20), задай PIN для выплат и укажи сумму. Команда обрабатывает заявки вручную.'],
  ['Можно ли публиковать пример без изменений?','Нет. Это образец монтажа для проекта, связанного с азартными играми. Используй только материалы с разрешением правообладателей. До публикации проверь правила площадки и требования в своей стране. Если такая реклама запрещена, не размещай ролик.']
@@ -48,7 +48,7 @@ const faqsEn=[
  ['Who can join?','Creators from the listed countries can join. Check local advertising requirements and platform rules before posting.'],
  ['How do I register?','Use your invitation code to create a login and password. Enter your Telegram username, select your country and add your TikTok, YouTube or Instagram profile. Your dashboard opens immediately.'],
  ['Where are the materials?','Open Editor to use the automatic editor, download the green screen MP4 or get the voice-over separately.'],
- ['How does editing work?','Edit short files up to 200 MB and 3 minutes on your device. Split uploads videos up to 2 GB and 2 hours to the server and creates vertical clips with the banner in each. Download them within two hours of completion.'],
+ ['How does editing work?','Edit short files up to 200 MB and 3 minutes on your device. In Split, paste a YouTube link or upload a file up to 2 GB and 2 hours. The server creates vertical clips with the banner in each. Download them within two hours of completion.'],
  ['Which views count?','Just submit the video link. You can add the view count later. The team verifies views before payment. Purchased and artificial views do not count.'],
  ['How do I get paid?','You earn 20 USDT per 100,000 verified views across all clips. Save a TRON (TRC-20) address and set your withdrawal PIN. Payout requests are processed manually.'],
  ['Can I repost the example?','No. It demonstrates an ad related to gambling. Use only licensed materials. Check local laws and platform rules before publishing. Do not publish where prohibited.']

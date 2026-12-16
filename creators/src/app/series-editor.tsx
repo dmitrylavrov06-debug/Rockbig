@@ -1,9 +1,11 @@
 import {useEffect,useRef,useState} from 'react'
-import {Archive,Check,Download,Film,Scissors,Upload} from 'lucide-react'
+import {Copy,Link2,Archive,Check,Download,Film,Scissors,Upload} from 'lucide-react'
+import {youtubeLink} from '../video-link'
+import {cleanTopic} from './captions'
 import {autoStyle} from './auto-style'
 import {ShareVideo} from './share-video'
 
-type Job={id:string,state:'upload'|'queued'|'running'|'ready'|'error',received:number,total:number,
+type Job={id:string,youtube?:boolean,title?:string,importing?:boolean,bytes?:number,state:'upload'|'queued'|'running'|'ready'|'error',received:number,total:number,
  progress:number,done:number,plan:number[],seconds:number,error?:string,expires:number}
 const root='/api/series'
 const post=(data:unknown)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -19,8 +21,10 @@ async function request(url:string,options:RequestInit={}){
  if(!r.ok&&!result.id)throw Error(r.status===404&&url===root?'setup':r.status===401?'login':r.status===413?'limit':result.error||'network')
  return result
 }
-export function SeriesEditor({en,visible,initial,lock}:{en:boolean,visible:boolean,initial?:File,lock:(v:boolean)=>void}){
+export function SeriesEditor({en,visible,initial,initialUrl,lock}:{initialUrl:string,en:boolean,visible:boolean,initial?:File,lock:(v:boolean)=>void}){
  const t=(ru:string,eng:string)=>en?eng:ru
+ const [byLink,via]=useState(!initial),[raw,setUrl]=useState(initialUrl)
+ const link=byLink?youtubeLink(raw):''
  const [file,pick]=useState(initial),[seconds,choose]=useState(60),[duration,measure]=useState(0)
  const [job,update]=useState<Job>(),[busy,wait]=useState(false),[opening,open]=useState(true)
  const [error,show]=useState(''),[selected,select]=useState(1),[received,count]=useState(0)
@@ -30,10 +34,15 @@ export function SeriesEditor({en,visible,initial,lock}:{en:boolean,visible:boole
  const done=job?.done||0
  const finished=job?.state==='ready'||job?.state==='error'
  const messages:Record<string,string>={
+  url:t('Вставь ссылку на одно видео YouTube или Shorts.','Paste a link to one YouTube video or Short.'),
+  access:t('Нужен доступный ролик YouTube без ограничений. Закрытые видео и трансляции не поддерживаются.','Choose an available YouTube video. Private videos and live streams are unsupported.'),
+  source:t('Не удалось получить видео с YouTube. Проверь ссылку или загрузи исходный файл.','Could not retrieve the YouTube video. Check the link or upload the source file.'),
+  clean:t('Нет доступного формата. Загрузи исходный файл.','No supported format available. Upload the source file.'),
+  clipboard:t('Вставь ссылку через меню клавиатуры.','Paste the link using the keyboard menu.'),
   space:t('На сервере мало свободного места. Скачай готовые части и удали серию.','Server storage is low. Save available clips and delete the series.'),
-  limit:t('Выбери файл до 2 ГБ.','Choose a file up to 2 GB.'),
+  limit:t('Видео вместе со звуком превышает 2 ГБ. Выбери другой исходник.','Video and audio exceed 2 GB. Choose another source.'),
   duration:t('Выбери видео длиной от 4,4 секунды до 2 часов.','Choose a video between 4.4 seconds and 2 hours.'),
-  original:t('В видео несколько озвучек. Оставь одну оригинальную дорожку.','Keep a single original audio track.'),
+  original:t('Не удалось выбрать оригинальную озвучку. Загрузи файл с одной звуковой дорожкой.','Keep a single original audio track.'),
   media:t('Не удалось открыть видео. Попробуй MP4 с кодеком H.264.','Cannot read the video. Try H.264 MP4.'),
   busy:t('Очередь заполнена. Попробуй чуть позже.','The queue is full. Try again later.'),
   login:t('Войди в кабинет ещё раз.','Sign in again.'),
@@ -74,7 +83,7 @@ export function SeriesEditor({en,visible,initial,lock}:{en:boolean,visible:boole
     if(stop||!id)return
     const next=await request(root+'/'+id)
     if(stop)return
-    update(next);show('')
+    via(!!next.youtube);update(next);show('')
     timer=setTimeout(poll,next.state==='running'||next.state==='queued'?2000:20000)
    }catch(e){
     if(stop)return
@@ -88,8 +97,20 @@ export function SeriesEditor({en,visible,initial,lock}:{en:boolean,visible:boole
   return ()=>{stop=true;clearTimeout(timer)}
  },[job?.id,busy,retry])
  async function start(){
-  if(!file||busy||opening)return
-  if(!file.size||file.size>2048*1048576)return show('limit')
+  if(busy||opening)return
+  if(byLink){
+   if(!link)return show('url')
+   wait(true);show('');select(1)
+   try{
+    const {id}=await request(root,post({link,seconds,...autoStyle(link)}))
+    update(await request(root+'/'+id))
+   }catch(e){show((e as Error).message)}
+   finally{wait(false);refresh(n=>n+1)}
+   return
+  }
+  if(!file)return
+  if(!file.size)return show('media')
+  if(file.size>2048*1048576)return show('limit')
   if(duration&&(duration<4.4||duration>7200.05))return show('duration')
   const abort=new AbortController()
   controller.current=abort
@@ -136,33 +157,51 @@ export function SeriesEditor({en,visible,initial,lock}:{en:boolean,visible:boole
    update(undefined);select(1);count(0);show('');refresh(n=>n+1)
   }catch{show('network')}
  }
+ async function paste(){
+  try{setUrl((await navigator.clipboard.readText()).trim().slice(0,2048));show('')}
+  catch{document.getElementById('series-link')?.focus();show('clipboard')}
+ }
  function chooseFile(f?:File){
   if(!f)return
   pick(f);show('');measure(0)
  }
  const problem=error||job?.error
+ const title=Array.from(cleanTopic(job?.title||'')).slice(0,70).join('')
+ const topic=(title?title+' · ':'')+t('Часть ','Part ')+selected
  const progress=busy?Math.floor(100*received/(file?.size||1)):job?.progress||0
  const estimate=duration?Math.ceil(duration/seconds):0
  return <section className="series" data-rendering={busy||undefined}>
  {!job&&!busy&&<>
  <div className="seriesIntro"><b><Film size={19}/>{t('Длинное видео для TikTok','Long video for TikTok')}</b>
  <small>{t('В каждой части будет вставка с озвучкой. Сохраним весь кадр, улучшим резкость и подготовим вертикальные MP4 в Full HD.','Full frame in 9:16 with a voice-over banner in every clip. The server applies filters and exports in Full HD.')}</small></div>
+ <div className="seriesSource cutPresets" role="group" aria-label={t('Источник видео','Video source')}>
+ <button type="button" aria-pressed={byLink} onClick={()=>{via(true);show('')}}><Link2 size={16}/>YouTube</button>
+ <button type="button" aria-pressed={!byLink} onClick={()=>{via(false);show('')}}><Upload size={16}/>{t('Файл','File')}</button>
+ </div>
+ {byLink?<div className="seriesLink">
+ <label htmlFor="series-link">{t('Ссылка на видео YouTube','YouTube video link')}</label>
+ <div className="linkField"><input type="text" inputMode="url" id="series-link" placeholder="https://youtu.be/…" spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={2048} value={raw} onChange={e=>{setUrl(e.target.value);show('')}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();start()}}}/>
+ {navigator.clipboard?.readText&&<button type="button" aria-label={t('Вставить ссылку','Paste link')} onClick={paste}><Copy size={18}/></button>}</div>
+ <small>{t('До 2 часов и 2 ГБ. Используй свои видео или материалы с разрешением на скачивание и монтаж.','Up to 2 hours and 2 GB. Use your own videos or clips you have permission to download and edit.')}</small>
+ </div>:<>
  <label className={'drop'+(file?' compact':'')} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();chooseFile(e.dataTransfer.files[0])}}>
  <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv,.mov,.m4v" onChange={e=>{chooseFile(e.target.files?.[0]);e.target.value=''}}/>
  <Upload size={file?18:27}/><b>{file?.name||t('Выбрать длинное видео','Choose a long video')}</b>
  <small>{file?t('Заменить','Replace'):t('MP4, MOV, WebM, MKV · до 2 ГБ и 2 часов','MP4, MOV, WebM, MKV · up to 2 GB and 2 hours')}</small>
  </label>
  {file&&<small>{size(file.size)} {t('МБ','MB')} {duration?' · '+format(duration)+' · '+t('Частей — ','Clips — ')+estimate:''}</small>}
+ </>}
  <b>{t('Максимальная длина части','Maximum clip length')}</b>
  <div className="cutPresets">{[30,60,90].map(n=><button key={n} aria-pressed={n===seconds} onClick={()=>choose(n)}>{n} {t('сек','sec')}</button>)}</div>
- <small>{t('Короткий остаток распределим между двумя последними частями. Файл отправится на сервер после нажатия кнопки.','A short tail is shared between the last two clips. The upload starts when you press the button.')}</small>
- <button className="primary" disabled={opening||!file} onClick={start}><Scissors size={17}/>{t('Загрузить и нарезать','Upload and split')}</button>
+ <small>{byLink?t('Готовые части можно отправлять в TikTok по одной, пока остальные монтируются.','Share finished clips to TikTok while the rest are rendering.'):t('Короткий остаток распределим между двумя последними частями. Файл отправится на сервер после нажатия кнопки.','A short tail is shared between the last two clips. The upload starts when you press the button.')}</small>
+ <button className="primary" disabled={opening||(byLink?!raw.trim():!file)} onClick={start}><Scissors size={17}/>{byLink?t('Нарезать по ссылке','Split from link'):t('Загрузить и нарезать','Upload and split')}</button>
  </>}
  {(busy||job)&&<div className="seriesStatus" role="status">
- <div className="row"><b>{busy?t('Загрузка видео','Uploading'):job?.state==='upload'?t('Загрузка прервана','Upload interrupted'):job?.state==='queued'?t('В очереди','Queued'):job?.state==='error'?t('Монтаж остановлен','Export stopped'):finished?t('Готово','Completed'):job?.plan.length?t('Монтаж','Rendering'):t('Проверяем видео','Checking video')}</b>
- <b>{busy?progress+'%':job?.plan.length?done+' / '+job.plan.length:''}</b></div>
- {busy||job?.state==='running'?<progress max={100} value={progress}/>:null}
- <small>{busy?t('Оставь вкладку открытой до конца загрузки.','Keep this tab open until the upload finishes.'):job?.state==='upload'?t('Удали неполную загрузку и начни заново.','Delete the partial upload and start over.'):finished&&done?t('Серия доступна до ','Available until ')+new Date(job!.expires).toLocaleTimeString(en?'en-GB':'ru-RU',{hour:'2-digit',minute:'2-digit'})+t(' по местному времени.',' local time.'):!finished?t('Можно закрыть вкладку. Части появятся здесь по мере готовности.','You can close this tab. Clips appear here as they finish.'):''}</small>
+ {title&&<span className="seriesName">{title}</span>}
+ <div className="row"><b>{busy&&byLink?t('Запускаем нарезку','Starting'):busy?t('Загрузка видео','Uploading'):job?.state==='upload'?t('Загрузка прервана','Upload interrupted'):job?.state==='queued'?t('В очереди','Queued'):job?.state==='error'?t('Монтаж остановлен','Export stopped'):finished?t('Готово','Completed'):job?.importing?t('Загрузка с YouTube','Downloading from YouTube'):job?.plan.length?t('Монтаж','Rendering'):t('Проверяем видео','Checking video')}</b>
+ <b>{busy&&!byLink?progress+'%':job?.importing&&job.bytes?size(job.bytes)+t(' МБ',' MB'):job?.plan.length?done+' / '+job.plan.length:''}</b></div>
+ {busy||job?.state==='running'?<progress max={100} value={job?.importing||busy&&byLink?undefined:progress}/>:null}
+ <small>{busy&&byLink?t('Проверяем ссылку…','Checking link…'):busy?t('Оставь вкладку открытой до конца загрузки.','Keep this tab open until the upload finishes.'):job?.state==='upload'?t('Удали неполную загрузку и начни заново.','Delete the partial upload and start over.'):finished&&done?t('Серия доступна до ','Available until ')+new Date(job!.expires).toLocaleTimeString(en?'en-GB':'ru-RU',{hour:'2-digit',minute:'2-digit'})+t(' по местному времени.',' local time.'):!finished?t('Можно закрыть вкладку. Части появятся здесь по мере готовности.','You can close this tab. Clips appear here as they finish.'):''}</small>
  </div>}
  {problem&&<p role="alert" className="hint">{messages[problem]||messages.network}</p>}
  {!!done&&job&&<>
@@ -174,8 +213,8 @@ export function SeriesEditor({en,visible,initial,lock}:{en:boolean,visible:boole
  </div>)}
  </div>
  <div className="ready"><b>{t('Часть ','Part ')}{selected} · 1080 × 1920</b><video key={base+selected} ref={movie} playsInline controls preload="metadata" src={base+'/preview/'+selected}/></div>
- <ShareVideo key={base+selected} en={en} path={base+'/file/'+selected} topic={t('Часть ','Part ')+selected}/>
+ <ShareVideo key={base+selected} en={en} path={base+'/file/'+selected} filename={'RAKETKA50-'+number(selected)+'.mp4'} topic={topic}/>
  </>}
- {job&&<button className="account" onClick={reset}>{busy||!finished?t('Отменить и удалить','Cancel and delete'):t('Удалить серию','Delete series')}</button>}
+ {job&&<button className="account" onClick={reset}>{job.state==='error'&&!done?t('Выбрать другое видео','Choose another video'):busy||!finished?t('Отменить и удалить','Cancel and delete'):t('Удалить серию','Delete series')}</button>}
  </section>
 }

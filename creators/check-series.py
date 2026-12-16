@@ -25,6 +25,20 @@ class SeriesTest(unittest.TestCase):
     def test_invalid_length(self):
         with self.assertRaises(module['Stop']):
             cuts(66,0)
+    def test_youtube_limits(self):
+        video=dict(url='https://example.invalid/clip',ext='mp4',vcodec='avc1',acodec='aac')
+        info=dict(duration=7200,formats=[video])
+        select=module['select_formats']
+        self.assertEqual(select(info,'Youtube',series=True),([video],[]))
+        with self.assertRaisesRegex(module['Stop'],'duration'):
+            select(info,'Youtube')
+        with self.assertRaisesRegex(module['Stop'],'duration'):
+            select(dict(info,duration=7210),'Youtube',series=True)
+        for restricted in [dict(is_live=True),dict(availability='private'),dict(age_limit=18)]:
+            with self.assertRaisesRegex(module['Stop'],'access'):
+                select(dict(info,**restricted),'Youtube',series=True)
+        with self.assertRaisesRegex(module['Stop'],'access'):
+            module['download']('https://vm.tiktok.com/Zabcde/','node',series=True)
     def test_quality(self):
         make=lambda w: dict(url='https://example.invalid/video',ext='mp4',vcodec='avc1',acodec='aac',width=w,height=w*16//9)
         videos,_=module['select_formats']({'formats':[make(720),make(1080)]},'Youtube')

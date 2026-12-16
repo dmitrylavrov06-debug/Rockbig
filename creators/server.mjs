@@ -4,6 +4,31 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// src/video-link.ts
+function clipLink(raw) {
+  if (typeof raw !== "string" || raw.length > 2048) return "";
+  const s = raw.trim();
+  if (!s || /[\\\s\x00-\x1f]/.test(s)) return "";
+  try {
+    const u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
+    if (u.username || u.password || u.port) return "";
+    const host = u.hostname.replace(/^(www|m)\./, ""), path = u.pathname.replace(/\/+$/, "");
+    if (host === "youtube.com" || host === "youtu.be") {
+      const id = host === "youtu.be" ? path.slice(1) : path === "/watch" ? u.searchParams.get("v") : path.match(/^\/(?:shorts|embed)\/([\w-]{11})$/)?.[1];
+      if (id && /^[\w-]{11}$/.test(id)) return "https://www.youtube.com/watch?v=" + id;
+    }
+    if (host === "tiktok.com" && /^\/(?:@[a-z0-9._]{1,32}|share)\/video\/\d{10,22}$/i.test(path)) return "https://www.tiktok.com" + path;
+    if (host === "tiktok.com" && /^\/t\/[a-zA-Z0-9_-]{5,50}$/.test(path)) return "https://www.tiktok.com" + path + "/";
+    if (["vm.tiktok.com", "vt.tiktok.com"].includes(u.hostname) && /^\/[a-zA-Z0-9_-]{5,50}$/.test(path)) return "https://" + u.hostname + path + "/";
+  } catch {
+  }
+  return "";
+}
+function youtubeLink(raw) {
+  const url2 = clipLink(raw);
+  return url2.startsWith("https://www.youtube.com/watch?v=") ? url2 : "";
+}
+
 // src/series.ts
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -50,7 +75,7 @@ function finish(job, error) {
   if (!error) job.progress = 100;
   job.error = error;
   job.expires = Date.now() + (job.done ? 120 : 10) * minute;
-  for (const name of ["input.mp4", "ready.mp4", "header.rgb", "lower"]) try {
+  for (const name of ["input.mp4", "ready.mp4", "audio.webm", "audio.m4a", "header.rgb", "lower"]) try {
     unlinkSync(join(job.folder, name));
   } catch {
   }
@@ -62,14 +87,15 @@ function schedule() {
   if (!job) return;
   job.state = "running";
   job.expires = Date.now() + 6 * 60 * minute;
-  const child = spawn(python, ["-I", worker, "--series", overlay, String(job.seconds)], {
+  const args = job.link ? ["--youtube-series", overlay, String(job.seconds), job.link, process.execPath] : ["--series", overlay, String(job.seconds)];
+  const child = spawn(python, ["-I", worker, ...args], {
     detached: true,
     cwd: job.folder,
     env: { ...env, HOME: job.folder, TMPDIR: job.folder },
     stdio: ["ignore", "pipe", "ignore"]
   });
   job.child = child;
-  let error = "encode", buffer = "";
+  let error = job.link ? "source" : "encode", buffer = "";
   child.on("error", () => {
     error = "setup";
   });
@@ -79,7 +105,18 @@ function schedule() {
     const lines = (buffer + data).split("\n");
     buffer = lines.pop().slice(0, 8192);
     for (const line of lines) {
-      if (line.startsWith("plan=")) {
+      if (line.startsWith("title=")) {
+        try {
+          const title = JSON.parse(line.slice(6));
+          if (typeof title === "string") job.title = title.slice(0, 360);
+        } catch {
+        }
+      } else if (/^bytes=\d+$/.test(line)) {
+        job.bytes = Number(line.slice(6));
+      } else if (line === "imported") {
+        job.importing = false;
+        error = "encode";
+      } else if (line.startsWith("plan=")) {
         try {
           const plan = JSON.parse(line.slice(5));
           if (Array.isArray(plan) && plan.length <= 240 && plan.every((t) => Number.isFinite(t) && t >= 4.4 && t <= job.seconds + 1e-3)) job.plan = plan;
@@ -92,7 +129,7 @@ function schedule() {
           if (file?.isFile() && file.size > 1500) job.done = index;
         }
       } else if (/^\d{1,2}$/.test(line)) job.progress = Math.max(job.progress, +line);
-      else if (["space", "media", "duration", "original", "encode"].includes(line)) error = line;
+      else if (["space", "media", "duration", "original", "encode", "limit", "source", "access", "clean"].includes(line)) error = line;
     }
   });
   child.once("close", (code) => {
@@ -141,8 +178,11 @@ async function series(owner, path, req, res, payload, sendFile, json, limited2) 
     const current = all.find((j) => j.owner === owner);
     if (!post) return json(200, { id: current?.id });
     if (current) return json(409, { id: current.id, error: "exists" });
-    const { total, seconds, header, lower } = payload;
-    if (!Number.isSafeInteger(total) || total < 1 || total > 2048 * MiB || ![30, 60, 90].includes(seconds)) return fail3(400, "limit");
+    const { seconds, header, lower } = payload;
+    const link = payload.link === void 0 ? void 0 : youtubeLink(payload.link);
+    if (link === "" || link && payload.total !== void 0) return fail3(400, "url");
+    const total = link ? 0 : payload.total;
+    if (![30, 60, 90].includes(seconds) || !link && (!Number.isSafeInteger(total) || total < 1 || total > 2048 * MiB)) return fail3(400, "limit");
     if (typeof header !== "string" || header.length !== 540 * 64 * 4 || typeof lower !== "boolean") return fail3(400, "media");
     const pixels = Buffer.from(header, "base64");
     if (pixels.length !== 540 * 64 * 3) return fail3(400, "media");
@@ -153,13 +193,28 @@ async function series(owner, path, req, res, payload, sendFile, json, limited2) 
     try {
       writeFileSync(join(folder, "header.rgb"), pixels, { flag: "wx" });
       if (lower) writeFileSync(join(folder, "lower"), "1", { flag: "wx" });
-      writeFileSync(join(folder, "input.mp4"), "", { flag: "wx" });
+      if (!link) writeFileSync(join(folder, "input.mp4"), "", { flag: "wx" });
     } catch {
       remove(folder);
       return fail3(507, "space");
     }
     const id = randomUUID();
-    jobs.set(id, { id, owner, folder, state: "upload", total, received: 0, seconds, expires: Date.now() + 30 * minute, plan: [], done: 0, progress: 0 });
+    jobs.set(id, {
+      id,
+      owner,
+      folder,
+      link,
+      importing: !!link,
+      state: link ? "queued" : "upload",
+      total,
+      received: 0,
+      seconds,
+      expires: Date.now() + (link ? 18 * 60 : 30) * minute,
+      plan: [],
+      done: 0,
+      progress: 0
+    });
+    if (link) schedule();
     return json(201, { id });
   }
   const match = path.match(/^\/api\/series\/([a-f0-9-]{36})(?:\/(cancel|chunk|zip|file|preview)(?:\/(\d{1,10}))?)?$/);
@@ -173,7 +228,22 @@ async function series(owner, path, req, res, payload, sendFile, json, limited2) 
   }
   if (!post && !action) {
     const { id, state, received, total, plan, progress, done, error, expires, seconds } = job;
-    return json(200, { id, state, received, total, plan, progress, done, error, expires, seconds });
+    return json(200, {
+      id,
+      state,
+      received,
+      total,
+      plan,
+      progress,
+      done,
+      error,
+      expires,
+      seconds,
+      youtube: !!job.link,
+      importing: job.importing && state === "running",
+      bytes: job.bytes,
+      title: job.title
+    });
   }
   if (post && action === "chunk") {
     const length = Number(req.headers["content-length"]);
@@ -227,29 +297,6 @@ import { randomUUID as randomUUID2 } from "node:crypto";
 import { writeFileSync as writeFileSync2, mkdtempSync as mkdtempSync2, rmSync as rmSync2, statSync as statSync2, existsSync as existsSync2 } from "node:fs";
 import { join as join2, resolve as resolve2 } from "node:path";
 import { tmpdir } from "node:os";
-
-// src/video-link.ts
-function clipLink(raw) {
-  if (typeof raw !== "string" || raw.length > 2048) return "";
-  const s = raw.trim();
-  if (!s || /[\\\s\x00-\x1f]/.test(s)) return "";
-  try {
-    const u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
-    if (u.username || u.password || u.port) return "";
-    const host = u.hostname.replace(/^(www|m)\./, ""), path = u.pathname.replace(/\/+$/, "");
-    if (host === "youtube.com" || host === "youtu.be") {
-      const id = host === "youtu.be" ? path.slice(1) : path === "/watch" ? u.searchParams.get("v") : path.match(/^\/(?:shorts|embed)\/([\w-]{11})$/)?.[1];
-      if (id && /^[\w-]{11}$/.test(id)) return "https://www.youtube.com/watch?v=" + id;
-    }
-    if (host === "tiktok.com" && /^\/(?:@[a-z0-9._]{1,32}|share)\/video\/\d{10,22}$/i.test(path)) return "https://www.tiktok.com" + path;
-    if (host === "tiktok.com" && /^\/t\/[a-zA-Z0-9_-]{5,50}$/.test(path)) return "https://www.tiktok.com" + path + "/";
-    if (["vm.tiktok.com", "vt.tiktok.com"].includes(u.hostname) && /^\/[a-zA-Z0-9_-]{5,50}$/.test(path)) return "https://" + u.hostname + path + "/";
-  } catch {
-  }
-  return "";
-}
-
-// src/link-jobs.ts
 var jobs2 = /* @__PURE__ */ new Map();
 var python2 = resolve2("../link-env/bin/python");
 var script = resolve2("link-render.py");

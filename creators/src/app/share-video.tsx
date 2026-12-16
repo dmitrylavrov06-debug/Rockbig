@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {Check,Copy,RefreshCw,Share2} from 'lucide-react'
 import {caption,cleanTopic,platforms,type Platform} from './captions'
 
-type Props={en:boolean,file?:File,path?:string,topic?:string}
+type Props={en:boolean,filename?:string,file?:File,path?:string,topic?:string}
 type Draft={text?:string,variant:number,topic?:string}
 function supported(file?:File){
  try{
@@ -10,7 +10,7 @@ function supported(file?:File){
    navigator.canShare({files:[file||new File(['mp4'],'RAKETKA50.mp4',{type:'video/mp4'})]})
  }catch{return false}
 }
-export function ShareVideo({en,file,path,topic=''}:Props){
+export function ShareVideo({en,file,path,topic='',filename='RAKETKA50.mp4'}:Props){
  const t=(ru:string,eng:string)=>en?eng:ru
  const [network,select]=useState<Platform>('TikTok')
  const [subject,edit]=useState(()=>cleanTopic(topic))
@@ -56,7 +56,7 @@ export function ShareVideo({en,file,path,topic=''}:Props){
     if(!response.ok||!response.headers.get('content-type')?.startsWith('video/mp4'))throw Error('file')
     const blob=await response.blob()
     if(controller.signal.aborted||!blob.size)throw Error('file')
-    video=new File([blob],'RAKETKA50.mp4',{type:'video/mp4'})
+    video=new File([blob],filename,{type:'video/mp4'})
     cached.current=video
     if(navigator.userActivation&&!navigator.userActivation.isActive){
      ready(true);notify(t('Видео готово. Нажми «Поделиться» ещё раз.','Video ready. Tap Share again.'));return

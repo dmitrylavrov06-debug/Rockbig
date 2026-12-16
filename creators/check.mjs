@@ -67,6 +67,13 @@ try{
  const fields={header:Buffer.alloc(540*64*3).toString('base64'),lower:false,total:2**31,seconds:60}
  await req('a',series,{...fields,total:2**31+1},400)
  await req('a',series,{...fields,seconds:1},400)
+ const ytFields={seconds:30,header:fields.header,lower:true}
+ for(const link of ['https://www.youtube.com/playlist?list=abc','https://youtu.be.example.com/a1234567890',
+    'https://vm.tiktok.com/Zabcde/','file:///var/tmp/movie.mp4','http://localhost/','',null]){
+  assert.equal((await req('a',series,{...ytFields,link},400)).error,'url')
+ }
+ await req('a',series,{...ytFields,total:100,link:'https://youtu.be/a1234567890'},400)
+ await req('a',series,{...ytFields,seconds:2,link:'https://youtu.be/a1234567890'},400)
  const created=await req('a',series,{...fields,total:32},201)
  const path=series+'/'+created.id
  await req('admin',path,null,404)

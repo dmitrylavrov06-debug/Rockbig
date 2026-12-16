@@ -3,7 +3,7 @@ import {useState,useRef,useEffect} from 'react'
 import {Link2,Download,Scissors,Check,Copy} from 'lucide-react'
 import {autoStyle} from './auto-style'
 import {ShareVideo} from './share-video'
-import {clipLink} from '../video-link'
+import {clipLink,youtubeLink} from '../video-link'
 
 type Job={id:string,progress:number,state:string,error?:string,title?:string}
 const key='r50-link-job'
@@ -16,7 +16,7 @@ function saved(){
 function remember(id?:string){
  try{if(id)sessionStorage.setItem(key,id);else sessionStorage.removeItem(key)}catch{}
 }
-export function LinkEditor({automatic,en,visible,lock}:{automatic:boolean,en:boolean,visible:boolean,lock:(v:boolean)=>void}){
+export function LinkEditor({automatic,en,visible,lock,split}:{split:(link:string)=>void,automatic:boolean,en:boolean,visible:boolean,lock:(v:boolean)=>void}){
  const [draft,change]=useState(emptyCards)
  const t=(ru:string,eng:string)=>en?eng:ru
  const [value,set]=useState(''),[job,update]=useState<Job|undefined>(saved),[pending,wait]=useState(false),[error,show]=useState('')
@@ -132,6 +132,7 @@ export function LinkEditor({automatic,en,visible,lock}:{automatic:boolean,en:boo
   <small>{t('От 4,4 с до 3 мин · до 200 МБ. Используй видео, которые тебе разрешено скачивать и редактировать. Встроенные логотипы останутся.','4.4–180 seconds · up to 200 MB. Only use videos you may download and edit. Embedded logos remain.')}</small>
  </form>}
  {error&&<p role="alert" className="hint">{messages[error]||messages.source}</p>}
+ {(error==='duration'||error==='limit')&&youtubeLink(value)&&<button className="account" onClick={()=>split(youtubeLink(value))}><Scissors size={17}/>{t('Открыть ссылку в «Нарезке»','Open link in Split')}</button>}
  {!job&&<div className="orFile">{t('или загрузи файл','or upload a file')}</div>}
  </section>
 }

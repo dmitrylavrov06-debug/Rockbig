@@ -20,9 +20,11 @@ function time(x:number){
 }
 export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  const [series,setSeries]=useState(()=>{try{return sessionStorage.getItem('r50-series')==='on'}catch{return false}})
+ const [seriesUrl,setSeriesUrl]=useState('')
  const [big,setBig]=useState<File>(),[seriesLocked,seriesLock]=useState(false)
  useEffect(()=>{if(series)setBig(undefined)},[series])
- function split(on:boolean,file?:File){
+ function split(on:boolean,file?:File,link=''){
+  setSeriesUrl(link)
   pause();setSeries(on);setBig(file);setError('');setMeta(blank);setSource(undefined);pendingFile.current=false
   try{if(on)sessionStorage.setItem('r50-series','on');else sessionStorage.removeItem('r50-series')}catch{}
  }
@@ -166,8 +168,8 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  </div>
  {!series&&automatic&&<small>{t('Вставь ссылку или выбери файл. Сайт сам смонтирует ролик и начнёт скачивание.','Paste a link or choose a file to start editing and downloading automatically.')}</small>}
  </div>}
- {series?<SeriesEditor initial={big} en={en} visible={visible} lock={seriesLock}/>:<>
- {!source&&<LinkEditor automatic={automatic} en={en} visible={visible} lock={linkLock}/>}
+ {series?<SeriesEditor initialUrl={seriesUrl} initial={big} en={en} visible={visible} lock={seriesLock}/>:<>
+ {!source&&<LinkEditor split={link=>split(true,undefined,link)} automatic={automatic} en={en} visible={visible} lock={linkLock}/>}
  {linked?null:result?<div className="ready">
  <video key={result.url} controls playsInline src={result.url} onLoadedMetadata={e=>e.currentTarget.currentTime=automatic||draft.intro.trim()?0:start+.5}/>
  <div className="row cutDone"><b><Check size={17}/>{t('Готово','Ready')}</b><small>{time(automatic?meta.duration:length+extraTime(draft))} · {(result.file.size/1048576).toFixed(1)} {t('МБ','MB')}</small></div>

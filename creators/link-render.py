@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import resource
 import socket
+import shutil
 import subprocess
 import sys
 from urllib.parse import urlsplit
@@ -16,6 +17,7 @@ from yt_dlp.utils import DownloadError
 from yt_dlp.networking.exceptions import RequestError
 
 LIMIT = 200 * 1024 * 1024
+SERIES_LIMIT = 2 * 1024**3
 HOSTS = ('youtube.com', 'youtu.be', 'googlevideo.com', 'ytimg.com', 'youtubei.googleapis.com',
          'youtube-nocookie.com', 'tiktok.com', 'tiktokv.com', 'tiktokcdn.com', 'tiktokcdn-us.com',
          'tiktokcdn-eu.com', 'tiktokv.us', 'tiktokcdn-us.net', 'tiktokcdn-eu.net',
@@ -124,13 +126,13 @@ def youtube_tracks(info, videos, audios):
             raise Stop('original' if tracks else 'source')
     return videos,audios
 
-def select_formats(info, platform):
+def select_formats(info, platform, series=False):
     if (info.get('_type', 'video') != 'video' or info.get('is_live')
             or info.get('live_status') in ('is_live','is_upcoming','post_live')
             or info.get('availability') not in (None, 'public','unlisted')
             or info.get('age_limit', 0) and info['age_limit'] >= 18):
         raise Stop('access')
-    if info.get('duration') and (info['duration'] < 4 or info['duration'] > 181):
+    if info.get('duration') and (info['duration'] < 4 or info['duration'] > (7201 if series else 181)):
         raise Stop('duration')
     videos, audios = [], []
     marked = False
@@ -161,16 +163,25 @@ def select_formats(info, platform):
     audios.sort(key=lambda f:f.get('abr') or 0,reverse=True)
     return videos, audios
 
-def download(link,node):
+def download(link,node,series=False):
     platform=validate(link)
+    if series and platform!='Youtube': raise Stop('access')
+    limit=SERIES_LIMIT if series else LIMIT
     downloaded=0
+    last_report=-1
     def check(data):
-        if downloaded+(data.get('downloaded_bytes') or 0)>LIMIT:
+        nonlocal last_report
+        size=downloaded+(data.get('downloaded_bytes') or 0)
+        if size>limit:
             raise Stop('limit')
+        if series and size//1048576!=last_report:
+            if shutil.disk_usage('.').free < 768*1024**2: raise Stop('space')
+            last_report=size//1048576
+            emit('bytes='+str(size))
     options=dict(quiet=True, logger=Quiet(), noprogress=True, no_warnings=True, noplaylist=True,
                  allowed_extractors=['^youtube$','^tiktok$','^vm[.]tiktok$'], cachedir=False,
                  js_runtimes={'node':{'path':node}}, remote_components=[], proxy='', geo_bypass=False,
-                 socket_timeout=12, retries=1, extractor_retries=1, max_filesize=LIMIT,
+                 socket_timeout=12, retries=1, extractor_retries=1, max_filesize=limit,
                  continuedl=False, nopart=True, progress_hooks=[check])
     with YoutubeDL(options) as ydl:
         ydl.add_info_extractor(PublicTikTok())
@@ -182,17 +193,21 @@ def download(link,node):
             if platform!='TikTok':
                 raise Stop('access')
         info=ydl.extract_info(link,ie_key=platform,download=False,process=False)
-        videos,audios=select_formats(info,platform)
+        videos,audios=select_formats(info,platform,series)
         title=info.get('title')
         if isinstance(title,str) and title.strip():
             emit('title='+json.dumps(title[:180],ensure_ascii=True))
-        emit(14)
+        if not series: emit(14)
+        else: emit('bytes=0')
         def get(formats,path):
             nonlocal downloaded
             too_big=True
-            for f in formats[:5]:
-                if downloaded+(f.get('filesize') or 0)>LIMIT:
+            attempts=0
+            for f in formats:
+                if downloaded+(f.get('filesize') or (f.get('filesize_approx') if series else 0) or 0)>limit:
                     continue
+                if attempts>=5: break
+                attempts+=1
                 too_big=False
                 Path(path).unlink(missing_ok=True)
                 headers={**(info.get('http_headers') or {}),**(f.get('http_headers') or {})}
@@ -204,12 +219,12 @@ def download(link,node):
                     continue
                 if ok and Path(path).is_file() and Path(path).stat().st_size>100:
                     downloaded+=Path(path).stat().st_size
-                    if downloaded>LIMIT:
+                    if downloaded>limit:
                         raise Stop('limit')
                     return f
             raise Stop('limit' if too_big else 'source')
-        chosen=get(videos,'input.mp4')
-        if audios and (platform=='Youtube' or chosen.get('acodec')=='none'):
+        # Reserve the original audio bytes before choosing the best fitting picture.
+        def get_audio():
             try:
                 audio=get(audios,'audio.m4a')
             except Stop as error:
@@ -218,6 +233,13 @@ def download(link,node):
                 raise
             if audio.get('ext')=='webm':
                 Path('audio.m4a').rename('audio.webm')
+        if series and audios:
+            get_audio()
+            get(videos,'input.mp4')
+        else:
+            chosen=get(videos,'input.mp4')
+            if audios and (platform=='Youtube' or chosen.get('acodec')=='none'):
+                get_audio()
 
 def embedded_audio(streams):
     tracks=[s for s in streams if s.get('codec_type')=='audio']
@@ -324,7 +346,9 @@ def render(overlay,source,offset,d,part=0):
     audio=any(s['codec_type']=='audio' for s in info['streams'])
     track='audio.webm' if Path('audio.webm').exists() else 'audio.m4a'
     separate=Path(track).exists()
-    if separate: add(track)
+    if separate:
+        if part: cmd.extend(['-ss',str(offset),'-t',str(d)])
+        add(track)
     if auto:
         cmd+=['-f','rawvideo','-pixel_format','rgb24','-video_size','540x64','-framerate','30','-i','header.rgb']
         graph[0]=auto_layout(w,h,d,3 if separate else 2,lower,short)
@@ -364,7 +388,6 @@ def render(overlay,source,offset,d,part=0):
         Path('ready.mp4').rename(f'part-{part:03}.mp4')
 
 def export(overlay,seconds=None):
-    import shutil
     try:
         source=inspect_source(bool(seconds))
     except (ValueError,KeyError,subprocess.SubprocessError):
@@ -384,10 +407,15 @@ def export(overlay,seconds=None):
         Path(f).unlink(missing_ok=True)
 
 def main():
-    resource.setrlimit(resource.RLIMIT_FSIZE,(210*1024*1024,)*2)
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     socket.getaddrinfo=public_lookup
-    if sys.argv[1]=='--series':
+    if sys.argv[1]=='--youtube-series':
+        # Keep the render memory limit separate from Node's JS runtime during extraction.
+        resource.setrlimit(resource.RLIMIT_FSIZE,(SERIES_LIMIT,)*2)
+        download(sys.argv[4],sys.argv[5],series=True)
+        emit('imported')
+    resource.setrlimit(resource.RLIMIT_FSIZE,(210*1024*1024,)*2)
+    if sys.argv[1] in ('--series','--youtube-series'):
         resource.setrlimit(resource.RLIMIT_AS,(2*1024**3,)*2)
         return export(sys.argv[2],int(sys.argv[3]))
     emit(3)
