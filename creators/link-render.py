@@ -311,6 +311,103 @@ def cuts(duration,seconds):
         starts[-1]=round((starts[-2]+duration)*15)/30
     return list(zip(starts,starts[1:]+[duration]))
 
+# Subtitles are generated from the original track before mixing in the banner voice.
+CAP_ROOT=Path(sys.prefix).parent/'subtitles'
+_model=None
+
+def recognize(samples):
+    global _model
+    if len(samples)<3200: return []
+    import numpy as np
+    audio=np.frombuffer(samples,dtype='<i2').astype('float32')/32768
+    if np.max(np.abs(audio))<.001: return []
+    if _model is None:
+        from faster_whisper import WhisperModel
+        _model=WhisperModel(str(CAP_ROOT/'base'),device='cpu',compute_type='int8',
+                            cpu_threads=2,local_files_only=True)
+    segments,_=_model.transcribe(audio,task='transcribe',beam_size=3,word_timestamps=True,
+        condition_on_previous_text=False,vad_filter=True,vad_parameters={'min_silence_duration_ms':400})
+    words=[]
+    for seg in segments:
+        if seg.no_speech_prob>.65 and seg.avg_logprob<-.6: continue
+        for w in seg.words or ():
+            if w.probability<.08: continue
+            text=re.sub(r'[{}\\\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]','',w.word).strip().upper()
+            if text:
+                words.append((float(w.start),float(w.end),text[:50]))
+    return words
+
+def phrases(words,duration):
+    # Keep fast phrases short and never leave the previous line up during a pause.
+    groups=[]
+    for start,end,text in words:
+        start=max(0,start)
+        if start>=duration or end<start: continue
+        if groups:
+            a,b,previous=groups[-1]
+            joined=previous+('' if text.startswith(('-',',','.','!','?')) else ' ')+text
+            if (start-b<.32 and end-a<=1.28 and len(joined)<=15 and len(previous.split())<3
+                    and not previous.endswith(('.','!','?',',','…')) and (b-a<.48 or len(text)<4)
+                    and text not in ('НА','С','ИЗ','В','К','О','ДО','ПО','ЗА','ДЛЯ','ОТ','У','БЕЗ')):
+                groups[-1]=(a,max(b,end),joined)
+                continue
+        groups.append((start,end,text))
+    for i,(a,b,text) in enumerate(groups):
+        until=groups[i+1][0] if i+1<len(groups) else duration
+        stop=min(until,duration,max(a+.34,min(b+.09,a+2.4)))
+        if stop-a<.07: continue
+        yield a,stop,text.rstrip(',.') or text
+
+def ass_time(t):
+    s,cs=divmod(round(t*100),100)
+    return f'{s//3600}:{s//60%60:02}:{s%60:02}.{cs:02}'
+
+def subtitle_script(words,duration,w,h,lower,ad_start,ad_y,ad_height):
+    # The site sample uses a 576 x 1024 canvas with the dialogue centered at y=860.
+    unit=min(w/576,h/540)
+    font=round(44*unit,2)
+    base_y=round(h*(.787 if lower else .84))
+    outline=round(2.65*unit,2)
+    shadow=round(2.1*unit,2)
+    rows=[f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {w}
+PlayResY: {h}
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Speech,Montserrat Black,{font},&H00FFFFFF,&H00FFFFFF,&H00000000,&H50000000,0,0,0,0,100,100,0,0,1,{outline},{shadow},5,0,0,0,1
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text"""]
+    for start,end,text in phrases(words,duration):
+        y=base_y
+        if start<ad_start+4.4 and end>ad_start and ad_y-font*.65<=y<=ad_y+ad_height+font*.65:
+            y=round(max(font,ad_y-font*.82))
+        size=min(font,round(.9*w/(max(1,len(text))*.88),2))
+        if text.endswith('!'):
+            prefix,space,emphasis=text.rpartition(' ')
+            text=prefix+space+r'{\1c&H00EEFF&}'+emphasis
+        tags=rf'{{\pos({w//2},{y})\fs{size}\fad(55,38)}}'
+        rows.append(f'Dialogue: 0,{ass_time(start)},{ass_time(end)},Speech,,0,0,0,,{tags}{text}')
+    return '\n'.join(rows)+'\n' if len(rows)>1 else ''
+
+def speech(path,container,index,offset,duration):
+    result=subprocess.run(['/usr/bin/ffmpeg','-nostdin','-v','error','-threads','1','-max_alloc','268435456',
+            '-protocol_whitelist','file','-f',container,'-ss',str(offset),'-i',path,'-t',str(duration),
+            '-map',f'0:a:{index}','-vn','-ac','1','-ar','16000','-f','s16le','pipe:1'],
+            capture_output=True,timeout=100,check=True)
+    return recognize(result.stdout)
+
+def local_subtitles():
+    # The phone sends a bounded mono AAC clip, never a media URL or a filter string.
+    spec=json.loads(Path('layout.json').read_text())
+    d=spec['duration']
+    words=speech('speech.m4a','mov',0,0,d)
+    script=subtitle_script(words,d,spec['w'],spec['h'],spec['lower'],spec['start'],spec['y'],spec['bh'])
+    Path('speech.ass').write_text(script,encoding='utf8')
+
+
 def render(overlay,source,offset,d,part=0):
     info,width,height,_,container=source
     short=min(width,height)
@@ -332,7 +429,7 @@ def render(overlay,source,offset,d,part=0):
       '[1:v:0]split[image][mask]','[image]crop=1040:400:0:0[rgb]',
       '[mask]crop=1040:400:0:400,extractplanes=y[alpha]',
       f'[rgb][alpha]alphamerge,scale={bw}:{bh},format=yuva420p,setpts=PTS-STARTPTS+{start}/TB[ad]',
-      f'[base][ad]overlay=(W-w)/2:{y}:eof_action=pass:repeatlast=0[out]',
+      f'[base][ad]overlay=(W-w)/2:{y}:eof_action=pass:repeatlast=0[composed]',
       f'[1:a:0]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,adelay={delay}|{delay}[voice]']
     cmd=['/usr/bin/ffmpeg','-v','error','-nostdin','-progress','pipe:1','-filter_complex_threads','1']
     def add(path):
@@ -358,6 +455,22 @@ def render(overlay,source,offset,d,part=0):
         graph.append('[music][voice]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=0,apad[sound]')
     else:
         graph.append('[voice]apad[sound]')
+    effect='null'
+    if Path('subtitles').exists():
+        emit('listening')
+        try:
+            words=[]
+            if audio or separate:
+                words=speech(track if separate else 'input.mp4',
+                    ('matroska' if track=='audio.webm' else 'mov') if separate else container,index,offset,d)
+            script=subtitle_script(words,d,w,h,lower,start,y,bh)
+            if script:
+                Path('speech.ass').write_text(script,encoding='utf8')
+                effect=f'ass=filename=speech.ass:fontsdir={CAP_ROOT}/fonts'
+            emit('captioned' if script else 'quiet')
+        except Exception as exc:
+            raise Stop('subtitles') from exc
+    graph.append(f'[composed]{effect}[out]')
     cards=[key for key in ('intro','outro') if Path(key+'.rgb').is_file()]
     picture,sound='[out]','[sound]'
     if cards:
@@ -403,12 +516,16 @@ def export(overlay,seconds=None):
     else:
         emit(34)
         render(overlay,source,0,source[3])
-    for f in ('input.mp4','audio.m4a','audio.webm','intro.rgb','outro.rgb','header.rgb','lower'):
+    for f in ('speech.ass','subtitles','input.mp4','audio.m4a','audio.webm','intro.rgb','outro.rgb','header.rgb','lower'):
         Path(f).unlink(missing_ok=True)
 
 def main():
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     socket.getaddrinfo=public_lookup
+    if sys.argv[1]=='--speech':
+        resource.setrlimit(resource.RLIMIT_AS,(2*1024**3,)*2)
+        resource.setrlimit(resource.RLIMIT_FSIZE,(8*1024**2,)*2)
+        return local_subtitles()
     if sys.argv[1]=='--youtube-series':
         # Keep the render memory limit separate from Node's JS runtime during extraction.
         resource.setrlimit(resource.RLIMIT_FSIZE,(SERIES_LIMIT,)*2)

@@ -26,6 +26,8 @@ const api=(u,action,props={},status=200)=>req(u,'/api/studio',action?{action,...
 try{
  await start()
  await req('x','/healthz')
+ await req('x','/api/speech',{},401)
+ await req('x','/api/speech/font',null,401)
  await req('x','/api/series',null,401)
  await req('x','/api/link-edit',{link:'https://youtu.be/a1234567890'},401)
  await req('x','/',null,303)
@@ -41,6 +43,7 @@ try{
  await req('a','/api/register',login)
  await req('dup','/api/register',{...login,login:'second'},403)
  await req('a','/api/invite',{},403)
+ await req('a','/api/speech',{},403)
  await req('a','/api/series',null,403)
  await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890'},403)
  await req('a','/cut/overlay.mp4',null,403)
@@ -63,9 +66,12 @@ try{
  await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',cards:{intro:'x'.repeat(1000000)}},413)
  await req('admin','/api/link-edit',{link:'https://youtu.be/a1234567890'},403,{origin:'https://wrong.invalid'})
  await req('a','/api/link-edit/'+randomUUID()+'/file',null,404)
+ await req('a','/api/speech',{},400)
+ await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',subtitles:'yes'},400)
  const series='/api/series'
  const fields={header:Buffer.alloc(540*64*3).toString('base64'),lower:false,total:2**31,seconds:60}
  await req('a',series,{...fields,total:2**31+1},400)
+ await req('a',series,{...fields,subtitles:1},400)
  await req('a',series,{...fields,seconds:1},400)
  const ytFields={seconds:30,header:fields.header,lower:true}
  for(const link of ['https://www.youtube.com/playlist?list=abc','https://youtu.be.example.com/a1234567890',

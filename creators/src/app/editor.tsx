@@ -6,6 +6,7 @@ import './mobile-editor.css'
 import {autoMode,autoStyle,rememberMode} from './auto-style'
 import {ShareVideo} from './share-video'
 import {SeriesEditor} from './series-editor'
+import {SubtitleOption} from './subtitle-option'
 import {LinkEditor} from './link-editor'
 
 type Source={file:File,url:string}
@@ -19,6 +20,8 @@ function time(x:number){
  return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10
 }
 export default function Editor({en,visible}:{en:boolean,visible:boolean}){
+ const [subtitles,toggleSubtitles]=useState(false)
+ const [quiet,setQuiet]=useState(false)
  const [series,setSeries]=useState(()=>{try{return sessionStorage.getItem('r50-series')==='on'}catch{return false}})
  const [seriesUrl,setSeriesUrl]=useState('')
  const [big,setBig]=useState<File>(),[seriesLocked,seriesLock]=useState(false)
@@ -132,7 +135,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
   setError('')
   if(!window.Worker||!window.DecompressionStream)return setError(t('Для монтажа открой эту страницу в свежей версии Chrome или Safari.','Use a recent version of Chrome or Safari.'))
   let w:Worker
-  try{w=new Worker('/cut/render.js?v=quality2')}catch{return setError(t('Не удалось запустить редактор. Попробуй Chrome.','Editing unavailable. Try Chrome.'))}
+  try{w=new Worker('/cut/render.js?v=speech1')}catch{return setError(t('Не удалось запустить редактор. Попробуй Chrome.','Editing unavailable. Try Chrome.'))}
   worker.current=w
   setStage({name:'Запускаем редактор',percent:1})
   w.onerror=()=>{if(worker.current===w){stop();setError(t('Не удалось запустить редактор. Попробуй файл меньшего размера.','The editor could not start. Try a smaller video.'))}}
@@ -142,11 +145,11 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
    else if(data.result){
     stop()
     const file=new File([data.result],'RAKETKA50.mp4',{type:'video/mp4'})
-    saveNext.current=automatic;setResult({file,url:URL.createObjectURL(file)})
+    setQuiet(!!data.quiet);saveNext.current=automatic;setResult({file,url:URL.createObjectURL(file)})
     if(box.current?.offsetWidth)box.current.scrollIntoView({block:'start'})
    }else setStage(data)
   }
-  try{w.postMessage(automatic?{...autoStyle(),file:source.file,...meta,from:0,duration:meta.duration,start:floor(Math.min(meta.duration-ad,meta.duration*.74)),position:.76,scale:.76,volume:.12,vertical:false}:{cards:frames(draft,en),file:source.file,...meta,from,duration:length,start,position,scale:bw,volume,vertical})}catch{stop();setError(t('Не удалось подготовить оформление. Попробуй ещё раз.','Could not prepare the layout. Try again.'))}
+  try{w.postMessage(automatic?{subtitles,...autoStyle(),file:source.file,...meta,from:0,duration:meta.duration,start:floor(Math.min(meta.duration-ad,meta.duration*.74)),position:.76,scale:.76,volume:.12,vertical:false}:{subtitles,cards:frames(draft,en),file:source.file,...meta,from,duration:length,start,position,scale:bw,volume,vertical})}catch{stop();setError(t('Не удалось подготовить оформление. Попробуй ещё раз.','Could not prepare the layout. Try again.'))}
  }
  const percent=(x:number)=>Math.round(100*x)+'%'
  function slider(label:string,value:number,min:number,max:number,step:number,change:(n:number)=>void){
@@ -166,14 +169,16 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  {!source&&<button type="button" aria-pressed={series} onClick={()=>split(true)}>{t('Нарезка','Split')}</button>}
  <button type="button" aria-pressed={!series&&!automatic} onClick={()=>mode(false)}>{t('Вручную','Manual')}</button>
  </div>
+ {!series&&<SubtitleOption en={en} subtitles={subtitles} toggleSubtitles={toggleSubtitles}/>}
  {!series&&automatic&&<small>{t('Вставь ссылку или выбери файл. Сайт сам смонтирует ролик и начнёт скачивание.','Paste a link or choose a file to start editing and downloading automatically.')}</small>}
  </div>}
- {series?<SeriesEditor initialUrl={seriesUrl} initial={big} en={en} visible={visible} lock={seriesLock}/>:<>
- {!source&&<LinkEditor split={link=>split(true,undefined,link)} automatic={automatic} en={en} visible={visible} lock={linkLock}/>}
+ {series?<SeriesEditor subtitles={subtitles} toggleSubtitles={toggleSubtitles} initialUrl={seriesUrl} initial={big} en={en} visible={visible} lock={seriesLock}/>:<>
+ {!source&&<LinkEditor subtitles={subtitles} split={link=>split(true,undefined,link)} automatic={automatic} en={en} visible={visible} lock={linkLock}/>}
  {linked?null:result?<div className="ready">
  <video key={result.url} controls playsInline src={result.url} onLoadedMetadata={e=>e.currentTarget.currentTime=automatic||draft.intro.trim()?0:start+.5}/>
  <div className="row cutDone"><b><Check size={17}/>{t('Готово','Ready')}</b><small>{time(automatic?meta.duration:length+extraTime(draft))} · {(result.file.size/1048576).toFixed(1)} {t('МБ','MB')}</small></div>
  <a ref={save} className="primary" href={result.url} download={result.file.name}><Download size={18}/>{t('Скачать видео','Download video')}</a>
+ {quiet&&<small>{t('Речь не найдена. Видео сохранено без субтитров.','No speech detected. Video saved without subtitles.')}</small>}
  <ShareVideo key={result.url} en={en} file={result.file} topic={automatic?'':draft.intro||draft.outro}/>
  {automatic&&<button className="account" onClick={()=>{pendingFile.current=true;setResult(undefined)}}>{t('Другой стиль','Another style')}</button>}
  <div className="row"><button onClick={()=>{if(automatic)mode(false);setResult(undefined);setError('')}}>{t('Изменить монтаж','Edit again')}</button><button onClick={()=>{setResult(undefined);change(emptyCards);setSource(undefined);setMeta(blank);setError('')}}>{t('Новое видео','New video')}</button></div></div>:
@@ -239,7 +244,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  </div>
  <AnalysisCards draft={draft} change={change} en={en}/>
  <div className="cutExport"><button className="primary" onClick={render}><Scissors size={18}/>{t('Смонтировать','Export')} · {time(length+extraTime(draft))}</button></div></>}
- {active&&<div className="cutProgress" role="status"><div className="row"><b>{en?(stage.percent<7?'Preparing editor':'Rendering video'):stage.name}</b><b>{stage.percent}%</b></div><progress max={100} value={stage.percent}/><small>{t('Оставь вкладку открытой до окончания монтажа.','Keep this tab open until rendering finishes.')}</small><button className="account" onClick={stop}>{t('Отменить монтаж','Cancel export')}</button></div>}
+ {active&&<div className="cutProgress" role="status"><div className="row"><b>{en?(stage.name==='Распознаём речь'?'Transcribing speech':stage.percent<7?'Preparing editor':'Rendering video'):stage.name}</b><b>{stage.percent}%</b></div><progress max={100} value={stage.percent}/><small>{t('Оставь вкладку открытой до окончания монтажа.','Keep this tab open until rendering finishes.')}</small><button className="account" onClick={stop}>{t('Отменить монтаж','Cancel export')}</button></div>}
  </>}
  </>}
  {error&&<p className="hint" role="alert">{error}</p>}

@@ -1,3 +1,4 @@
+import {speechEnv} from './speech'
 import {spawn,type ChildProcess} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {writeFileSync,mkdtempSync,rmSync,statSync,existsSync} from 'node:fs'
@@ -5,12 +6,12 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {clipLink} from './video-link'
 
-type Job={id:string,owner:string,path:string,state:string,progress:number,expires:number,child?:ChildProcess,error?:string,title?:string}
+type Job={listening?:boolean,subtitleCount?:number,subtitles?:boolean,id:string,owner:string,path:string,state:string,progress:number,expires:number,child?:ChildProcess,error?:string,title?:string}
 const jobs=new Map<string,Job>()
 const python=resolve('../link-env/bin/python')
 const script=resolve('link-render.py')
 const overlay=resolve('public/cut/overlay.mp4')
-const errors=new Set(['access','duration','limit','original','clean','media','encode','setup','timeout','source'])
+const errors=new Set(['access','duration','limit','original','clean','media','encode','setup','timeout','source','subtitles'])
 function removeTemp(path:string){
  try{rmSync(path,{recursive:true,force:true,maxRetries:2})}
  catch{console.error('Temporary video cleanup failed')}
@@ -27,7 +28,7 @@ function fail(job:Job,error:string){
 function start(job:Job,link:string){
  const child=spawn(python,['-I',script,link,overlay,process.execPath],{
   detached:true,cwd:job.path,stdio:['ignore','pipe','ignore'],
-  env:{HOME:job.path,TMPDIR:job.path,PATH:'/usr/bin:/bin',LANG:'C.UTF-8',OPENBLAS_NUM_THREADS:'1'}
+  env:{HOME:job.path,TMPDIR:job.path,PATH:'/usr/bin:/bin',LANG:'C.UTF-8',...speechEnv}
  })
  job.child=child
  let error='source',buf=''
@@ -41,6 +42,12 @@ function start(job:Job,link:string){
   const lines=(buf+chunk).split('\n')
   buf=lines.pop()!.slice(0,2400)
   for(const line of lines){
+   if(line==='listening'){job.listening=true;continue}
+   if(line==='captioned'||line==='quiet'){
+    job.listening=false
+    if(line==='captioned')job.subtitleCount=(job.subtitleCount||0)+1
+    continue
+   }
    if(line.startsWith('title=')){
     try{
      const title=JSON.parse(line.slice(6))
@@ -92,14 +99,16 @@ export function linkJob(owner:string,path:string,post:boolean,payload:any,sendFi
    if(pixels.length!==576*216*3)return json(400,{error:'media'})
    frames.set(key,pixels)
   }
+  if(payload.subtitles!==undefined&&typeof payload.subtitles!=='boolean')return json(400,{error:'subtitles'})
   if(![python,script,overlay].every(p=>existsSync(p)))return json(503,{error:'setup'})
   const all=[...jobs.values()],pending=all.filter(j=>j.state==='running')
   if(pending.length>=2||pending.some(j=>j.owner===owner)||all.filter(j=>j.state==='ready'&&j.owner!==owner).length>=10||limited('edit:'+owner,5))return json(429,{error:'busy'})
   const folder=mkdtempSync(join(tmpdir(),'r50-edit-'))
-  const job:Job={id:randomUUID(),owner,path:folder,state:'running',progress:1,expires:Date.now()+930000}
+  const job:Job={subtitles:!!payload.subtitles,id:randomUUID(),owner,path:folder,state:'running',progress:1,expires:Date.now()+930000}
   jobs.set(job.id,job)
   try{
    for(const [key,pixels] of frames)writeFileSync(join(folder,key+'.rgb'),pixels,{flag:'wx',mode:0o600})
+   if(payload.subtitles)writeFileSync(join(folder,'subtitles'),'1',{flag:'wx'})
    if(payload.lower)writeFileSync(join(folder,'lower'),'1',{flag:'wx',mode:0o600})
    start(job,link)
   }catch{clear(job);return json(503,{error:'setup'})}
@@ -110,7 +119,7 @@ export function linkJob(owner:string,path:string,post:boolean,payload:any,sendFi
  const job=match&&jobs.get(match[1])
  if(!match||!job||job.owner!==owner||job.expires<=Date.now())return json(404,{error:'expired'})
  if(post&&match[2]==='cancel'){clear(job);return json(200,{ok:true})}
- if(!post&&!match[2])return json(200,{state:job.state,progress:job.progress,error:job.error,title:job.state==='ready'?job.title:undefined})
+ if(!post&&!match[2])return json(200,{listening:job.listening,subtitles:job.subtitles,subtitleCount:job.subtitleCount,state:job.state,progress:job.progress,error:job.error,title:job.state==='ready'?job.title:undefined})
  if(post||job.state!=='ready')return json(409,{error:'expired'})
  return sendFile(join(job.path,'ready.mp4'),match[2]==='preview'?'inline':'attachment')
 }

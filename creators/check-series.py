@@ -7,6 +7,18 @@ module=runpy.run_path(str(Path(__file__).with_name('link-render.py')))
 cuts=module['cuts']
 
 class SeriesTest(unittest.TestCase):
+    def test_subtitle_layout(self):
+        script=module['subtitle_script']
+        layout=(8,576,1024,False,3.6,650,250)
+        self.assertEqual(script([], *layout),'')
+        rows=script([(0,.4,'ЭТО'),(.45,.7,'Я'),(4,4.2,'ВОТ'),(4.2,5,'ДА!'),(9,10,'КОНЕЦ')],*layout)
+        self.assertEqual(rows.count('Dialogue:'),2)
+        self.assertIn(r'\pos(288,860)',rows)
+        self.assertIn('ЭТО Я',rows)
+        self.assertIn(r'ВОТ {\1c&H00EEFF&}ДА!',rows)
+        self.assertNotIn('КОНЕЦ',rows)
+        self.assertNotIn(r'\pos(288,860)',rows.splitlines()[-1])
+        self.assertEqual(module['recognize'](bytes(8000)),[])
     def test_short_tail(self):
         self.assertEqual(cuts(62,30),[(0,30),(30,46),(46,62)])
         self.assertEqual(cuts(120,60),[(0,60),(60,120)])

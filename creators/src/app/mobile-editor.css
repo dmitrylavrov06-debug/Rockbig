@@ -139,3 +139,14 @@
 .desk .seriesLink #series-link{padding-right:46px;font-size:1rem;min-width:0;width:100%}
 .seriesSource button{display:flex;align-items:center;justify-content:center;gap:7px}
 .seriesName{font-weight:600;overflow-wrap:anywhere}
+
+.subOption{padding:0 12px;background:#17171e;border:1px solid #34343a;border-radius:12px}
+.subOption button[role=switch]{display:flex;width:100%;justify-content:flex-start;align-items:center;gap:9px;font-size:.91rem;min-height:48px;color:#fafafa;padding:0}
+.subOption button[role=switch] svg{color:#ff806c}
+.subOption [role=switch] span{width:40px;height:24px;padding:3px;margin-left:auto;background:#51515a;border-radius:15px}
+.subOption [role=switch] span:before{content:'';display:block;width:18px;height:18px;background:white;border-radius:100%}
+.subOption [aria-checked=true] span{background:#f43a23}
+.subOption [aria-checked=true] span:before{transform:translateX(16px)}
+.subOption .subSample{padding:16px 4px;letter-spacing:0;text-transform:uppercase;color:white;line-height:1.25;font:900 clamp(15px,4.7vw,22px) Speech,Text,sans-serif;text-align:center;background:linear-gradient(120deg,#343149,#696377 52%,#4b3c43);border-radius:8px;paint-order:stroke fill;-webkit-text-stroke:2.5px #000;text-shadow:1px 2px 2px #000}
+.subSample em{font-style:normal;color:#ffee00}
+.editor .subOption small{display:block;margin:9px 0 12px;line-height:1.45;font-size:.8rem}

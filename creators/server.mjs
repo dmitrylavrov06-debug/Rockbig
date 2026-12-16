@@ -4,6 +4,67 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// src/speech.ts
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { tmpdir } from "node:os";
+var active = /* @__PURE__ */ new Set();
+var speechEnv = { OPENBLAS_NUM_THREADS: "1", OMP_NUM_THREADS: "2", UCX_VFS_ENABLE: "n", HF_HUB_OFFLINE: "1" };
+function speechRequest(owner, input, res, json, limited2) {
+  const { w, h, start: start2, duration, lower, y, bh, audio } = input;
+  if (![w, h, y, bh].every(Number.isInteger) || w < 16 || h < 16 || w > 1280 || h > 1280 || y < 0 || bh < 1 || y + bh > h + 2 || !Number.isFinite(start2) || !Number.isFinite(duration) || duration < 4.4 || duration > 180.05 || start2 < 0 || start2 > duration || typeof lower !== "boolean" || typeof audio !== "string" || audio.length > 96e4) return json(400, { error: "media" });
+  const data = Buffer.from(audio, "base64");
+  if (data.toString("ascii", 4, 8) !== "ftyp") return json(400, { error: "media" });
+  if (active.size >= 2 || active.has(owner) || limited2("speech:" + owner, 6)) return json(429, { error: "busy" });
+  const folder = mkdtempSync(join(tmpdir(), "r50-speech-"));
+  active.add(owner);
+  function cleanup() {
+    active.delete(owner);
+    try {
+      rmSync(folder, { recursive: true, force: true });
+    } catch {
+      console.error("Speech cleanup failed");
+    }
+  }
+  try {
+    let stop = function() {
+      if (child.pid && child.exitCode === null) try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+      }
+    };
+    writeFileSync(join(folder, "layout.json"), JSON.stringify({ w, h, start: start2, duration, lower, y, bh }), { flag: "wx" });
+    writeFileSync(join(folder, "speech.m4a"), data, { flag: "wx" });
+    const child = spawn(resolve("../link-env/bin/python"), ["-I", resolve("link-render.py"), "--speech"], {
+      cwd: folder,
+      detached: true,
+      stdio: "ignore",
+      env: { HOME: folder, TMPDIR: folder, PATH: "/usr/bin:/bin", LANG: "C.UTF-8", ...speechEnv }
+    });
+    res.once("close", stop);
+    const timer = setTimeout(stop, 18e4);
+    child.on("error", () => {
+    });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      res.off("close", stop);
+      try {
+        if (res.destroyed) return;
+        if (code !== 0) return json(503, { error: "subtitles" });
+        json(200, { script: readFileSync(join(folder, "speech.ass"), "utf8") });
+      } catch {
+        if (!res.headersSent) json(503, { error: "subtitles" });
+      } finally {
+        cleanup();
+      }
+    });
+  } catch {
+    cleanup();
+    json(503, { error: "subtitles" });
+  }
+}
+
 // src/video-link.ts
 function clipLink(raw) {
   if (typeof raw !== "string" || raw.length > 2048) return "";
@@ -30,26 +91,26 @@ function youtubeLink(raw) {
 }
 
 // src/series.ts
-import { spawn } from "node:child_process";
+import { spawn as spawn2 } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statfsSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync as mkdtempSync2, readdirSync, rmSync as rmSync2, statfsSync, statSync, unlinkSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { open } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join as join2, resolve as resolve2 } from "node:path";
 var jobs = /* @__PURE__ */ new Map();
-var root = resolve(process.env.DATA || "data", "series");
-var python = resolve("../link-env/bin/python");
-var worker = resolve("link-render.py");
-var overlay = resolve("public/cut/overlay.mp4");
+var root = resolve2(process.env.DATA || "data", "series");
+var python = resolve2("../link-env/bin/python");
+var worker = resolve2("link-render.py");
+var overlay = resolve2("public/cut/overlay.mp4");
 var minute = 6e4;
 var MiB = 1048576;
-var env = { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", OPENBLAS_NUM_THREADS: "1" };
+var env = { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", ...speechEnv };
 function prepareSeries() {
   mkdirSync(root, { mode: 448, recursive: true });
-  for (const name of readdirSync(root)) if (/^cut-[a-zA-Z0-9]{6}$/.test(name)) remove(join(root, name));
+  for (const name of readdirSync(root)) if (/^cut-[a-zA-Z0-9]{6}$/.test(name)) remove(join2(root, name));
 }
 function remove(path) {
   try {
-    rmSync(path, { force: true, recursive: true, maxRetries: 2 });
+    rmSync2(path, { force: true, recursive: true, maxRetries: 2 });
   } catch {
     console.error("Could not clear series scratch folder");
   }
@@ -68,15 +129,15 @@ function clear(job) {
   remove(job.folder);
 }
 function partPath(job, i) {
-  return join(job.folder, "part-" + String(i).padStart(3, "0") + ".mp4");
+  return join2(job.folder, "part-" + String(i).padStart(3, "0") + ".mp4");
 }
 function finish(job, error) {
   job.state = error ? "error" : "ready";
   if (!error) job.progress = 100;
   job.error = error;
   job.expires = Date.now() + (job.done ? 120 : 10) * minute;
-  for (const name of ["input.mp4", "ready.mp4", "audio.webm", "audio.m4a", "header.rgb", "lower"]) try {
-    unlinkSync(join(job.folder, name));
+  for (const name of ["input.mp4", "ready.mp4", "audio.webm", "audio.m4a", "speech.ass", "subtitles", "header.rgb", "lower"]) try {
+    unlinkSync(join2(job.folder, name));
   } catch {
   }
 }
@@ -88,7 +149,7 @@ function schedule() {
   job.state = "running";
   job.expires = Date.now() + 6 * 60 * minute;
   const args = job.link ? ["--youtube-series", overlay, String(job.seconds), job.link, process.execPath] : ["--series", overlay, String(job.seconds)];
-  const child = spawn(python, ["-I", worker, ...args], {
+  const child = spawn2(python, ["-I", worker, ...args], {
     detached: true,
     cwd: job.folder,
     env: { ...env, HOME: job.folder, TMPDIR: job.folder },
@@ -105,6 +166,15 @@ function schedule() {
     const lines = (buffer + data).split("\n");
     buffer = lines.pop().slice(0, 8192);
     for (const line of lines) {
+      if (line === "listening") {
+        job.listening = true;
+        continue;
+      }
+      if (line === "captioned" || line === "quiet") {
+        job.listening = false;
+        if (line === "captioned") job.subtitleCount = (job.subtitleCount || 0) + 1;
+        continue;
+      }
       if (line.startsWith("title=")) {
         try {
           const title = JSON.parse(line.slice(6));
@@ -129,7 +199,7 @@ function schedule() {
           if (file?.isFile() && file.size > 1500) job.done = index;
         }
       } else if (/^\d{1,2}$/.test(line)) job.progress = Math.max(job.progress, +line);
-      else if (["space", "media", "duration", "original", "encode", "limit", "source", "access", "clean"].includes(line)) error = line;
+      else if (["space", "media", "duration", "original", "encode", "limit", "source", "access", "clean", "subtitles"].includes(line)) error = line;
     }
   });
   child.once("close", (code) => {
@@ -157,7 +227,7 @@ with zipfile.ZipFile(sys.stdout.buffer,'w',allowZip64=True) as z:
 function archive(job, req, res) {
   res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="RAKETKA50.zip"' });
   if (req.method === "HEAD") return res.end();
-  const zip = spawn(python, ["-I", "-c", archiveCode, String(job.done)], { cwd: job.folder, env, stdio: ["ignore", "pipe", "ignore"] });
+  const zip = spawn2(python, ["-I", "-c", archiveCode, String(job.done)], { cwd: job.folder, env, stdio: ["ignore", "pipe", "ignore"] });
   job.archive = zip;
   res.once("close", () => {
     if (zip.exitCode === null) zip.kill("SIGKILL");
@@ -186,20 +256,23 @@ async function series(owner, path, req, res, payload, sendFile, json, limited2) 
     if (typeof header !== "string" || header.length !== 540 * 64 * 4 || typeof lower !== "boolean") return fail3(400, "media");
     const pixels = Buffer.from(header, "base64");
     if (pixels.length !== 540 * 64 * 3) return fail3(400, "media");
+    if (payload.subtitles !== void 0 && typeof payload.subtitles !== "boolean") return json(400, { error: "subtitles" });
     if (![python, worker, overlay].every((p) => existsSync(p))) return fail3(503, "setup");
     if (all.length >= 10 || all.filter((j) => ["upload", "queued", "running"].includes(j.state)).length >= 3 || limited2("series:" + owner, 6)) return fail3(429, "busy");
     if (!space(total + all.reduce((v, j) => v + j.total - j.received, 0))) return fail3(507, "space");
-    const folder = mkdtempSync(join(root, "cut-"));
+    const folder = mkdtempSync2(join2(root, "cut-"));
     try {
-      writeFileSync(join(folder, "header.rgb"), pixels, { flag: "wx" });
-      if (lower) writeFileSync(join(folder, "lower"), "1", { flag: "wx" });
-      if (!link) writeFileSync(join(folder, "input.mp4"), "", { flag: "wx" });
+      writeFileSync2(join2(folder, "header.rgb"), pixels, { flag: "wx" });
+      if (payload.subtitles) writeFileSync2(join2(folder, "subtitles"), "1", { flag: "wx" });
+      if (lower) writeFileSync2(join2(folder, "lower"), "1", { flag: "wx" });
+      if (!link) writeFileSync2(join2(folder, "input.mp4"), "", { flag: "wx" });
     } catch {
       remove(folder);
       return fail3(507, "space");
     }
     const id = randomUUID();
     jobs.set(id, {
+      subtitles: !!payload.subtitles,
       id,
       owner,
       folder,
@@ -239,6 +312,9 @@ async function series(owner, path, req, res, payload, sendFile, json, limited2) 
       error,
       expires,
       seconds,
+      listening: job.listening,
+      subtitles: job.subtitles,
+      subtitleCount: job.subtitleCount,
       youtube: !!job.link,
       importing: job.importing && state === "running",
       bytes: job.bytes,
@@ -260,7 +336,7 @@ async function series(owner, path, req, res, payload, sendFile, json, limited2) 
       }
       if (count !== length || !jobs.has(job.id)) return fail3(400, "network");
       if (!space(length)) return fail3(507, "space");
-      const fd = await open(join(job.folder, "input.mp4"), "r+");
+      const fd = await open(join2(job.folder, "input.mp4"), "r+");
       try {
         const { bytesWritten } = await fd.write(Buffer.concat(data), 0, length, index);
         if (bytesWritten !== length) return fail3(507, "space");
@@ -292,19 +368,19 @@ async function series(owner, path, req, res, payload, sendFile, json, limited2) 
 }
 
 // src/link-jobs.ts
-import { spawn as spawn2 } from "node:child_process";
+import { spawn as spawn3 } from "node:child_process";
 import { randomUUID as randomUUID2 } from "node:crypto";
-import { writeFileSync as writeFileSync2, mkdtempSync as mkdtempSync2, rmSync as rmSync2, statSync as statSync2, existsSync as existsSync2 } from "node:fs";
-import { join as join2, resolve as resolve2 } from "node:path";
-import { tmpdir } from "node:os";
+import { writeFileSync as writeFileSync3, mkdtempSync as mkdtempSync3, rmSync as rmSync3, statSync as statSync2, existsSync as existsSync2 } from "node:fs";
+import { join as join3, resolve as resolve3 } from "node:path";
+import { tmpdir as tmpdir2 } from "node:os";
 var jobs2 = /* @__PURE__ */ new Map();
-var python2 = resolve2("../link-env/bin/python");
-var script = resolve2("link-render.py");
-var overlay2 = resolve2("public/cut/overlay.mp4");
-var errors = /* @__PURE__ */ new Set(["access", "duration", "limit", "original", "clean", "media", "encode", "setup", "timeout", "source"]);
+var python2 = resolve3("../link-env/bin/python");
+var script = resolve3("link-render.py");
+var overlay2 = resolve3("public/cut/overlay.mp4");
+var errors = /* @__PURE__ */ new Set(["access", "duration", "limit", "original", "clean", "media", "encode", "setup", "timeout", "source", "subtitles"]);
 function removeTemp(path) {
   try {
-    rmSync2(path, { recursive: true, force: true, maxRetries: 2 });
+    rmSync3(path, { recursive: true, force: true, maxRetries: 2 });
   } catch {
     console.error("Temporary video cleanup failed");
   }
@@ -326,11 +402,11 @@ function fail(job, error) {
   removeTemp(job.path);
 }
 function start(job, link) {
-  const child = spawn2(python2, ["-I", script, link, overlay2, process.execPath], {
+  const child = spawn3(python2, ["-I", script, link, overlay2, process.execPath], {
     detached: true,
     cwd: job.path,
     stdio: ["ignore", "pipe", "ignore"],
-    env: { HOME: job.path, TMPDIR: job.path, PATH: "/usr/bin:/bin", LANG: "C.UTF-8", OPENBLAS_NUM_THREADS: "1" }
+    env: { HOME: job.path, TMPDIR: job.path, PATH: "/usr/bin:/bin", LANG: "C.UTF-8", ...speechEnv }
   });
   job.child = child;
   let error = "source", buf = "";
@@ -349,6 +425,15 @@ function start(job, link) {
     const lines = (buf + chunk).split("\n");
     buf = lines.pop().slice(0, 2400);
     for (const line of lines) {
+      if (line === "listening") {
+        job.listening = true;
+        continue;
+      }
+      if (line === "captioned" || line === "quiet") {
+        job.listening = false;
+        if (line === "captioned") job.subtitleCount = (job.subtitleCount || 0) + 1;
+        continue;
+      }
       if (line.startsWith("title=")) {
         try {
           const title = JSON.parse(line.slice(6));
@@ -366,7 +451,7 @@ function start(job, link) {
     job.child = void 0;
     if (!jobs2.has(job.id)) return removeTemp(job.path);
     if (code === 0) {
-      const file = statSync2(join2(job.path, "ready.mp4"), { throwIfNoEntry: false });
+      const file = statSync2(join3(job.path, "ready.mp4"), { throwIfNoEntry: false });
       if (file?.isFile() && file.size > 1500 && file.size <= 210 * 1024 * 1024) {
         job.state = "ready";
         job.progress = 100;
@@ -404,15 +489,17 @@ function linkJob(owner, path, post, payload, sendFile, json, limited2) {
       if (pixels.length !== 576 * 216 * 3) return json(400, { error: "media" });
       frames.set(key3, pixels);
     }
+    if (payload.subtitles !== void 0 && typeof payload.subtitles !== "boolean") return json(400, { error: "subtitles" });
     if (![python2, script, overlay2].every((p) => existsSync2(p))) return json(503, { error: "setup" });
     const all = [...jobs2.values()], pending = all.filter((j) => j.state === "running");
     if (pending.length >= 2 || pending.some((j) => j.owner === owner) || all.filter((j) => j.state === "ready" && j.owner !== owner).length >= 10 || limited2("edit:" + owner, 5)) return json(429, { error: "busy" });
-    const folder = mkdtempSync2(join2(tmpdir(), "r50-edit-"));
-    const job2 = { id: randomUUID2(), owner, path: folder, state: "running", progress: 1, expires: Date.now() + 93e4 };
+    const folder = mkdtempSync3(join3(tmpdir2(), "r50-edit-"));
+    const job2 = { subtitles: !!payload.subtitles, id: randomUUID2(), owner, path: folder, state: "running", progress: 1, expires: Date.now() + 93e4 };
     jobs2.set(job2.id, job2);
     try {
-      for (const [key3, pixels] of frames) writeFileSync2(join2(folder, key3 + ".rgb"), pixels, { flag: "wx", mode: 384 });
-      if (payload.lower) writeFileSync2(join2(folder, "lower"), "1", { flag: "wx", mode: 384 });
+      for (const [key3, pixels] of frames) writeFileSync3(join3(folder, key3 + ".rgb"), pixels, { flag: "wx", mode: 384 });
+      if (payload.subtitles) writeFileSync3(join3(folder, "subtitles"), "1", { flag: "wx" });
+      if (payload.lower) writeFileSync3(join3(folder, "lower"), "1", { flag: "wx", mode: 384 });
       start(job2, link);
     } catch {
       clear2(job2);
@@ -428,21 +515,21 @@ function linkJob(owner, path, post, payload, sendFile, json, limited2) {
     clear2(job);
     return json(200, { ok: true });
   }
-  if (!post && !match[2]) return json(200, { state: job.state, progress: job.progress, error: job.error, title: job.state === "ready" ? job.title : void 0 });
+  if (!post && !match[2]) return json(200, { listening: job.listening, subtitles: job.subtitles, subtitleCount: job.subtitleCount, state: job.state, progress: job.progress, error: job.error, title: job.state === "ready" ? job.title : void 0 });
   if (post || job.state !== "ready") return json(409, { error: "expired" });
-  return sendFile(join2(job.path, "ready.mp4"), match[2] === "preview" ? "inline" : "attachment");
+  return sendFile(join3(job.path, "ready.mp4"), match[2] === "preview" ? "inline" : "attachment");
 }
 
 // src/server.ts
 import { createServer } from "node:http";
 import { createHash, randomBytes, randomUUID as randomUUID3, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { resolve as resolve4, extname } from "node:path";
+import { resolve as resolve5, extname } from "node:path";
 import { createReadStream, readdirSync as readdirSync3, statSync as statSync3 } from "node:fs";
 
 // src/runtime.ts
 import { DatabaseSync } from "node:sqlite";
-import { readdirSync as readdirSync2, readFileSync, mkdirSync as mkdirSync2 } from "node:fs";
+import { readdirSync as readdirSync2, readFileSync as readFileSync2, mkdirSync as mkdirSync2 } from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 // node_modules/drizzle-orm/entity.js
@@ -1506,7 +1593,7 @@ function sql(strings, ...params) {
     return new SQL([new StringChunk(str)]);
   }
   sql2.raw = raw;
-  function join3(chunks, separator) {
+  function join4(chunks, separator) {
     const result = [];
     for (const [i, chunk] of chunks.entries()) {
       if (i > 0 && separator !== void 0) {
@@ -1516,7 +1603,7 @@ function sql(strings, ...params) {
     }
     return new SQL(result);
   }
-  sql2.join = join3;
+  sql2.join = join4;
   function identifier(value) {
     return new Name(value);
   }
@@ -3942,7 +4029,7 @@ var SQLiteSelectQueryBuilderBase = class extends TypedQueryBuilder {
       const baseTableName = this.tableName;
       const tableName = getTableLikeName(table);
       for (const item of extractUsedTable(table)) this.usedTables.add(item);
-      if (typeof tableName === "string" && this.config.joins?.some((join3) => join3.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins?.some((join4) => join4.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (!this.isPartialSelect) {
@@ -4801,7 +4888,7 @@ var SQLiteUpdateBase = class extends QueryPromise {
   createJoin(joinType) {
     return (table, on) => {
       const tableName = getTableLikeName(table);
-      if (typeof tableName === "string" && this.config.joins.some((join3) => join3.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins.some((join4) => join4.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (typeof on === "function") {
@@ -5882,11 +5969,11 @@ function drizzle(client, config = {}) {
 }
 
 // src/runtime.ts
-import { resolve as resolve3 } from "node:path";
+import { resolve as resolve4 } from "node:path";
 process.umask(63);
-var root2 = resolve3(process.env.DATA || "data");
+var root2 = resolve4(process.env.DATA || "data");
 mkdirSync2(root2, { recursive: true, mode: 448 });
-var sqlite = new DatabaseSync(resolve3(root2, "app.sqlite"));
+var sqlite = new DatabaseSync(resolve4(root2, "app.sqlite"));
 sqlite.exec("PRAGMA foreign_keys=ON;PRAGMA journal_mode=WAL;PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS migrations(file TEXT PRIMARY KEY);");
 function atomic(fn) {
   sqlite.exec("BEGIN IMMEDIATE");
@@ -5902,7 +5989,7 @@ function atomic(fn) {
 atomic(() => {
   for (const file of readdirSync2("drizzle").filter((n) => n.endsWith(".sql")).sort()) {
     if (sqlite.prepare("SELECT 1 FROM migrations WHERE file=?").get(file)) continue;
-    sqlite.exec(readFileSync(resolve3("drizzle", file), "utf8"));
+    sqlite.exec(readFileSync2(resolve4("drizzle", file), "utf8"));
     sqlite.prepare("INSERT INTO migrations VALUES(?)").run(file);
   }
   sqlite.exec(`
@@ -10417,10 +10504,10 @@ if (!admin || process.argv.includes("--reset-admin")) {
 delete process.env.ADMIN_INIT;
 var allowed = /* @__PURE__ */ new Map();
 for (const p of readdirSync3("public", { recursive: true })) {
-  const file = resolve4("public", p);
+  const file = resolve5("public", p);
   if (statSync3(file).isFile()) allowed.set("/" + p, file);
 }
-var types = { ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".woff": "font/woff", ".svg": "image/svg+xml", ".webp": "image/webp", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".txt": "text/plain" };
+var types = { ".ttf": "font/ttf", ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".woff": "font/woff", ".svg": "image/svg+xml", ".webp": "image/webp", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".txt": "text/plain" };
 var html = '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg"><title>\u0420\u0430\u043A\u0435\u0442\u043A\u043050</title><link rel="stylesheet" href="/client.css"><script src="/client.js" defer></script></head><body><div id="root"></div></body></html>';
 var limits = /* @__PURE__ */ new Map();
 var hashing = 0;
@@ -10507,7 +10594,7 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
     if (post && !chunkUpload && limited("api:" + (who?.id || ip), 120)) return fail3(429);
     let input = "", payload;
     if (post && !chunkUpload) {
-      const limit = p === "/api/link-edit" && who ? 1e6 : p === "/api/series" && who ? 15e4 : 16384;
+      const limit = (p === "/api/link-edit" || p === "/api/speech") && who ? 1e6 : p === "/api/series" && who ? 15e4 : 16384;
       const chunks = [];
       let len = 0;
       for await (const chunk of req) {
@@ -10562,6 +10649,16 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
       return json(200, { ok: true });
     }
     if (!who) return json(401, { login: true });
+    if (p === "/api/speech" || p === "/api/speech/font" || p === "/api/speech/OFL.txt") {
+      if (!who.owner && !stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id)) return fail3(403);
+      if (post && p === "/api/speech") return speechRequest(who.id, payload, res, json, limited);
+      if (!post && p === "/api/speech/OFL.txt") return sendFile(resolve5("../subtitles/OFL.txt"));
+      if (!post && p === "/api/speech/font") {
+        res.setHeader("Link", '</api/speech/OFL.txt>; rel="license"');
+        return sendFile(resolve5("../subtitles/fonts/Montserrat.ttf"));
+      }
+      return fail3(405);
+    }
     if (p === "/api/series" || p.startsWith("/api/series/")) {
       if (!who.owner && !stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id)) return fail3(403);
       return await series(who.id, p, req, res, payload, sendFile, json, limited);

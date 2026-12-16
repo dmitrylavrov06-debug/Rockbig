@@ -1,3 +1,4 @@
+import {speechEnv} from './speech'
 import {youtubeLink} from './video-link'
 import {spawn,type ChildProcess} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
@@ -6,7 +7,7 @@ import {open} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import type {IncomingMessage,ServerResponse} from 'node:http'
 
-type Job={
+type Job={listening?:boolean,subtitleCount?:number,subtitles?:boolean,
  id:string,owner:string,folder:string,state:'upload'|'queued'|'running'|'ready'|'error',
  total:number,received:number,seconds:number,expires:number,progress:number,plan:number[],done:number,
  link?:string,importing?:boolean,title?:string,bytes?:number,writing?:boolean,child?:ChildProcess,error?:string,archive?:ChildProcess
@@ -15,7 +16,7 @@ const jobs=new Map<string,Job>()
 const root=resolve(process.env.DATA||'data','series')
 const python=resolve('../link-env/bin/python'),worker=resolve('link-render.py'),overlay=resolve('public/cut/overlay.mp4')
 const minute=60000,MiB=1048576
-const env={PATH:'/usr/bin:/bin',LANG:'C.UTF-8',OPENBLAS_NUM_THREADS:'1'}
+const env={PATH:'/usr/bin:/bin',LANG:'C.UTF-8',...speechEnv}
 // Private scratch space on the data volume, outside the web root and the SQLite backup.
 export function prepareSeries(){
  mkdirSync(root,{mode:0o700,recursive:true})
@@ -40,7 +41,7 @@ function finish(job:Job,error?:string){
  if(!error)job.progress=100
  job.error=error
  job.expires=Date.now()+(job.done?120:10)*minute
- for(const name of ['input.mp4','ready.mp4','audio.webm','audio.m4a','header.rgb','lower'])try{unlinkSync(join(job.folder,name))}catch{}
+ for(const name of ['input.mp4','ready.mp4','audio.webm','audio.m4a','speech.ass','subtitles','header.rgb','lower'])try{unlinkSync(join(job.folder,name))}catch{}
 }
 function schedule(){
  const all=[...jobs.values()]
@@ -62,6 +63,12 @@ function schedule(){
   const lines=(buffer+data).split('\n')
   buffer=lines.pop()!.slice(0,8192)
   for(const line of lines){
+   if(line==='listening'){job.listening=true;continue}
+   if(line==='captioned'||line==='quiet'){
+    job.listening=false
+    if(line==='captioned')job.subtitleCount=(job.subtitleCount||0)+1
+    continue
+   }
    if(line.startsWith('title=')){
     try{
      const title=JSON.parse(line.slice(6))
@@ -83,7 +90,7 @@ function schedule(){
      if(file?.isFile()&&file.size>1500)job.done=index
     }
    }else if(/^\d{1,2}$/.test(line))job.progress=Math.max(job.progress,+line)
-   else if(['space','media','duration','original','encode','limit','source','access','clean'].includes(line))error=line
+   else if(['space','media','duration','original','encode','limit','source','access','clean','subtitles'].includes(line))error=line
   }
  })
  child.once('close',code=>{
@@ -135,17 +142,19 @@ export async function series(owner:string,path:string,req:IncomingMessage,res:Se
   if(typeof header!=='string'||header.length!==540*64*4||typeof lower!=='boolean')return fail(400,'media')
   const pixels=Buffer.from(header,'base64')
   if(pixels.length!==540*64*3)return fail(400,'media')
+  if(payload.subtitles!==undefined&&typeof payload.subtitles!=='boolean')return json(400,{error:'subtitles'})
   if(![python,worker,overlay].every(p=>existsSync(p)))return fail(503,'setup')
   if(all.length>=10||all.filter(j=>['upload','queued','running'].includes(j.state)).length>=3||limited('series:'+owner,6))return fail(429,'busy')
   if(!space(total+all.reduce((v,j)=>v+j.total-j.received,0)))return fail(507,'space')
   const folder=mkdtempSync(join(root,'cut-'))
   try{
    writeFileSync(join(folder,'header.rgb'),pixels,{flag:'wx'})
+   if(payload.subtitles)writeFileSync(join(folder,'subtitles'),'1',{flag:'wx'})
    if(lower)writeFileSync(join(folder,'lower'),'1',{flag:'wx'})
    if(!link)writeFileSync(join(folder,'input.mp4'),'',{flag:'wx'})
   }catch{remove(folder);return fail(507,'space')}
   const id=randomUUID()
-  jobs.set(id,{id,owner,folder,link,importing:!!link,state:link?'queued':'upload',total,received:0,seconds,
+  jobs.set(id,{subtitles:!!payload.subtitles,id,owner,folder,link,importing:!!link,state:link?'queued':'upload',total,received:0,seconds,
    expires:Date.now()+(link?18*60:30)*minute,plan:[],done:0,progress:0})
   if(link)schedule()
   return json(201,{id})
@@ -158,7 +167,7 @@ export async function series(owner:string,path:string,req:IncomingMessage,res:Se
  if(!post&&!action){
   const {id,state,received,total,plan,progress,done,error,expires,seconds}=job
   return json(200,{id,state,received,total,plan,progress,done,error,expires,seconds,
-   youtube:!!job.link,importing:job.importing&&state==='running',bytes:job.bytes,title:job.title})
+   listening:job.listening,subtitles:job.subtitles,subtitleCount:job.subtitleCount,youtube:!!job.link,importing:job.importing&&state==='running',bytes:job.bytes,title:job.title})
  }
  if(post&&action==='chunk'){
   const length=Number(req.headers['content-length'])

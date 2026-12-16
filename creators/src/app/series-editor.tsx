@@ -3,9 +3,10 @@ import {Copy,Link2,Archive,Check,Download,Film,Scissors,Upload} from 'lucide-rea
 import {youtubeLink} from '../video-link'
 import {cleanTopic} from './captions'
 import {autoStyle} from './auto-style'
+import {SubtitleOption,type SubtitleProps} from './subtitle-option'
 import {ShareVideo} from './share-video'
 
-type Job={id:string,youtube?:boolean,title?:string,importing?:boolean,bytes?:number,state:'upload'|'queued'|'running'|'ready'|'error',received:number,total:number,
+type Job={subtitles?:boolean,subtitleCount?:number,listening?:boolean,id:string,youtube?:boolean,title?:string,importing?:boolean,bytes?:number,state:'upload'|'queued'|'running'|'ready'|'error',received:number,total:number,
  progress:number,done:number,plan:number[],seconds:number,error?:string,expires:number}
 const root='/api/series'
 const post=(data:unknown)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -21,7 +22,7 @@ async function request(url:string,options:RequestInit={}){
  if(!r.ok&&!result.id)throw Error(r.status===404&&url===root?'setup':r.status===401?'login':r.status===413?'limit':result.error||'network')
  return result
 }
-export function SeriesEditor({en,visible,initial,initialUrl,lock}:{initialUrl:string,en:boolean,visible:boolean,initial?:File,lock:(v:boolean)=>void}){
+export function SeriesEditor({en,visible,initial,initialUrl,lock,subtitles,toggleSubtitles}:SubtitleProps&{initialUrl:string,en:boolean,visible:boolean,initial?:File,lock:(v:boolean)=>void}){
  const t=(ru:string,eng:string)=>en?eng:ru
  const [byLink,via]=useState(!initial),[raw,setUrl]=useState(initialUrl)
  const link=byLink?youtubeLink(raw):''
@@ -39,6 +40,7 @@ export function SeriesEditor({en,visible,initial,initialUrl,lock}:{initialUrl:st
   source:t('Не удалось получить видео с YouTube. Проверь ссылку или загрузи исходный файл.','Could not retrieve the YouTube video. Check the link or upload the source file.'),
   clean:t('Нет доступного формата. Загрузи исходный файл.','No supported format available. Upload the source file.'),
   clipboard:t('Вставь ссылку через меню клавиатуры.','Paste the link using the keyboard menu.'),
+  subtitles:t('Не удалось распознать речь. Перезапусти нарезку или отключи субтитры.','Speech recognition failed. Retry or turn off subtitles.'),
   space:t('На сервере мало свободного места. Скачай готовые части и удали серию.','Server storage is low. Save available clips and delete the series.'),
   limit:t('Видео вместе со звуком превышает 2 ГБ. Выбери другой исходник.','Video and audio exceed 2 GB. Choose another source.'),
   duration:t('Выбери видео длиной от 4,4 секунды до 2 часов.','Choose a video between 4.4 seconds and 2 hours.'),
@@ -102,7 +104,7 @@ export function SeriesEditor({en,visible,initial,initialUrl,lock}:{initialUrl:st
    if(!link)return show('url')
    wait(true);show('');select(1)
    try{
-    const {id}=await request(root,post({link,seconds,...autoStyle(link)}))
+    const {id}=await request(root,post({link,seconds,subtitles,...autoStyle(link)}))
     update(await request(root+'/'+id))
    }catch(e){show((e as Error).message)}
    finally{wait(false);refresh(n=>n+1)}
@@ -117,7 +119,7 @@ export function SeriesEditor({en,visible,initial,initialUrl,lock}:{initialUrl:st
   const signal=abort.signal
   wait(true);show('');count(0);select(1)
   try{
-   const {id}=await request(root,{...post({total:file.size,seconds,...autoStyle()}),signal})
+   const {id}=await request(root,{...post({total:file.size,seconds,subtitles,...autoStyle()}),signal})
    const path=root+'/'+id
    const status=await request(path,{signal})
    update(status)
@@ -193,14 +195,16 @@ export function SeriesEditor({en,visible,initial,initialUrl,lock}:{initialUrl:st
  </>}
  <b>{t('Максимальная длина части','Maximum clip length')}</b>
  <div className="cutPresets">{[30,60,90].map(n=><button key={n} aria-pressed={n===seconds} onClick={()=>choose(n)}>{n} {t('сек','sec')}</button>)}</div>
+ <SubtitleOption en={en} subtitles={subtitles} toggleSubtitles={toggleSubtitles} series/>
  <small>{byLink?t('Готовые части можно отправлять в TikTok по одной, пока остальные монтируются.','Share finished clips to TikTok while the rest are rendering.'):t('Короткий остаток распределим между двумя последними частями. Файл отправится на сервер после нажатия кнопки.','A short tail is shared between the last two clips. The upload starts when you press the button.')}</small>
  <button className="primary" disabled={opening||(byLink?!raw.trim():!file)} onClick={start}><Scissors size={17}/>{byLink?t('Нарезать по ссылке','Split from link'):t('Загрузить и нарезать','Upload and split')}</button>
  </>}
  {(busy||job)&&<div className="seriesStatus" role="status">
  {title&&<span className="seriesName">{title}</span>}
- <div className="row"><b>{busy&&byLink?t('Запускаем нарезку','Starting'):busy?t('Загрузка видео','Uploading'):job?.state==='upload'?t('Загрузка прервана','Upload interrupted'):job?.state==='queued'?t('В очереди','Queued'):job?.state==='error'?t('Монтаж остановлен','Export stopped'):finished?t('Готово','Completed'):job?.importing?t('Загрузка с YouTube','Downloading from YouTube'):job?.plan.length?t('Монтаж','Rendering'):t('Проверяем видео','Checking video')}</b>
+ <div className="row"><b>{busy&&byLink?t('Запускаем нарезку','Starting'):busy?t('Загрузка видео','Uploading'):job?.state==='upload'?t('Загрузка прервана','Upload interrupted'):job?.state==='queued'?t('В очереди','Queued'):job?.state==='error'?t('Монтаж остановлен','Export stopped'):finished?t('Готово','Completed'):job?.importing?t('Загрузка с YouTube','Downloading from YouTube'):job?.listening?t('Распознаём речь','Transcribing speech'):job?.plan.length?t('Монтаж','Rendering'):t('Проверяем видео','Checking video')}</b>
  <b>{busy&&!byLink?progress+'%':job?.importing&&job.bytes?size(job.bytes)+t(' МБ',' MB'):job?.plan.length?done+' / '+job.plan.length:''}</b></div>
  {busy||job?.state==='running'?<progress max={100} value={job?.importing||busy&&byLink?undefined:progress}/>:null}
+ {job?.subtitles&&job.state==='ready'&&<small>{job.subtitleCount?t('Частей с субтитрами — ','Clips with subtitles — ')+job.subtitleCount:t('Речь не найдена. Файлы сохранены без субтитров.','No speech detected. Clips saved without subtitles.')}</small>}
  <small>{busy&&byLink?t('Проверяем ссылку…','Checking link…'):busy?t('Оставь вкладку открытой до конца загрузки.','Keep this tab open until the upload finishes.'):job?.state==='upload'?t('Удали неполную загрузку и начни заново.','Delete the partial upload and start over.'):finished&&done?t('Серия доступна до ','Available until ')+new Date(job!.expires).toLocaleTimeString(en?'en-GB':'ru-RU',{hour:'2-digit',minute:'2-digit'})+t(' по местному времени.',' local time.'):!finished?t('Можно закрыть вкладку. Части появятся здесь по мере готовности.','You can close this tab. Clips appear here as they finish.'):''}</small>
  </div>}
  {problem&&<p role="alert" className="hint">{messages[problem]||messages.network}</p>}

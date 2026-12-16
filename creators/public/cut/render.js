@@ -6,7 +6,7 @@ async function asset(path){
  if(!response.ok)throw Error('Материалы не загрузились. Проверь подключение и повтори попытку.')
  return response
 }
-async function render({cards={},header,lower=false,file,width,height,duration,start,position,scale,volume,from=0,vertical=false}){
+async function render({subtitles=false,cards={},header,lower=false,file,width,height,duration,start,position,scale,volume,from=0,vertical=false}){
  stage('Загружаем редактор',2)
  const [engine,overlay]=await Promise.all([asset('engine.bin'),asset('overlay.mp4')])
  const stream=engine.body.pipeThrough(new DecompressionStream('gzip'))
@@ -31,11 +31,6 @@ async function render({cards={},header,lower=false,file,width,height,duration,st
   track=(original||options[0]).i
  }
  ff.reset()
- let percent=7
- ff.setProgress(({time})=>{
-  const next=Math.min(99,7+Math.floor(92*time/(duration*1e6)))
-  if(next>percent){percent=next;stage('Монтируем ролик',percent)}
- })
  const even=n=>Math.max(2,Math.round(n/2)*2)
  // Center-crop the source before resizing to match object-fit: cover.
  if(vertical){
@@ -69,13 +64,44 @@ async function render({cards={},header,lower=false,file,width,height,duration,st
  const bw=even(Math.min(w*scale, h*1.2)),bh=even(bw*400/1040)
  const y=2*Math.round((h-bh)*position/2)
  const delay=Math.round(1000*start)
+ let speechFilter=''
+ let quiet=subtitles&&!audio
+ if(subtitles&&audio){
+  stage('Распознаём речь',7)
+  const result=ff.exec('-v','error','-protocol_whitelist','file','-ss',from.toFixed(3),'-i','input',
+   '-map','0:a:'+track,'-t',duration.toFixed(3),'-vn','-ac','1','-ar','16000','-c:a','aac','-b:a','28k','speech.m4a')
+  if(result!==0)throw Error('Не удалось извлечь звук для субтитров.')
+  const bytes=ff.FS.readFile('speech.m4a')
+  ff.FS.unlink('speech.m4a')
+  ff.reset()
+  let binary=''
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
+  const res=await fetch('/api/speech',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({audio:btoa(binary),duration,start,w,h,y,bh,lower})})
+  if(!res.ok)throw Error('Не удалось распознать речь. Повтори попытку или отключи субтитры.')
+  const {script}=await res.json()
+  quiet=!script
+  if(script){
+   const font=await fetch('/api/speech/font')
+   if(!font.ok)throw Error('Не загрузился шрифт субтитров.')
+   ff.FS.mkdir('fonts')
+   ff.FS.writeFile('fonts/Montserrat.ttf',new Uint8Array(await font.arrayBuffer()))
+   ff.FS.writeFile('speech.ass',new TextEncoder().encode(script))
+   speechFilter=',ass=filename=speech.ass:fontsdir=fonts'
+  }
+ }
+ let percent=7
+ ff.setProgress(({time})=>{
+  const next=Math.min(99,7+Math.floor(92*time/(duration*1e6)))
+  if(next>percent){percent=next;stage('Монтируем ролик',percent)}
+ })
  let graph=[
   layout,
   '[1:v]split[image][mask]',
   '[image]crop=1040:400:0:0[rgb]',
   '[mask]crop=1040:400:0:400,extractplanes=y[alpha]',
   '[rgb][alpha]alphamerge,scale='+bw+':'+bh+',format=yuva420p,setpts=PTS-STARTPTS+'+start+'/TB[ad]',
-  '[base][ad]overlay=(W-w)/2:'+y+':eof_action=pass:repeatlast=0[out]',
+  '[base][ad]overlay=(W-w)/2:'+y+':eof_action=pass:repeatlast=0'+speechFilter+'[out]',
   '[1:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,adelay='+delay+'|'+delay+'[voice]',
   audio?"[0:a:"+track+"]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume="+volume+":enable='between(t,"+start+","+(start+4.4)+")'[music];[music][voice]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.95:level=0,apad[sound]":"[voice]apad[sound]"
  ].join(';')
@@ -102,6 +128,6 @@ async function render({cards={},header,lower=false,file,width,height,duration,st
  if(code!==0){console.error(logs);throw Error('Не удалось собрать видео. Попробуй более короткий файл MP4 с кодеком H.264.')}
  const result=ff.FS.readFile('result.mp4')
  if(result.length<1500)throw Error('Не удалось прочитать видеодорожку.')
- postMessage({result:result.buffer},[result.buffer])
+ postMessage({quiet,result:result.buffer},[result.buffer])
 }
 self.onmessage=e=>render(e.data).catch(err=>{console.error(err);postMessage({error:/[а-яё]/i.test(err.message)?err.message:'Не удалось запустить монтаж. Открой сайт в свежей версии Chrome или Safari и повтори попытку.'})})

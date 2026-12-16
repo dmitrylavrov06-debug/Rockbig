@@ -5,7 +5,7 @@ import {autoStyle} from './auto-style'
 import {ShareVideo} from './share-video'
 import {clipLink,youtubeLink} from '../video-link'
 
-type Job={id:string,progress:number,state:string,error?:string,title?:string}
+type Job={subtitles?:boolean,subtitleCount?:number,listening?:boolean,id:string,progress:number,state:string,error?:string,title?:string}
 const key='r50-link-job'
 function saved(){
  try{
@@ -16,7 +16,7 @@ function saved(){
 function remember(id?:string){
  try{if(id)sessionStorage.setItem(key,id);else sessionStorage.removeItem(key)}catch{}
 }
-export function LinkEditor({automatic,en,visible,lock,split}:{split:(link:string)=>void,automatic:boolean,en:boolean,visible:boolean,lock:(v:boolean)=>void}){
+export function LinkEditor({automatic,en,visible,lock,split,subtitles}:{subtitles:boolean,split:(link:string)=>void,automatic:boolean,en:boolean,visible:boolean,lock:(v:boolean)=>void}){
  const [draft,change]=useState(emptyCards)
  const t=(ru:string,eng:string)=>en?eng:ru
  const [value,set]=useState(''),[job,update]=useState<Job|undefined>(saved),[pending,wait]=useState(false),[error,show]=useState('')
@@ -33,6 +33,7 @@ export function LinkEditor({automatic,en,visible,lock,split}:{split:(link:string
   clean:t('Доступна только версия с водяным знаком. Выбери оригинал с телефона.','Only a watermarked copy is available. Upload your original.'),
   media:t('Не удалось прочитать ролик. Попробуй загрузить MP4.','Could not read video. Try uploading an MP4.'),
   encode:t('Не удалось собрать MP4. Выбери другой исходник.','Could not export MP4. Try another source.'),
+  subtitles:t('Не удалось распознать речь. Попробуй ещё раз или отключи субтитры.','Transcription failed. Retry or turn off subtitles.'),
   setup:t('Импорт по ссылке не установлен на сервере.','Link import is not installed on the server.'),
   expired:t('Время хранения истекло. Запусти монтаж заново.','The file has expired. Start a new export.'),
   timeout:t('Обработка заняла больше 15 минут. Выбери более короткое видео.','Processing took over 15 minutes. Try a shorter clip.'),
@@ -53,7 +54,7 @@ export function LinkEditor({automatic,en,visible,lock,split}:{split:(link:string
   sending.current=true
   show('');wait(true)
   try{
-   const r=await fetch('/api/link-edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(automatic?{link,...autoStyle(link)}:{link,cards:frames(draft,en)})})
+   const r=await fetch('/api/link-edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(automatic?{link,subtitles,...autoStyle(link)}:{link,subtitles,cards:frames(draft,en)})})
    const data=await r.json()
    if(!r.ok||!data.id)return show(r.status===401?'login':r.status===429?'busy':data.error||'source')
    remember(data.id);auto.current=true
@@ -105,11 +106,12 @@ export function LinkEditor({automatic,en,visible,lock,split}:{split:(link:string
   <video ref={player} src={path+'/preview'} playsInline controls preload="none"/>
   <a className="primary" ref={download} href={path+'/file'} download="RAKETKA50.mp4"><Download size={18}/>{t('Скачать MP4','Download MP4')}</a>
   <small>{t('Если загрузка не началась, нажми «Скачать MP4». Файл хранится 15 минут.','If the download did not start, tap Download MP4. The file expires in 15 minutes.')}</small>
+  {job.subtitles&&!job.subtitleCount&&<small>{t('Речь не найдена. Видео сохранено без субтитров.','No speech detected. Video saved without subtitles.')}</small>}
   <ShareVideo key={job.id} en={en} path={path+'/file'} topic={(!automatic&&(draft.intro||draft.outro))||job.title||''}/>
   {automatic&&value&&<button className="account" disabled={pending} onClick={()=>begin(value,true)}>{t('Другой стиль','Another style')}</button>}
   <button className="account" disabled={pending} onClick={reset}>{t('Удалить и начать заново','Delete and start over')}</button>
  </div>:active?<div role="status" className="cutProgress">
-  <div className="row"><b>{job.progress<14?t('Проверяем ссылку','Checking link'):job.progress<34?t('Загружаем видео','Downloading video'):t('Добавляем Ракетка50','Adding Ракетка50')}</b><b>{job.progress}%</b></div>
+  <div className="row"><b>{job.listening?t('Распознаём речь','Transcribing speech'):job.progress<14?t('Проверяем ссылку','Checking link'):job.progress<34?t('Загружаем видео','Downloading video'):t('Добавляем Ракетка50','Adding Ракетка50')}</b><b>{job.progress}%</b></div>
   <progress max="100" value={job.progress}/>
   <small>{t('Можно перейти в другой раздел. Вернись сюда за готовым MP4.','You can open another tab in the dashboard. Come back here for the MP4.')}</small>
   <button className="account" onClick={reset} disabled={pending}>{t('Отменить монтаж','Cancel export')}</button>

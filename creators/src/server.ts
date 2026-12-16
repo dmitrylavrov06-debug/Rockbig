@@ -1,3 +1,4 @@
+import {speechRequest} from './speech'
 import {series,prepareSeries} from './series'
 import {linkJob} from './link-jobs'
 import {createServer} from 'node:http'
@@ -38,7 +39,7 @@ for(const p of readdirSync('public',{recursive:true})){
  const file=resolve('public',p)
  if(statSync(file).isFile())allowed.set('/'+p,file)
 }
-const types={'.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg','.woff':'font/woff','.svg':'image/svg+xml','.webp':'image/webp','.mp3':'audio/mpeg','.mp4':'video/mp4','.txt':'text/plain'}
+const types={'.ttf':'font/ttf','.css':'text/css','.js':'text/javascript','.jpg':'image/jpeg','.woff':'font/woff','.svg':'image/svg+xml','.webp':'image/webp','.mp3':'audio/mpeg','.mp4':'video/mp4','.txt':'text/plain'}
 const html='<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg"><title>Ракетка50</title><link rel="stylesheet" href="/client.css"><script src="/client.js" defer></script></head><body><div id="root"></div></body></html>'
 const limits=new Map()
 let hashing=0
@@ -109,7 +110,7 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  if(post&&!chunkUpload&&limited('api:'+(who?.id||ip),120))return fail(429)
  let input='',payload
  if(post&&!chunkUpload){
- const limit=p==='/api/link-edit'&&who?1000000:p==='/api/series'&&who?150000:16384
+ const limit=(p==='/api/link-edit'||p==='/api/speech')&&who?1000000:p==='/api/series'&&who?150000:16384
  const chunks=[];let len=0
  for await(const chunk of req){len+=chunk.length;if(len>limit)return fail(413);chunks.push(chunk)}
  input=Buffer.concat(chunks).toString()
@@ -148,6 +149,16 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  cookie(token,seconds);return json(200,{ok:true})
  }
  if(!who)return json(401,{login:true})
+ if(p==='/api/speech'||p==='/api/speech/font'||p==='/api/speech/OFL.txt'){
+  if(!who.owner&&!stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id))return fail(403)
+  if(post&&p==='/api/speech')return speechRequest(who.id,payload,res,json,limited)
+  if(!post&&p==='/api/speech/OFL.txt')return sendFile(resolve('../subtitles/OFL.txt'))
+  if(!post&&p==='/api/speech/font'){
+   res.setHeader('Link','</api/speech/OFL.txt>; rel="license"')
+   return sendFile(resolve('../subtitles/fonts/Montserrat.ttf'))
+  }
+  return fail(405)
+ }
  if(p==='/api/series'||p.startsWith('/api/series/')){
   if(!who.owner&&!stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id))return fail(403)
   return await series(who.id,p,req,res,payload,sendFile,json,limited)
