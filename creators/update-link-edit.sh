@@ -15,7 +15,7 @@ url=http://127.0.0.1:$port
 healthy(){ curl --noproxy '*' -fsS --max-time 4 "$url/healthz" 2>/dev/null | grep -q '"ok":true'; }
 healthy || fail 'Кабинет не отвечает.'
 [[ -x ./node && -f public/cut/overlay.mp4 ]] || fail 'Не найдены файлы кабинета.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/4d23576417a171a30a9ce0d7ff2aab088991a9f0/creators
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/b6262289846bc5d204bd86f659edf3ad1520cbf9/creators
 files=(public/cut/render.js public/client.css public/client.js link-render.py server.mjs)
 tmp=$(mktemp -d "$base/.link-update.XXXXXXXX")
 backup=''
@@ -39,12 +39,12 @@ trap cleanup EXIT
 trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/public/cut"
 cat >"$tmp/sums" <<'SUMS'
-1aa954e9298e44e967eb1f2136b8ca7a4089634645f9058f24989a900b60c76d  public/cut/render.js
-19f449c6adcd1fa3ebc3ea9af5d13c64392f3583486fcbddd7f2f6635cc8ba4f  public/client.css
-958c6178d4063abf1627e9c8eda494e8504b56b0c0710e634da913a87ec129e9  public/client.js
-65897db440dc8349ad5602a563d98e696eb3c9aa1970f4aeae47d47ecf30b35e  link-render.py
-04519e82a06ac24ee5a7c18bf445830b12563d55b91e31fef1ddca1df40406a8  server.mjs
-08eedd7c43d5f007fe72ff5e699a0c9073a5b2a7a633db734906941e5f5fb0e9  setup-link-edit.sh
+7aff1d6af9dbe36bf102294083109c4ec794330a125efea2ac44b4fdc3653254  public/cut/render.js
+cb835b94b09f3cfcc9eab0f0beefa068a6f5c80e9e57fde875ff88d9c7710df2  public/client.css
+a5662a18cd3504ae577d515b85ed4379fd79be49e07e5fb67b7095a959c9027f  public/client.js
+dd95e169e45354762de6c146682c9b287db861f0af7a09b63fafdc50b620a7be  link-render.py
+1f9639f1718d2bbf4b8830ac620fe4cd153ed05b8d3def9a4f380d362b81153b  server.mjs
+3497290f0d8536fc19eb1dfd846cdb3483ae36501365889f84cc3923aef95aa8  setup-link-edit.sh
 SUMS
 for file in "${files[@]}" setup-link-edit.sh;do
  [[ ! -L "$file" ]] || fail "Проверь $file"
@@ -82,4 +82,4 @@ for file in client.css client.js;do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "public/$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Обнови кабинет и открой «Монтаж» → «Нарезка» → «YouTube».'
+echo 'Готово. Обнови кабинет и включи «Автосубтитры» до начала монтажа.'
