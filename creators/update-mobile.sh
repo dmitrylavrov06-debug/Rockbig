@@ -14,7 +14,7 @@ host=$(sed -nE 's|^ORIGIN=https?://([^/]+)/?$|\1|p' "$cfg")
 [[ $port =~ ^1309[0-9]$ && -n $host ]] || fail 'Не удалось прочитать настройки кабинета.'
 url=http://127.0.0.1:$port
 curl --noproxy '*' -fsS --max-time 5 "$url/healthz" | grep -q '"ok":true' || fail 'Кабинет не отвечает.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/5b02f3bcd33a470ff867d0020675ccb198ffc55b/creators/public
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/d1486a3630df4f99b16c87e185d6da00d6a742bf/creators/public
 files=(cut/render.js client.css client.js)
 tmp=$(mktemp -d "$base/.mobile.XXXXXXXX")
 backup=''
@@ -33,9 +33,9 @@ trap cleanup EXIT
 trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/cut"
 cat >"$tmp/sums" <<'SUMS'
-ada90a01544c0bca110bf7b45fd81d6d14a29452dd4a444c85a9c1fd17c75f98  cut/render.js
-aa78f2907a27b6a0757066c823955bfff3e8afa8c787f83bde8442392935b8ec  client.css
-5b9ab4b0c54db80eef7aa247bbab58780bb0c05e60508a67a0f72877e1aa55f8  client.js
+1aa954e9298e44e967eb1f2136b8ca7a4089634645f9058f24989a900b60c76d  cut/render.js
+305e75280374865c5d69acecd916b4396e8aaa6187ab7f41400b740ab6a7a843  client.css
+6c72c58f470811aff2d7cf7734587e319efea51e8bf43f33f0d1add43643d3a0  client.js
 SUMS
 if ! sha256sum -c --status "$tmp/sums"; then
  for file in "${files[@]}"; do
@@ -59,4 +59,4 @@ for file in client.css client.js; do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Обнови страницу кабинета и смонтируй видео с YouTube заново.'
+echo 'Файлы интерфейса обновлены. Для нарезки больших видео также требуется серверная часть из update-link-edit.sh.'

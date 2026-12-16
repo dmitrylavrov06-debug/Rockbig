@@ -15,7 +15,7 @@ url=http://127.0.0.1:$port
 healthy(){ curl --noproxy '*' -fsS --max-time 4 "$url/healthz" 2>/dev/null | grep -q '"ok":true'; }
 healthy || fail 'Кабинет не отвечает.'
 [[ -x ./node && -f public/cut/overlay.mp4 ]] || fail 'Не найдены файлы кабинета.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/5b02f3bcd33a470ff867d0020675ccb198ffc55b/creators
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/d1486a3630df4f99b16c87e185d6da00d6a742bf/creators
 files=(public/cut/render.js public/client.css public/client.js link-render.py server.mjs)
 tmp=$(mktemp -d "$base/.link-update.XXXXXXXX")
 backup=''
@@ -39,11 +39,11 @@ trap cleanup EXIT
 trap 'exit 1' HUP TERM INT
 mkdir -p "$tmp/public/cut"
 cat >"$tmp/sums" <<'SUMS'
-ada90a01544c0bca110bf7b45fd81d6d14a29452dd4a444c85a9c1fd17c75f98  public/cut/render.js
-aa78f2907a27b6a0757066c823955bfff3e8afa8c787f83bde8442392935b8ec  public/client.css
-5b9ab4b0c54db80eef7aa247bbab58780bb0c05e60508a67a0f72877e1aa55f8  public/client.js
-f02cbbc5bab67653132291ae05b2c878fee82800e3c9455996636f71eb0a5d1d  link-render.py
-60b43cb8f4cafc45eb8002b0e79d5bbbaa45c2f983cc8e6716774fb1f117c217  server.mjs
+1aa954e9298e44e967eb1f2136b8ca7a4089634645f9058f24989a900b60c76d  public/cut/render.js
+305e75280374865c5d69acecd916b4396e8aaa6187ab7f41400b740ab6a7a843  public/client.css
+6c72c58f470811aff2d7cf7734587e319efea51e8bf43f33f0d1add43643d3a0  public/client.js
+d14c6f4a7096d6303b73d014d66adb8fcf8fb13b4013991fbcf34c684a865ca5  link-render.py
+fd2887173116aa995a3613dcc7e6e76e904a7e4a166c0fe1692087df3b978e6d  server.mjs
 08eedd7c43d5f007fe72ff5e699a0c9073a5b2a7a633db734906941e5f5fb0e9  setup-link-edit.sh
 SUMS
 for file in "${files[@]}" setup-link-edit.sh;do
@@ -82,4 +82,4 @@ for file in client.css client.js;do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "public/$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Обнови страницу кабинета и смонтируй видео с YouTube заново.'
+echo 'Готово. Обнови кабинет и открой «Монтаж» → «Нарезка».'
