@@ -15,7 +15,7 @@ url=http://127.0.0.1:$port
 healthy(){ curl --noproxy '*' -fsS --max-time 4 "$url/healthz" 2>/dev/null | grep -q '"ok":true'; }
 healthy || fail 'Кабинет не отвечает.'
 [[ -x ./node && -f public/cut/overlay.mp4 ]] || fail 'Не найдены файлы кабинета.'
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/b6262289846bc5d204bd86f659edf3ad1520cbf9/creators
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/f284ad6eecdf10fe61a49148d64646d2d0d4748a/creators
 files=(public/cut/render.js public/client.css public/client.js link-render.py server.mjs)
 tmp=$(mktemp -d "$base/.link-update.XXXXXXXX")
 backup=''
@@ -41,7 +41,7 @@ mkdir -p "$tmp/public/cut"
 cat >"$tmp/sums" <<'SUMS'
 7aff1d6af9dbe36bf102294083109c4ec794330a125efea2ac44b4fdc3653254  public/cut/render.js
 cb835b94b09f3cfcc9eab0f0beefa068a6f5c80e9e57fde875ff88d9c7710df2  public/client.css
-a5662a18cd3504ae577d515b85ed4379fd79be49e07e5fb67b7095a959c9027f  public/client.js
+1029f88f2b64a549433243911eac2d14917f6bb90d6b851caf361b890eb8e3b3  public/client.js
 dd95e169e45354762de6c146682c9b287db861f0af7a09b63fafdc50b620a7be  link-render.py
 1f9639f1718d2bbf4b8830ac620fe4cd153ed05b8d3def9a4f380d362b81153b  server.mjs
 3497290f0d8536fc19eb1dfd846cdb3483ae36501365889f84cc3923aef95aa8  setup-link-edit.sh
@@ -82,4 +82,4 @@ for file in client.css client.js;do
  curl --noproxy '*' -fsS --max-time 8 -H "Host: $host" "$url/$file" | cmp -s - "public/$file" || fail "Кабинет не отдаёт $file"
 done
 changed=0
-echo 'Готово. Обнови кабинет и включи «Автосубтитры» до начала монтажа.'
+echo 'Готово. Обнови страницу кабинета. В новых роликах рядом с РАКЕТКА50 будет значок Telegram и raketka50_bot.'
