@@ -26,6 +26,7 @@ const api=(u,action,props={},status=200)=>req(u,'/api/studio',action?{action,...
 try{
  await start()
  await req('x','/healthz')
+ await req('x','/api/series',null,401)
  await req('x','/api/link-edit',{link:'https://youtu.be/a1234567890'},401)
  await req('x','/',null,303)
  await req('x','/cabinet')
@@ -40,6 +41,7 @@ try{
  await req('a','/api/register',login)
  await req('dup','/api/register',{...login,login:'second'},403)
  await req('a','/api/invite',{},403)
+ await req('a','/api/series',null,403)
  await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890'},403)
  await req('a','/cut/overlay.mp4',null,403)
  assert.equal((await req('a','/api/countries')).length,57)
@@ -61,6 +63,25 @@ try{
  await req('a','/api/link-edit',{link:'https://youtu.be/a1234567890',cards:{intro:'x'.repeat(1000000)}},413)
  await req('admin','/api/link-edit',{link:'https://youtu.be/a1234567890'},403,{origin:'https://wrong.invalid'})
  await req('a','/api/link-edit/'+randomUUID()+'/file',null,404)
+ const series='/api/series'
+ const fields={header:Buffer.alloc(540*64*3).toString('base64'),lower:false,total:2**31,seconds:60}
+ await req('a',series,{...fields,total:2**31+1},400)
+ await req('a',series,{...fields,seconds:1},400)
+ const created=await req('a',series,{...fields,total:32},201)
+ const path=series+'/'+created.id
+ await req('admin',path,null,404)
+ await req('admin',path+'/cancel',{},404)
+ await req('a',series,fields,409)
+ const chunk=(n,origin=local)=>fetch(local+path+'/chunk/'+n,{method:'POST',body:Buffer.alloc(16),
+  headers:{cookie:cookies.a,origin,'content-type':'application/octet-stream'}})
+ assert.equal((await chunk(0,'https://wrong.invalid')).status,403)
+ assert.equal((await chunk(1)).status,409)
+ assert.equal((await chunk(0)).status,200)
+ assert.equal((await chunk(0)).status,409)
+ assert.equal((await req('a',path)).received,16)
+ await req('a',path+'/file/1',null,404)
+ await req('a',path+'/cancel',{})
+ await req('a',path,null,404)
  const media=await req('a','/cut/overlay.mp4',null,206,{range:'bytes=0-19'})
  assert.equal((await media.arrayBuffer()).byteLength,20)
  const {videos}=await api('a','submit',{url:'https://instagram.com/reel/Test1234567',claimed:100000})
@@ -83,5 +104,5 @@ try{
  await api('a',null,{},401)
  await req('a','/api/login',login)
  assert.equal((await api('a')).me.username,'@testauthor')
- console.log('PASS · login, single use invites, roles, assets, 57 regions, views, PIN, payout, persistence and logout')
+ console.log('PASS · series uploads, login, single use invites, roles, assets, 57 regions, views, PIN, payout, persistence and logout')
 }finally{await stop();rmSync(scratch,{recursive:true,force:true})}

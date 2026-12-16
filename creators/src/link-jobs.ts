@@ -34,7 +34,7 @@ function start(job:Job,link:string){
  const timer=setTimeout(()=>{
   error='timeout'
   if(child.pid)try{process.kill(-child.pid,'SIGKILL')}catch{}
- },300000)
+ },900000)
  child.on('error',()=>{error='setup'})
  child.stdout.setEncoding('utf8')
  child.stdout.on('data',chunk=>{
@@ -96,7 +96,7 @@ export function linkJob(owner:string,path:string,post:boolean,payload:any,sendFi
   const all=[...jobs.values()],pending=all.filter(j=>j.state==='running')
   if(pending.length>=2||pending.some(j=>j.owner===owner)||all.filter(j=>j.state==='ready'&&j.owner!==owner).length>=10||limited('edit:'+owner,5))return json(429,{error:'busy'})
   const folder=mkdtempSync(join(tmpdir(),'r50-edit-'))
-  const job:Job={id:randomUUID(),owner,path:folder,state:'running',progress:1,expires:Date.now()+330000}
+  const job:Job={id:randomUUID(),owner,path:folder,state:'running',progress:1,expires:Date.now()+930000}
   jobs.set(job.id,job)
   try{
    for(const [key,pixels] of frames)writeFileSync(join(folder,key+'.rgb'),pixels,{flag:'wx',mode:0o600})

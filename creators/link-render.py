@@ -151,7 +151,7 @@ def select_formats(info, platform):
         raise Stop('clean' if marked else 'source')
     def score(f):
         short = min(f.get('width') or 0, f.get('height') or 0)
-        return (short<=1080, str(f.get('vcodec')).startswith(('h264','avc')), min(720,short), -abs(720-short))
+        return (short<=1080, min(1080,short), str(f.get('vcodec')).startswith(('h264','avc')), -abs(1080-short))
     if platform=='Youtube':
         videos,audios=youtube_tracks(info,videos,audios)
     elif not audios and any(f.get('acodec')!='none' for f in videos):
@@ -237,7 +237,12 @@ def embedded_audio(streams):
         return candidates[0]
     raise Stop('original')
 
-def auto_layout(w,h,d,index,lower):
+def enhance(short):
+    # Mild cleanup for small sources. Sharpen luminance only, before adding graphics.
+    return ('hqdn3d=1.0:0.75:0:0,' if short<720 else '', 'unsharp=5:5:0.35:3:3:0')
+
+def auto_layout(w,h,d,index,lower,short):
+    clean,detail=enhance(short)
     # Keep the full picture inside a portrait canvas. Only the background is cropped.
     head=2*round(w*64/1080)
     top=2*round(h*.05/2)
@@ -250,7 +255,7 @@ def auto_layout(w,h,d,index,lower):
         '[0:v]setpts=PTS-STARTPTS,fps=30,setsar=1,split[fill][subject]',
         f'[fill]scale=54:96:force_original_aspect_ratio=increase,crop=54:96,boxblur=6:2,'
         f'eq=brightness=-0.16:saturation=1.25,scale={w}:{h},setsar=1,format=yuv420p[bg]',
-        f'[subject]scale={w}:{available}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg]',
+        f'[subject]{clean}scale={w}:{available}:flags=lanczos:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,{detail}[fg]',
         f'[bg][fg]overlay=(W-w)/2:{video_y}+({available}-h)/2:shortest=1[clip]',
         f'[{index}:v]split[brand][swatch]',
         f'[brand]scale={w}:{head},setsar=1[tag]',
@@ -258,35 +263,50 @@ def auto_layout(w,h,d,index,lower):
         f'[clip][tag]overlay=0:{brand_y}[tagged]',
         f"[tagged][line]overlay=x='W*(min(t/{d},1)-1)':y={bar_y}:eval=frame,format=yuv420p[base]"])
 
-def render(overlay):
-    emit(34)
-    probe=subprocess.run(['/usr/bin/ffprobe','-v','error','-protocol_whitelist','file','-f','mov',
+def inspect_source(series):
+    with open('input.mp4','rb') as source:
+        container='matroska' if series and source.read(4)==bytes.fromhex('1a45dfa3') else 'mov'
+    probe=subprocess.run(['/usr/bin/ffprobe','-v','error','-protocol_whitelist','file','-f',container,'-max_alloc','268435456',
         '-show_entries','stream=codec_type,width,height,duration:stream_side_data=rotation:stream_disposition=original,dub,visual_impaired:stream_tags=handler_name,title:format=duration',
-        '-of','json','input.mp4'],capture_output=True,check=True,timeout=12)
+        '-of','json','input.mp4'],capture_output=True,check=True,timeout=30)
     info=json.loads(probe.stdout)
     v=next((s for s in info['streams'] if s['codec_type']=='video'),None)
     if not v: raise Stop('media')
     width,height=v['width'],v['height']
-    if not 0<width*height<=4096*2304: raise Stop('media')
+    if min(width,height)<16 or max(width,height)>8192 or width*height>4096*2304: raise Stop('media')
     if any(abs(s.get('rotation',0))%180==90 for s in v.get('side_data_list',[])):
         width,height=height,width
     d=float(v.get('duration') or info['format']['duration'])
-    if not math.isfinite(d) or d<4.4 or d>180.05: raise Stop('duration')
-    d=min(d,180)
+    maximum=7200 if series else 180
+    if not math.isfinite(d) or d<4.4 or d>maximum+.05: raise Stop('duration')
+    return info,width,height,min(d,maximum),container
+
+def cuts(duration,seconds):
+    if seconds not in (30,60,90): raise Stop('duration')
+    # Distribute a short tail between the final two parts, on frame boundaries.
+    starts=list(range(0,math.ceil(duration),seconds))
+    if len(starts)>1 and duration-starts[-1]<min(15,seconds/2):
+        starts[-1]=round((starts[-2]+duration)*15)/30
+    return list(zip(starts,starts[1:]+[duration]))
+
+def render(overlay,source,offset,d,part=0):
+    info,width,height,_,container=source
+    short=min(width,height)
+    clean,detail=enhance(short)
     start=math.floor(10*min(d-4.4,d*.74)+.0001)/10
     delay=int(round(start*1000))
-    scale=min(1,1280/max(width,height),720/min(width,height))
+    scale=min(1,1920/max(width,height),1080/min(width,height))
     even=lambda x:max(2,int(x/2+.5)*2)
     w,h=even(width*scale),even(height*scale)
     auto=Path('header.rgb').is_file()
     lower=auto and Path('lower').exists()
     if auto:
-        w,h=(720,1280) if width>=720 else (540,960)
+        w,h=(1080,1920) if part or width>720 else (720,1280)
     bw=even(min(w*(.76 if auto or width<=height else .49),h*1.2))
     bh=even(bw/2.6)
     y=2*round((h-bh)*((.24 if lower else .76) if auto else .45)/2)
     graph=[
-      f'[0:v:0]setpts=PTS-STARTPTS,fps=30,scale={w}:{h},setsar=1,format=yuv420p[base]',
+      f'[0:v:0]setpts=PTS-STARTPTS,fps=30,{clean}scale={w}:{h}:flags=lanczos,setsar=1,{detail},format=yuv420p[base]',
       '[1:v:0]split[image][mask]','[image]crop=1040:400:0:0[rgb]',
       '[mask]crop=1040:400:0:400,extractplanes=y[alpha]',
       f'[rgb][alpha]alphamerge,scale={bw}:{bh},format=yuva420p,setpts=PTS-STARTPTS+{start}/TB[ad]',
@@ -295,7 +315,11 @@ def render(overlay):
     cmd=['/usr/bin/ffmpeg','-v','error','-nostdin','-progress','pipe:1','-filter_complex_threads','1']
     def add(path):
         cmd.extend(['-threads','1','-protocol_whitelist','file','-f','matroska' if path=='audio.webm' else 'mov','-i',str(path)])
-    add('input.mp4')
+    if part:
+        cmd.extend(['-ss',str(offset),'-t',str(d),'-max_alloc','268435456','-threads','1',
+                    '-protocol_whitelist','file','-f',container,'-i','input.mp4'])
+    else:
+        add('input.mp4')
     add(overlay)
     audio=any(s['codec_type']=='audio' for s in info['streams'])
     track='audio.webm' if Path('audio.webm').exists() else 'audio.m4a'
@@ -303,7 +327,7 @@ def render(overlay):
     if separate: add(track)
     if auto:
         cmd+=['-f','rawvideo','-pixel_format','rgb24','-video_size','540x64','-framerate','30','-i','header.rgb']
-        graph[0]=auto_layout(w,h,d,3 if separate else 2,lower)
+        graph[0]=auto_layout(w,h,d,3 if separate else 2,lower,short)
     if audio or separate:
         index=0 if separate else embedded_audio(info['streams'])
         graph.append(f"[{2 if separate else 0}:a:{index}]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=0.12:enable='between(t,{start},{start+4.4})'[music]")
@@ -327,13 +351,35 @@ def render(overlay):
         picture,sound='[final]','[full]'
         d+=4*len(cards)
     cmd+=['-filter_complex',';'.join(graph),'-map',picture,'-map',sound,'-map_metadata','-1',
-          '-t',str(d),'-c:v','libx264','-preset','veryfast','-crf','22','-threads','2','-pix_fmt','yuv420p',
-          '-maxrate','6M','-bufsize','12M','-c:a','aac','-b:a','160k','-movflags','+faststart','ready.mp4']
+          '-t',str(d),'-c:v','libx264','-preset','veryfast','-crf','18','-threads','2','-pix_fmt','yuv420p',
+          '-maxrate','12M' if part else '8M','-bufsize','24M' if part else '16M','-c:a','aac','-b:a','192k',
+          '-movflags','+faststart','ready.mp4']
     with subprocess.Popen(cmd,stdout=subprocess.PIPE,text=True) as proc:
         for line in proc.stdout:
             if line.startswith('out_time_us=') and line[12:].strip().isdigit():
-                emit(min(99,35+int(64*int(line[12:])/(d*1000000))))
+                elapsed=int(line[12:])/1000000
+                emit(min(99,int(100*(offset+min(d,elapsed))/source[3])) if part else min(99,35+int(64*elapsed/d)))
         if proc.wait()!=0: raise Stop('encode')
+    if part:
+        Path('ready.mp4').rename(f'part-{part:03}.mp4')
+
+def export(overlay,seconds=None):
+    import shutil
+    try:
+        source=inspect_source(bool(seconds))
+    except (ValueError,KeyError,subprocess.SubprocessError):
+        raise Stop('media')
+    if seconds:
+        if not Path('header.rgb').is_file(): raise Stop('media')
+        plan=cuts(source[3],seconds)
+        emit('plan='+json.dumps([round(end-start,3) for start,end in plan]))
+        for i,(start,end) in enumerate(plan,1):
+            if shutil.disk_usage('.').free < 768*1024**2: raise Stop('space')
+            render(overlay,source,start,end-start,i)
+            emit(f'part={i}')
+    else:
+        emit(34)
+        render(overlay,source,0,source[3])
     for f in ('input.mp4','audio.m4a','audio.webm','intro.rgb','outro.rgb','header.rgb','lower'):
         Path(f).unlink(missing_ok=True)
 
@@ -341,6 +387,9 @@ def main():
     resource.setrlimit(resource.RLIMIT_FSIZE,(210*1024*1024,)*2)
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     socket.getaddrinfo=public_lookup
+    if sys.argv[1]=='--series':
+        resource.setrlimit(resource.RLIMIT_AS,(2*1024**3,)*2)
+        return export(sys.argv[2],int(sys.argv[3]))
     emit(3)
     if sys.argv[1]=='--check':
         # Exercise the full automatic layout inside the installer's disposable folder.
@@ -349,7 +398,7 @@ def main():
             'color=black:size=270x480:duration=5','-threads','1','-c:v','libx264','input.mp4'],check=True)
     else:
         download(sys.argv[1],sys.argv[3])
-    render(sys.argv[2])
+    export(sys.argv[2])
 
 if __name__=='__main__':
     try: main()

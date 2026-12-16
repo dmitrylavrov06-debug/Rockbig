@@ -47,7 +47,7 @@ async function render({cards={},header,lower=false,file,width,height,duration,st
  const ratio=Math.min(1,1280/Math.max(width,height),720/Math.min(width,height))
  const w=header?(width>=720?720:540):even(width*ratio),h=header?(width>=720?1280:960):even(height*ratio)
  const inputs=[]
- let layout='[0:v:0]setpts=PTS-STARTPTS,fps=30,'+crop+'scale='+w+':'+h+':flags=fast_bilinear,setsar=1,format=yuv420p[base]'
+ let layout='[0:v:0]setpts=PTS-STARTPTS,fps=30,'+crop+'scale='+w+':'+h+':flags=lanczos,setsar=1,unsharp=5:5:0.3:3:3:0,format=yuv420p[base]'
  if(header){
   ff.FS.writeFile('header.rgb',Uint8Array.from(atob(header),c=>c.charCodeAt(0)))
   inputs.push('-f','rawvideo','-pixel_format','rgb24','-video_size','540x64','-framerate','30','-i','header.rgb')
@@ -57,7 +57,7 @@ async function render({cards={},header,lower=false,file,width,height,duration,st
   layout=[
    '[0:v]setpts=PTS-STARTPTS,fps=30,setsar=1,split[fill][subject]',
    '[fill]scale=54:96:force_original_aspect_ratio=increase,crop=54:96,boxblur=6:2,eq=brightness=-0.16:saturation=1.25,scale='+w+':'+h+':flags=fast_bilinear,setsar=1,format=yuv420p[bg]',
-   '[subject]scale='+w+':'+available+':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg]',
+   '[subject]scale='+w+':'+available+':flags=lanczos:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,unsharp=5:5:0.3:3:3:0[fg]',
    '[bg][fg]overlay=(W-w)/2:'+videoY+'+('+available+'-h)/2:shortest=1[clip]',
    '[2:v]split[brand][swatch]',
    '[brand]scale='+w+':'+head+',setsar=1[tag]',
@@ -98,7 +98,7 @@ async function render({cards={},header,lower=false,file,width,height,duration,st
   duration+=4*frames.length
  }
  stage('Монтируем ролик',7)
- const code=ff.exec('-loglevel','warning','-protocol_whitelist','file','-threads','1','-ss',from.toFixed(3),'-t',duration.toFixed(3),'-i','input','-i','banner.mp4',...inputs,'-filter_complex',graph,'-map',picture,'-map',sound,'-t',duration.toFixed(3),'-c:v','libx264','-preset','ultrafast','-crf','21','-pix_fmt','yuv420p','-threads','1','-c:a','aac','-b:a','160k','-movflags','+faststart','result.mp4')
+ const code=ff.exec('-loglevel','warning','-protocol_whitelist','file','-threads','1','-ss',from.toFixed(3),'-t',duration.toFixed(3),'-i','input','-i','banner.mp4',...inputs,'-filter_complex',graph,'-map',picture,'-map',sound,'-t',duration.toFixed(3),'-c:v','libx264','-preset','ultrafast','-crf','19','-pix_fmt','yuv420p','-threads','1','-c:a','aac','-b:a','192k','-movflags','+faststart','result.mp4')
  if(code!==0){console.error(logs);throw Error('Не удалось собрать видео. Попробуй более короткий файл MP4 с кодеком H.264.')}
  const result=ff.FS.readFile('result.mp4')
  if(result.length<1500)throw Error('Не удалось прочитать видеодорожку.')

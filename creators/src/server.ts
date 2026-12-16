@@ -1,3 +1,4 @@
+import {series,prepareSeries} from './series'
 import {linkJob} from './link-jobs'
 import {createServer} from 'node:http'
 import {createHash,randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:crypto'
@@ -56,10 +57,10 @@ clean()
 setInterval(clean,60000).unref()
 const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeout:12000},async(req,res)=>{
  const json=(status,object={})=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(object))}
- function sendFile(file:string,disposition?:string){
+ function sendFile(file:string,disposition?:string,name='RAKETKA50.mp4'){
  const size=statSync(file).size
  const headers={'Content-Type':types[extname(file)]||'application/octet-stream','Accept-Ranges':'bytes','Cache-Control':disposition?'private, no-store':'private, no-cache'}
- if(disposition)headers["Content-Disposition"]=disposition+'; filename="RAKETKA50.mp4"'
+ if(disposition)headers["Content-Disposition"]=disposition+'; filename="'+name+'"'
  let start=0,end=size-1,code=200
  if(req.headers.range){
  const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
@@ -88,7 +89,8 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  if(url.origin!==origin.origin)return fail(400)
  const post=req.method==='POST'
  if(!post&&!['GET','HEAD'].includes(req.method))return fail(405)
- if(post&&(req.headers.origin!==origin.origin||req.headers['content-type']?.split(';')[0]!=='application/json'))return fail(403)
+ const chunkUpload=post&&/^\/api\/series\/[a-f0-9-]{36}\/chunk\/\d{1,10}$/.test(p)
+ if(post&&(req.headers.origin!==origin.origin||req.headers['content-type']?.split(';')[0]!== (chunkUpload?'application/octet-stream':'application/json')))return fail(403)
  const sid=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(prefix+'='))?.split('=')[1]
  const account=sid&&stmt('SELECT a.id,a.owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.hash=? AND s.expires>?').get(sha(sid),Date.now())
  const who=account?{id:account.id,owner:!!account.owner}:null
@@ -103,10 +105,11 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  }
  if(!p.startsWith('/api/'))return fail(404)
  const ip=process.env.TRUST_PROXY==='1'?String(req.headers['x-forwarded-for']||'').split(',').at(-1).trim():req.socket.remoteAddress
- if(post&&limited('api:'+(who?.id||ip),120))return fail(429)
+ if(chunkUpload&&(!who||limited('upload:'+who.id,3600)))return fail(who?429:401)
+ if(post&&!chunkUpload&&limited('api:'+(who?.id||ip),120))return fail(429)
  let input='',payload
- if(post){
- const limit=p==='/api/link-edit'&&who?1000000:16384
+ if(post&&!chunkUpload){
+ const limit=p==='/api/link-edit'&&who?1000000:p==='/api/series'&&who?150000:16384
  const chunks=[];let len=0
  for await(const chunk of req){len+=chunk.length;if(len>limit)return fail(413);chunks.push(chunk)}
  input=Buffer.concat(chunks).toString()
@@ -145,6 +148,10 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  cookie(token,seconds);return json(200,{ok:true})
  }
  if(!who)return json(401,{login:true})
+ if(p==='/api/series'||p.startsWith('/api/series/')){
+  if(!who.owner&&!stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id))return fail(403)
+  return await series(who.id,p,req,res,payload,sendFile,json,limited)
+ }
  if(p==='/api/link-edit'||p.startsWith('/api/link-edit/')){
   if(!who.owner&&!stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id))return fail(403)
   return linkJob(who.id,p,post,payload,sendFile,json,limited)
@@ -166,5 +173,5 @@ const server=createServer({maxHeaderSize:16384,requestTimeout:30000,headersTimeo
  res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()))
  }catch(e){console.error('Request failed',e.name,e.code||'',e.stack?.split('\n').find(line=>line.includes('server.mjs:'))?.trim());if(!res.headersSent)fail(500);else res.destroy()}
 })
-server.listen(port,process.env.BIND||'127.0.0.1',()=>console.log('R50 ready',port))
+server.listen(port,process.env.BIND||'127.0.0.1',()=>{prepareSeries();console.log('R50 ready',port)})
 process.on('SIGTERM',()=>server.close(()=>{sqlite.close();process.exit(0)}))

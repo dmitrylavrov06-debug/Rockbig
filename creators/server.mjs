@@ -4,11 +4,228 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// src/link-jobs.ts
+// src/series.ts
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { writeFileSync, mkdtempSync, rmSync, statSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statfsSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { join, resolve } from "node:path";
+var jobs = /* @__PURE__ */ new Map();
+var root = resolve(process.env.DATA || "data", "series");
+var python = resolve("../link-env/bin/python");
+var worker = resolve("link-render.py");
+var overlay = resolve("public/cut/overlay.mp4");
+var minute = 6e4;
+var MiB = 1048576;
+var env = { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", OPENBLAS_NUM_THREADS: "1" };
+function prepareSeries() {
+  mkdirSync(root, { mode: 448, recursive: true });
+  for (const name of readdirSync(root)) if (/^cut-[a-zA-Z0-9]{6}$/.test(name)) remove(join(root, name));
+}
+function remove(path) {
+  try {
+    rmSync(path, { force: true, recursive: true, maxRetries: 2 });
+  } catch {
+    console.error("Could not clear series scratch folder");
+  }
+}
+function space(bytes) {
+  const disk = statfsSync(root);
+  return disk.bavail * disk.bsize >= bytes + 768 * MiB;
+}
+function clear(job) {
+  jobs.delete(job.id);
+  if (job.child?.pid) try {
+    process.kill(-job.child.pid, "SIGKILL");
+  } catch {
+  }
+  job.archive?.kill("SIGKILL");
+  remove(job.folder);
+}
+function partPath(job, i) {
+  return join(job.folder, "part-" + String(i).padStart(3, "0") + ".mp4");
+}
+function finish(job, error) {
+  job.state = error ? "error" : "ready";
+  if (!error) job.progress = 100;
+  job.error = error;
+  job.expires = Date.now() + (job.done ? 120 : 10) * minute;
+  for (const name of ["input.mp4", "ready.mp4", "header.rgb", "lower"]) try {
+    unlinkSync(join(job.folder, name));
+  } catch {
+  }
+}
+function schedule() {
+  const all = [...jobs.values()];
+  if (all.some((j) => j.state === "running")) return;
+  const job = all.find((j) => j.state === "queued");
+  if (!job) return;
+  job.state = "running";
+  job.expires = Date.now() + 6 * 60 * minute;
+  const child = spawn(python, ["-I", worker, "--series", overlay, String(job.seconds)], {
+    detached: true,
+    cwd: job.folder,
+    env: { ...env, HOME: job.folder, TMPDIR: job.folder },
+    stdio: ["ignore", "pipe", "ignore"]
+  });
+  job.child = child;
+  let error = "encode", buffer = "";
+  child.on("error", () => {
+    error = "setup";
+  });
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (data) => {
+    if (!jobs.has(job.id)) return;
+    const lines = (buffer + data).split("\n");
+    buffer = lines.pop().slice(0, 8192);
+    for (const line of lines) {
+      if (line.startsWith("plan=")) {
+        try {
+          const plan = JSON.parse(line.slice(5));
+          if (Array.isArray(plan) && plan.length <= 240 && plan.every((t) => Number.isFinite(t) && t >= 4.4 && t <= job.seconds + 1e-3)) job.plan = plan;
+        } catch {
+        }
+      } else if (line.startsWith("part=")) {
+        const index = Number(line.slice(5));
+        if (index === job.done + 1 && index <= job.plan.length) {
+          const file = statSync(partPath(job, index), { throwIfNoEntry: false });
+          if (file?.isFile() && file.size > 1500) job.done = index;
+        }
+      } else if (/^\d{1,2}$/.test(line)) job.progress = Math.max(job.progress, +line);
+      else if (["space", "media", "duration", "original", "encode"].includes(line)) error = line;
+    }
+  });
+  child.once("close", (code) => {
+    job.child = void 0;
+    if (jobs.has(job.id)) finish(job, code === 0 && job.done && job.done === job.plan.length ? void 0 : error);
+    schedule();
+  });
+}
+setInterval(() => {
+  for (const job of jobs.values()) if (Date.now() >= job.expires) {
+    if (job.state === "running" && job.child?.pid) {
+      try {
+        process.kill(-job.child.pid, "SIGKILL");
+      } catch {
+      }
+      job.expires = Date.now() + minute;
+    } else clear(job);
+  }
+  schedule();
+}, 3e4).unref();
+var archiveCode = `import zipfile,sys
+with zipfile.ZipFile(sys.stdout.buffer,'w',allowZip64=True) as z:
+    for n in range(1,int(sys.argv[1])+1):
+        z.write(f'part-{n:03}.mp4',f'RAKETKA50-{n:03}.mp4')`;
+function archive(job, req, res) {
+  res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="RAKETKA50.zip"' });
+  if (req.method === "HEAD") return res.end();
+  const zip = spawn(python, ["-I", "-c", archiveCode, String(job.done)], { cwd: job.folder, env, stdio: ["ignore", "pipe", "ignore"] });
+  job.archive = zip;
+  res.once("close", () => {
+    if (zip.exitCode === null) zip.kill("SIGKILL");
+  });
+  zip.on("error", () => res.destroy());
+  zip.once("close", (code) => {
+    job.archive = void 0;
+    if (code === 0) res.end();
+    else res.destroy();
+  });
+  zip.stdout.pipe(res, { end: false });
+}
+async function series(owner, path, req, res, payload, sendFile, json, limited2) {
+  const post = req.method === "POST";
+  const fail3 = (status, error) => json(status, { error });
+  if (path === "/api/series") {
+    const all = [...jobs.values()];
+    const current = all.find((j) => j.owner === owner);
+    if (!post) return json(200, { id: current?.id });
+    if (current) return json(409, { id: current.id, error: "exists" });
+    const { total, seconds, header, lower } = payload;
+    if (!Number.isSafeInteger(total) || total < 1 || total > 2048 * MiB || ![30, 60, 90].includes(seconds)) return fail3(400, "limit");
+    if (typeof header !== "string" || header.length !== 540 * 64 * 4 || typeof lower !== "boolean") return fail3(400, "media");
+    const pixels = Buffer.from(header, "base64");
+    if (pixels.length !== 540 * 64 * 3) return fail3(400, "media");
+    if (![python, worker, overlay].every((p) => existsSync(p))) return fail3(503, "setup");
+    if (all.length >= 10 || all.filter((j) => ["upload", "queued", "running"].includes(j.state)).length >= 3 || limited2("series:" + owner, 6)) return fail3(429, "busy");
+    if (!space(total + all.reduce((v, j) => v + j.total - j.received, 0))) return fail3(507, "space");
+    const folder = mkdtempSync(join(root, "cut-"));
+    try {
+      writeFileSync(join(folder, "header.rgb"), pixels, { flag: "wx" });
+      if (lower) writeFileSync(join(folder, "lower"), "1", { flag: "wx" });
+      writeFileSync(join(folder, "input.mp4"), "", { flag: "wx" });
+    } catch {
+      remove(folder);
+      return fail3(507, "space");
+    }
+    const id = randomUUID();
+    jobs.set(id, { id, owner, folder, state: "upload", total, received: 0, seconds, expires: Date.now() + 30 * minute, plan: [], done: 0, progress: 0 });
+    return json(201, { id });
+  }
+  const match = path.match(/^\/api\/series\/([a-f0-9-]{36})(?:\/(cancel|chunk|zip|file|preview)(?:\/(\d{1,10}))?)?$/);
+  const job = match && jobs.get(match[1]);
+  if (!match || !job || job.owner !== owner || job.expires <= Date.now()) return fail3(404, "expired");
+  const action = match[2], index = Number(match[3]);
+  if (post && action === "cancel") {
+    clear(job);
+    schedule();
+    return json(200, { ok: true });
+  }
+  if (!post && !action) {
+    const { id, state, received, total, plan, progress, done, error, expires, seconds } = job;
+    return json(200, { id, state, received, total, plan, progress, done, error, expires, seconds });
+  }
+  if (post && action === "chunk") {
+    const length = Number(req.headers["content-length"]);
+    if (!Number.isSafeInteger(length) || length < 1 || length > 768 * 1024 || index + length > job.total) return fail3(413, "limit");
+    if (job.state !== "upload" || job.writing || index !== job.received) return json(409, { received: job.received });
+    job.writing = true;
+    try {
+      const data = [];
+      let count = 0;
+      for await (const chunk of req) {
+        count += chunk.length;
+        if (count > length) return fail3(413, "limit");
+        data.push(chunk);
+      }
+      if (count !== length || !jobs.has(job.id)) return fail3(400, "network");
+      if (!space(length)) return fail3(507, "space");
+      const fd = await open(join(job.folder, "input.mp4"), "r+");
+      try {
+        const { bytesWritten } = await fd.write(Buffer.concat(data), 0, length, index);
+        if (bytesWritten !== length) return fail3(507, "space");
+      } finally {
+        await fd.close();
+      }
+      job.received += length;
+      job.expires = Date.now() + 30 * minute;
+      if (job.received === job.total) {
+        job.state = "queued";
+        job.expires = Date.now() + 18 * 60 * minute;
+        schedule();
+      }
+      return json(200, { received: job.received });
+    } catch {
+      return fail3(503, "network");
+    } finally {
+      job.writing = false;
+    }
+  }
+  if (!post && action === "zip" && job.done && (job.state === "ready" || job.state === "error")) {
+    if (job.archive) return fail3(429, "busy");
+    return archive(job, req, res);
+  }
+  if (!post && (action === "preview" || action === "file") && index >= 1 && index <= job.done) {
+    return sendFile(partPath(job, index), action === "preview" ? "inline" : "attachment", "RAKETKA50-" + String(index).padStart(3, "0") + ".mp4");
+  }
+  return fail3(404, "expired");
+}
+
+// src/link-jobs.ts
+import { spawn as spawn2 } from "node:child_process";
+import { randomUUID as randomUUID2 } from "node:crypto";
+import { writeFileSync as writeFileSync2, mkdtempSync as mkdtempSync2, rmSync as rmSync2, statSync as statSync2, existsSync as existsSync2 } from "node:fs";
+import { join as join2, resolve as resolve2 } from "node:path";
 import { tmpdir } from "node:os";
 
 // src/video-link.ts
@@ -33,20 +250,20 @@ function clipLink(raw) {
 }
 
 // src/link-jobs.ts
-var jobs = /* @__PURE__ */ new Map();
-var python = resolve("../link-env/bin/python");
-var script = resolve("link-render.py");
-var overlay = resolve("public/cut/overlay.mp4");
+var jobs2 = /* @__PURE__ */ new Map();
+var python2 = resolve2("../link-env/bin/python");
+var script = resolve2("link-render.py");
+var overlay2 = resolve2("public/cut/overlay.mp4");
 var errors = /* @__PURE__ */ new Set(["access", "duration", "limit", "original", "clean", "media", "encode", "setup", "timeout", "source"]);
 function removeTemp(path) {
   try {
-    rmSync(path, { recursive: true, force: true, maxRetries: 2 });
+    rmSync2(path, { recursive: true, force: true, maxRetries: 2 });
   } catch {
     console.error("Temporary video cleanup failed");
   }
 }
-function clear(job) {
-  jobs.delete(job.id);
+function clear2(job) {
+  jobs2.delete(job.id);
   if (job.child?.pid) {
     try {
       process.kill(-job.child.pid, "SIGKILL");
@@ -62,7 +279,7 @@ function fail(job, error) {
   removeTemp(job.path);
 }
 function start(job, link) {
-  const child = spawn(python, ["-I", script, link, overlay, process.execPath], {
+  const child = spawn2(python2, ["-I", script, link, overlay2, process.execPath], {
     detached: true,
     cwd: job.path,
     stdio: ["ignore", "pipe", "ignore"],
@@ -76,7 +293,7 @@ function start(job, link) {
       process.kill(-child.pid, "SIGKILL");
     } catch {
     }
-  }, 3e5);
+  }, 9e5);
   child.on("error", () => {
     error = "setup";
   });
@@ -100,9 +317,9 @@ function start(job, link) {
   child.once("close", (code) => {
     clearTimeout(timer);
     job.child = void 0;
-    if (!jobs.has(job.id)) return removeTemp(job.path);
+    if (!jobs2.has(job.id)) return removeTemp(job.path);
     if (code === 0) {
-      const file = statSync(join(job.path, "ready.mp4"), { throwIfNoEntry: false });
+      const file = statSync2(join2(job.path, "ready.mp4"), { throwIfNoEntry: false });
       if (file?.isFile() && file.size > 1500 && file.size <= 210 * 1024 * 1024) {
         job.state = "ready";
         job.progress = 100;
@@ -115,7 +332,7 @@ function start(job, link) {
   });
 }
 setInterval(() => {
-  for (const job of jobs.values()) if (job.expires <= Date.now()) clear(job);
+  for (const job of jobs2.values()) if (job.expires <= Date.now()) clear2(job);
 }, 3e4).unref();
 function linkJob(owner, path, post, payload, sendFile, json, limited2) {
   if (path === "/api/link-edit" && post) {
@@ -140,45 +357,45 @@ function linkJob(owner, path, post, payload, sendFile, json, limited2) {
       if (pixels.length !== 576 * 216 * 3) return json(400, { error: "media" });
       frames.set(key3, pixels);
     }
-    if (![python, script, overlay].every((p) => existsSync(p))) return json(503, { error: "setup" });
-    const all = [...jobs.values()], pending = all.filter((j) => j.state === "running");
+    if (![python2, script, overlay2].every((p) => existsSync2(p))) return json(503, { error: "setup" });
+    const all = [...jobs2.values()], pending = all.filter((j) => j.state === "running");
     if (pending.length >= 2 || pending.some((j) => j.owner === owner) || all.filter((j) => j.state === "ready" && j.owner !== owner).length >= 10 || limited2("edit:" + owner, 5)) return json(429, { error: "busy" });
-    const folder = mkdtempSync(join(tmpdir(), "r50-edit-"));
-    const job2 = { id: randomUUID(), owner, path: folder, state: "running", progress: 1, expires: Date.now() + 33e4 };
-    jobs.set(job2.id, job2);
+    const folder = mkdtempSync2(join2(tmpdir(), "r50-edit-"));
+    const job2 = { id: randomUUID2(), owner, path: folder, state: "running", progress: 1, expires: Date.now() + 93e4 };
+    jobs2.set(job2.id, job2);
     try {
-      for (const [key3, pixels] of frames) writeFileSync(join(folder, key3 + ".rgb"), pixels, { flag: "wx", mode: 384 });
-      if (payload.lower) writeFileSync(join(folder, "lower"), "1", { flag: "wx", mode: 384 });
+      for (const [key3, pixels] of frames) writeFileSync2(join2(folder, key3 + ".rgb"), pixels, { flag: "wx", mode: 384 });
+      if (payload.lower) writeFileSync2(join2(folder, "lower"), "1", { flag: "wx", mode: 384 });
       start(job2, link);
     } catch {
-      clear(job2);
+      clear2(job2);
       return json(503, { error: "setup" });
     }
-    for (const prior of all) if (prior.owner === owner) clear(prior);
+    for (const prior of all) if (prior.owner === owner) clear2(prior);
     return json(202, { id: job2.id });
   }
   const match = path.match(/^\/api\/link-edit\/([a-f0-9-]{36})(?:\/(file|preview|cancel))?$/);
-  const job = match && jobs.get(match[1]);
+  const job = match && jobs2.get(match[1]);
   if (!match || !job || job.owner !== owner || job.expires <= Date.now()) return json(404, { error: "expired" });
   if (post && match[2] === "cancel") {
-    clear(job);
+    clear2(job);
     return json(200, { ok: true });
   }
   if (!post && !match[2]) return json(200, { state: job.state, progress: job.progress, error: job.error, title: job.state === "ready" ? job.title : void 0 });
   if (post || job.state !== "ready") return json(409, { error: "expired" });
-  return sendFile(join(job.path, "ready.mp4"), match[2] === "preview" ? "inline" : "attachment");
+  return sendFile(join2(job.path, "ready.mp4"), match[2] === "preview" ? "inline" : "attachment");
 }
 
 // src/server.ts
 import { createServer } from "node:http";
-import { createHash, randomBytes, randomUUID as randomUUID2, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID as randomUUID3, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { resolve as resolve3, extname } from "node:path";
-import { createReadStream, readdirSync as readdirSync2, statSync as statSync2 } from "node:fs";
+import { resolve as resolve4, extname } from "node:path";
+import { createReadStream, readdirSync as readdirSync3, statSync as statSync3 } from "node:fs";
 
 // src/runtime.ts
 import { DatabaseSync } from "node:sqlite";
-import { readdirSync, readFileSync, mkdirSync } from "node:fs";
+import { readdirSync as readdirSync2, readFileSync, mkdirSync as mkdirSync2 } from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 // node_modules/drizzle-orm/entity.js
@@ -1242,7 +1459,7 @@ function sql(strings, ...params) {
     return new SQL([new StringChunk(str)]);
   }
   sql2.raw = raw;
-  function join2(chunks, separator) {
+  function join3(chunks, separator) {
     const result = [];
     for (const [i, chunk] of chunks.entries()) {
       if (i > 0 && separator !== void 0) {
@@ -1252,7 +1469,7 @@ function sql(strings, ...params) {
     }
     return new SQL(result);
   }
-  sql2.join = join2;
+  sql2.join = join3;
   function identifier(value) {
     return new Name(value);
   }
@@ -3678,7 +3895,7 @@ var SQLiteSelectQueryBuilderBase = class extends TypedQueryBuilder {
       const baseTableName = this.tableName;
       const tableName = getTableLikeName(table);
       for (const item of extractUsedTable(table)) this.usedTables.add(item);
-      if (typeof tableName === "string" && this.config.joins?.some((join2) => join2.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins?.some((join3) => join3.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (!this.isPartialSelect) {
@@ -4537,7 +4754,7 @@ var SQLiteUpdateBase = class extends QueryPromise {
   createJoin(joinType) {
     return (table, on) => {
       const tableName = getTableLikeName(table);
-      if (typeof tableName === "string" && this.config.joins.some((join2) => join2.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins.some((join3) => join3.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (typeof on === "function") {
@@ -5618,11 +5835,11 @@ function drizzle(client, config = {}) {
 }
 
 // src/runtime.ts
-import { resolve as resolve2 } from "node:path";
+import { resolve as resolve3 } from "node:path";
 process.umask(63);
-var root = resolve2(process.env.DATA || "data");
-mkdirSync(root, { recursive: true, mode: 448 });
-var sqlite = new DatabaseSync(resolve2(root, "app.sqlite"));
+var root2 = resolve3(process.env.DATA || "data");
+mkdirSync2(root2, { recursive: true, mode: 448 });
+var sqlite = new DatabaseSync(resolve3(root2, "app.sqlite"));
 sqlite.exec("PRAGMA foreign_keys=ON;PRAGMA journal_mode=WAL;PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS migrations(file TEXT PRIMARY KEY);");
 function atomic(fn) {
   sqlite.exec("BEGIN IMMEDIATE");
@@ -5636,9 +5853,9 @@ function atomic(fn) {
   }
 }
 atomic(() => {
-  for (const file of readdirSync("drizzle").filter((n) => n.endsWith(".sql")).sort()) {
+  for (const file of readdirSync2("drizzle").filter((n) => n.endsWith(".sql")).sort()) {
     if (sqlite.prepare("SELECT 1 FROM migrations WHERE file=?").get(file)) continue;
-    sqlite.exec(readFileSync(resolve2("drizzle", file), "utf8"));
+    sqlite.exec(readFileSync(resolve3("drizzle", file), "utf8"));
     sqlite.prepare("INSERT INTO migrations VALUES(?)").run(file);
   }
   sqlite.exec(`
@@ -5680,7 +5897,7 @@ var orm = drizzle(DB);
 function getDb() {
   return orm;
 }
-var env = { DB, STUDIO_SECRET: process.env.STUDIO_SECRET, YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY, TIKTOK_CLIENT_KEY: process.env.TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET: process.env.TIKTOK_CLIENT_SECRET };
+var env2 = { DB, STUDIO_SECRET: process.env.STUDIO_SECRET, YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY, TIKTOK_CLIENT_KEY: process.env.TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET: process.env.TIKTOK_CLIENT_SECRET };
 var context = new AsyncLocalStorage();
 var currentUser = async () => context.getStore() || null;
 
@@ -5767,19 +5984,19 @@ var utf = new TextEncoder();
 var b64 = (a) => btoa(String.fromCharCode(...a));
 var decode = (v) => Uint8Array.from(atob(v), (c) => c.charCodeAt(0));
 function connections() {
-  return { youtube: !!env.YOUTUBE_API_KEY, tiktok: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET && env.STUDIO_SECRET) };
+  return { youtube: !!env2.YOUTUBE_API_KEY, tiktok: !!(env2.TIKTOK_CLIENT_KEY && env2.TIKTOK_CLIENT_SECRET && env2.STUDIO_SECRET) };
 }
 async function pinHash(pin2, salt, id) {
-  if (!env.STUDIO_SECRET) throw Error("Missing secret");
-  const key3 = await crypto.subtle.importKey("raw", utf.encode(env.STUDIO_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  if (!env2.STUDIO_SECRET) throw Error("Missing secret");
+  const key3 = await crypto.subtle.importKey("raw", utf.encode(env2.STUDIO_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64(new Uint8Array(await crypto.subtle.sign("HMAC", key3, utf.encode(JSON.stringify([id, salt, pin2])))));
 }
 async function key() {
-  const raw = await crypto.subtle.digest("SHA-256", utf.encode("social:" + env.STUDIO_SECRET));
+  const raw = await crypto.subtle.digest("SHA-256", utf.encode("social:" + env2.STUDIO_SECRET));
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 async function exchange(id, fields) {
-  const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", { method: "POST", body: new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, ...fields }), signal: AbortSignal.timeout(9e3) });
+  const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", { method: "POST", body: new URLSearchParams({ client_key: env2.TIKTOK_CLIENT_KEY, client_secret: env2.TIKTOK_CLIENT_SECRET, ...fields }), signal: AbortSignal.timeout(9e3) });
   const grant = await r.json();
   if (!r.ok || !grant.access_token || !grant.refresh_token) throw Error("token");
   grant.expiry = Date.now() + grant.expires_in * 1e3;
@@ -5792,7 +6009,7 @@ async function oauthStart(id, origin2) {
   if (!connections().tiktok) return null;
   const state = crypto.randomUUID(), deadline = Date.now() + 6e5;
   await getDb().insert(tokens).values({ id, state, deadline }).onConflictDoUpdate({ target: tokens.id, set: { state, deadline } });
-  return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY, scope: "user.info.basic,video.list", response_type: "code", redirect_uri: origin2 + "/api/tiktok/callback", state });
+  return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({ client_key: env2.TIKTOK_CLIENT_KEY, scope: "user.info.basic,video.list", response_type: "code", redirect_uri: origin2 + "/api/tiktok/callback", state });
 }
 async function oauthFinish(id, url2) {
   const state = url2.searchParams.get("state"), code = url2.searchParams.get("code");
@@ -5819,7 +6036,7 @@ async function sync(id) {
   const yt = due.filter((v) => v.url.includes("youtube.com/")).slice(0, 50);
   if (ready.youtube && yt.length) try {
     const params = new URLSearchParams({ part: "statistics", id: yt.map(keyOf).join(",") });
-    const r = await fetch("https://www.googleapis.com/youtube/v3/videos?" + params, { headers: { "X-Goog-Api-Key": env.YOUTUBE_API_KEY }, signal: AbortSignal.timeout(9e3) });
+    const r = await fetch("https://www.googleapis.com/youtube/v3/videos?" + params, { headers: { "X-Goog-Api-Key": env2.YOUTUBE_API_KEY }, signal: AbortSignal.timeout(9e3) });
     const body = await r.json();
     if (!r.ok) throw Error();
     for (const item of body.items) {
@@ -10091,7 +10308,7 @@ async function POST(req) {
   } else {
     if (!who.owner) return fail2("\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0430", 403);
     if (data.action === "recount") {
-      const d = env.DB;
+      const d = env2.DB;
       const [, done] = await d.batch([
         d.prepare("INSERT INTO history (id,author,clip,delta,created) SELECT ?,author,id,?-verified,? FROM clips WHERE id=? AND status='approved' AND claimed>verified AND ?>verified AND ?<=claimed").bind(crypto.randomUUID(), data.verified, now, data.id, data.verified, data.verified),
         d.prepare("UPDATE clips SET verified=?,claimed=? WHERE id=? AND status='approved' AND claimed>verified AND verified<=? AND claimed>=? RETURNING id").bind(data.verified, data.verified, data.id, data.verified, data.verified)
@@ -10131,7 +10348,7 @@ var port = Number(process.env.PORT || 3090);
 var origin = new URL(process.env.ORIGIN || "http://127.0.0.1:" + port);
 var tls = origin.protocol === "https:";
 if (!tls && !["127.0.0.1", "localhost"].includes(origin.hostname)) throw Error("Set HTTPS ORIGIN for non-local access");
-if (!env.STUDIO_SECRET || env.STUDIO_SECRET.length < 40) throw Error("STUDIO_SECRET missing or too short");
+if (!env2.STUDIO_SECRET || env2.STUDIO_SECRET.length < 40) throw Error("STUDIO_SECRET missing or too short");
 var prefix = tls ? "__Host-r50" : "r50";
 var key2 = () => randomBytes(32).toString("base64url");
 var sha = (str) => createHash("sha256").update(str).digest("hex");
@@ -10146,15 +10363,15 @@ if (!admin || process.argv.includes("--reset-admin")) {
     if (admin) {
       stmt("UPDATE accounts SET hash=?,salt=? WHERE id=?").run(hash, salt, admin.id);
       stmt("DELETE FROM sessions WHERE account=?").run(admin.id);
-    } else stmt("INSERT INTO accounts VALUES(?,?,?,?,1)").run(randomUUID2(), "admin", salt, hash);
+    } else stmt("INSERT INTO accounts VALUES(?,?,?,?,1)").run(randomUUID3(), "admin", salt, hash);
   });
   if (process.argv.includes("--reset-admin")) process.exit(0);
 }
 delete process.env.ADMIN_INIT;
 var allowed = /* @__PURE__ */ new Map();
-for (const p of readdirSync2("public", { recursive: true })) {
-  const file = resolve3("public", p);
-  if (statSync2(file).isFile()) allowed.set("/" + p, file);
+for (const p of readdirSync3("public", { recursive: true })) {
+  const file = resolve4("public", p);
+  if (statSync3(file).isFile()) allowed.set("/" + p, file);
 }
 var types = { ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".woff": "font/woff", ".svg": "image/svg+xml", ".webp": "image/webp", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".txt": "text/plain" };
 var html = '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg"><title>\u0420\u0430\u043A\u0435\u0442\u043A\u043050</title><link rel="stylesheet" href="/client.css"><script src="/client.js" defer></script></head><body><div id="root"></div></body></html>';
@@ -10178,10 +10395,10 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(object));
   };
-  function sendFile(file, disposition) {
-    const size = statSync2(file).size;
+  function sendFile(file, disposition, name = "RAKETKA50.mp4") {
+    const size = statSync3(file).size;
     const headers = { "Content-Type": types[extname(file)] || "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": disposition ? "private, no-store" : "private, no-cache" };
-    if (disposition) headers["Content-Disposition"] = disposition + '; filename="RAKETKA50.mp4"';
+    if (disposition) headers["Content-Disposition"] = disposition + '; filename="' + name + '"';
     let start2 = 0, end = size - 1, code = 200;
     if (req.headers.range) {
       const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
@@ -10222,7 +10439,8 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
     if (url2.origin !== origin.origin) return fail3(400);
     const post = req.method === "POST";
     if (!post && !["GET", "HEAD"].includes(req.method)) return fail3(405);
-    if (post && (req.headers.origin !== origin.origin || req.headers["content-type"]?.split(";")[0] !== "application/json")) return fail3(403);
+    const chunkUpload = post && /^\/api\/series\/[a-f0-9-]{36}\/chunk\/\d{1,10}$/.test(p);
+    if (post && (req.headers.origin !== origin.origin || req.headers["content-type"]?.split(";")[0] !== (chunkUpload ? "application/octet-stream" : "application/json"))) return fail3(403);
     const sid = (req.headers.cookie || "").split(";").map((s) => s.trim()).find((s) => s.startsWith(prefix + "="))?.split("=")[1];
     const account2 = sid && stmt("SELECT a.id,a.owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.hash=? AND s.expires>?").get(sha(sid), Date.now());
     const who = account2 ? { id: account2.id, owner: !!account2.owner } : null;
@@ -10238,10 +10456,11 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
     }
     if (!p.startsWith("/api/")) return fail3(404);
     const ip = process.env.TRUST_PROXY === "1" ? String(req.headers["x-forwarded-for"] || "").split(",").at(-1).trim() : req.socket.remoteAddress;
-    if (post && limited("api:" + (who?.id || ip), 120)) return fail3(429);
+    if (chunkUpload && (!who || limited("upload:" + who.id, 3600))) return fail3(who ? 429 : 401);
+    if (post && !chunkUpload && limited("api:" + (who?.id || ip), 120)) return fail3(429);
     let input = "", payload;
-    if (post) {
-      const limit = p === "/api/link-edit" && who ? 1e6 : 16384;
+    if (post && !chunkUpload) {
+      const limit = p === "/api/link-edit" && who ? 1e6 : p === "/api/series" && who ? 15e4 : 16384;
       const chunks = [];
       let len = 0;
       for await (const chunk of req) {
@@ -10279,7 +10498,7 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
         hashing--;
       }
       if (register) {
-        const id = randomUUID2();
+        const id = randomUUID3();
         const ok = atomic(() => {
           if (stmt("SELECT 1 FROM accounts WHERE login=?").get(login)) return false;
           if (!stmt("DELETE FROM invites WHERE hash=? AND expires>?").run(code, Date.now()).changes) return false;
@@ -10296,6 +10515,10 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
       return json(200, { ok: true });
     }
     if (!who) return json(401, { login: true });
+    if (p === "/api/series" || p.startsWith("/api/series/")) {
+      if (!who.owner && !stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id)) return fail3(403);
+      return await series(who.id, p, req, res, payload, sendFile, json, limited);
+    }
     if (p === "/api/link-edit" || p.startsWith("/api/link-edit/")) {
       if (!who.owner && !stmt("SELECT 1 FROM authors WHERE id=? AND status='approved'").get(who.id)) return fail3(403);
       return linkJob(who.id, p, post, payload, sendFile, json, limited);
@@ -10322,7 +10545,10 @@ var server = createServer({ maxHeaderSize: 16384, requestTimeout: 3e4, headersTi
     else res.destroy();
   }
 });
-server.listen(port, process.env.BIND || "127.0.0.1", () => console.log("R50 ready", port));
+server.listen(port, process.env.BIND || "127.0.0.1", () => {
+  prepareSeries();
+  console.log("R50 ready", port);
+});
 process.on("SIGTERM", () => server.close(() => {
   sqlite.close();
   process.exit(0);

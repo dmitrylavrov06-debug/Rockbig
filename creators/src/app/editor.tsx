@@ -5,6 +5,7 @@ import {Clapperboard,Download,Upload,Scissors,Film,Play,Pause,MoveVertical,Clock
 import './mobile-editor.css'
 import {autoMode,autoStyle,rememberMode} from './auto-style'
 import {ShareVideo} from './share-video'
+import {SeriesEditor} from './series-editor'
 import {LinkEditor} from './link-editor'
 
 type Source={file:File,url:string}
@@ -18,9 +19,17 @@ function time(x:number){
  return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10
 }
 export default function Editor({en,visible}:{en:boolean,visible:boolean}){
+ const [series,setSeries]=useState(()=>{try{return sessionStorage.getItem('r50-series')==='on'}catch{return false}})
+ const [big,setBig]=useState<File>(),[seriesLocked,seriesLock]=useState(false)
+ useEffect(()=>{if(series)setBig(undefined)},[series])
+ function split(on:boolean,file?:File){
+  pause();setSeries(on);setBig(file);setError('');setMeta(blank);setSource(undefined);pendingFile.current=false
+  try{if(on)sessionStorage.setItem('r50-series','on');else sessionStorage.removeItem('r50-series')}catch{}
+ }
  const [automatic,setAutomatic]=useState(autoMode)
  const pendingFile=useRef(false),saveNext=useRef(false),save=useRef<HTMLAnchorElement>(null)
  function mode(next:boolean){
+  if(series)split(false)
   pendingFile.current=!!(source&&next&&meta.width);saveNext.current=false;pause()
   setAutomatic(next);rememberMode(next);setError('')
  }
@@ -70,7 +79,8 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  function pick(file?:File){
   if(active||!file)return
   setError('')
-  if(file.size>200*1024*1024||file.size===0)return setError(t('Выбери непустое видео до 200 МБ.','Choose a non-empty video up to 200 MB.'))
+  if(file.size>200*1024*1024)return split(true,file)
+  if(file.size===0)return setError(t('Выбери непустое видео до 200 МБ.','Choose a non-empty video up to 200 MB.'))
   pause();setMeta(blank);setResult(undefined);choose(0);setVertical(false)
   pendingFile.current=automatic;change(emptyCards);setSource({file,url:URL.createObjectURL(file)})
  }
@@ -120,7 +130,7 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
   setError('')
   if(!window.Worker||!window.DecompressionStream)return setError(t('Для монтажа открой эту страницу в свежей версии Chrome или Safari.','Use a recent version of Chrome or Safari.'))
   let w:Worker
-  try{w=new Worker('/cut/render.js?v=auto1')}catch{return setError(t('Не удалось запустить редактор. Попробуй Chrome.','Editing unavailable. Try Chrome.'))}
+  try{w=new Worker('/cut/render.js?v=quality2')}catch{return setError(t('Не удалось запустить редактор. Попробуй Chrome.','Editing unavailable. Try Chrome.'))}
   worker.current=w
   setStage({name:'Запускаем редактор',percent:1})
   w.onerror=()=>{if(worker.current===w){stop();setError(t('Не удалось запустить редактор. Попробуй файл меньшего размера.','The editor could not start. Try a smaller video.'))}}
@@ -145,16 +155,18 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  const presets=(names:string[],values:number[],value:number,change:(v:number)=>void)=><div className="cutPresets">{names.map((name,i)=><button key={name} aria-pressed={Math.abs(values[i]-value)<.005} onClick={()=>change(values[i])}>{name}</button>)}</div>
  const modes=[t('Время','Timing'),t('Вставка','Banner'),t('Обрезка','Trim'),t('Звук','Audio')]
  const icons=[Clock3,MoveVertical,Scissors,Volume2]
- return <div className="editor" ref={box} data-rendering={active||undefined}>
+ return <div className="editor" ref={box} data-rendering={active||seriesLocked||undefined}>
  <div className="row editorTitle"><b><Clapperboard size={20}/>{t('Монтаж','Editor')}</b>
- {!automatic&&meta.width>0&&!active&&!result?<button className="cutReset" onClick={()=>{change(emptyCards);defaults(meta.width/meta.height,meta.duration)}}><RotateCcw size={16}/>{t('Сбросить','Reset')}</button>:<small>{t('MP4 · до 720p','MP4 · up to 720p')}</small>}</div>
- {!linked&&!result&&!active&&<div className="autoMode">
+ {!automatic&&meta.width>0&&!active&&!result?<button className="cutReset" onClick={()=>{change(emptyCards);defaults(meta.width/meta.height,meta.duration)}}><RotateCcw size={16}/>{t('Сбросить','Reset')}</button>:<small>{series?'9:16 · Full HD':source?t('MP4 · до 720p','MP4 · up to 720p'):t('MP4 · до 1080p','MP4 · up to 1080p')}</small>}</div>
+ {!linked&&!result&&!active&&!seriesLocked&&<div className="autoMode">
  <div className="modeChoice" role="group" aria-label={t('Режим монтажа','Editing mode')}>
- <button type="button" aria-pressed={automatic} onClick={()=>mode(true)}>{t('Авто','Auto')}</button>
- <button type="button" aria-pressed={!automatic} onClick={()=>mode(false)}>{t('Вручную','Manual')}</button>
+ <button type="button" aria-pressed={!series&&automatic} onClick={()=>mode(true)}>{t('Авто','Auto')}</button>
+ {!source&&<button type="button" aria-pressed={series} onClick={()=>split(true)}>{t('Нарезка','Split')}</button>}
+ <button type="button" aria-pressed={!series&&!automatic} onClick={()=>mode(false)}>{t('Вручную','Manual')}</button>
  </div>
- {automatic&&<small>{t('Вставь ссылку или выбери файл. Сайт сам смонтирует ролик и начнёт скачивание.','Paste a link or choose a file to start editing and downloading automatically.')}</small>}
+ {!series&&automatic&&<small>{t('Вставь ссылку или выбери файл. Сайт сам смонтирует ролик и начнёт скачивание.','Paste a link or choose a file to start editing and downloading automatically.')}</small>}
  </div>}
+ {series?<SeriesEditor initial={big} en={en} visible={visible} lock={seriesLock}/>:<>
  {!source&&<LinkEditor automatic={automatic} en={en} visible={visible} lock={linkLock}/>}
  {linked?null:result?<div className="ready">
  <video key={result.url} controls playsInline src={result.url} onLoadedMetadata={e=>e.currentTarget.currentTime=automatic||draft.intro.trim()?0:start+.5}/>
@@ -166,9 +178,9 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  <><label className={'drop '+(hover?'over':'')+(source?' compact':'')} onDragOver={e=>{e.preventDefault();setHover(true)}} onDragLeave={()=>setHover(false)} onDrop={e=>{e.preventDefault();setHover(false);pick(e.dataTransfer.files[0])}}>
  <input type="file" accept="video/mp4,video/quicktime,video/webm,.mov,.m4v" disabled={active} onChange={e=>{pick(e.target.files?.[0]);e.target.value=''}}/>
  {source?<ArrowLeftRight size={17}/>:<Upload size={27}/>}<b>{source?source.file.name:t('Выбрать видео','Choose a video')}</b>
- <small>{source?t('Заменить','Replace'):t('MP4, MOV или WebM · до 200 МБ','MP4, MOV or WebM · up to 200 MB')}</small>
+ <small>{source?t('Заменить','Replace'):t('MP4, MOV или WebM · до 2 ГБ','MP4, MOV or WebM · up to 2 GB')}</small>
  </label>
- {!source&&<p className="editNote">{automatic?t('От 4,4 с до 3 мин. Файл обрабатывается на устройстве.','4.4–180 seconds. Processing stays on this device.'):t('Выбери ролик от 4,4 секунды до 3 минут. Настрой вставку и скачай MP4. Исходное видео остаётся на телефоне.','Choose a 4.4–180 second clip. Adjust the banner and download the MP4. The source stays on your device.')}</p>}
+ {!source&&<p className="editNote">{automatic?t('До 3 мин и 200 МБ — монтаж на устройстве. Для длинных видео выбери «Нарезка».','Up to 3 min and 200 MB on this device. Use Split for longer videos.'):t('Выбери ролик от 4,4 секунды до 3 минут. Настрой вставку и скачай MP4. Для больших файлов откроется «Нарезка».','Choose a 4.4–180 second clip. Adjust the banner and download the MP4. Larger files open in Split.')}</p>}
  {source&&<>
  <div className="cutStage" hidden={automatic}>
  <div className="cutPreview" style={{aspectRatio:meta.width?ratio:'9 / 16',width:meta.width?'min(100%, '+(ratio*36)+'dvh)':'110px'}}>
@@ -178,7 +190,8 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
   onError={()=>{pause();setMeta(blank);setError(t('Видео не открывается. Выбери MP4 (H.264).','Unable to open video. Choose an H.264 MP4.'))}}
   onLoadedMetadata={e=>{
    const v=e.currentTarget
-   if(!Number.isFinite(v.duration)||v.duration<ad||v.duration>180||!v.videoWidth||!v.videoHeight)return setError(t('Подходит видео от 4,4 секунды до 3 минут.','Choose a video between 4.4 seconds and 3 minutes.'))
+   if(Number.isFinite(v.duration)&&v.duration>180)return split(true,source.file)
+   if(!Number.isFinite(v.duration)||v.duration<ad||!v.videoWidth||!v.videoHeight)return setError(t('Подходит видео от 4,4 секунды до 3 минут.','Choose a video between 4.4 seconds and 3 minutes.'))
    if(meta.width){if(!automatic)seek(start);return}
    setMeta({duration:v.duration,width:v.videoWidth,height:v.videoHeight})
    defaults(v.videoWidth/v.videoHeight,v.duration)
@@ -228,7 +241,8 @@ export default function Editor({en,visible}:{en:boolean,visible:boolean}){
  </>}
  </>}
  {error&&<p className="hint" role="alert">{error}</p>}
- <details className="downloads" open={!source&&!linked}><summary><Film size={18}/>{t('Материалы Ракетка50','Ракетка50 assets')}</summary>
+ </>}
+ <details className="downloads" open={!source&&!linked&&!series}><summary><Film size={18}/>{t('Материалы Ракетка50','Ракетка50 assets')}</summary>
  <img src="/cut/banner.jpg" alt="Ракетка50 · Сигналы в Telegram"/>
  <a download href="/cut/R50-Take2-Green.mp4"><Download size={17}/>{t('Вставка на зелёном фоне · MP4','Green screen banner · MP4')}</a>
  <a download href="/cut/R50-Take2.mp3"><Download size={17}/>{t('Озвучка · MP3','Voice-over · MP3')}</a>

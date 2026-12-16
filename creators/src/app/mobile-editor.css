@@ -115,3 +115,21 @@
 .editor .postBox small[role=status]{color:#ffad99}
 @media(max-width:390px){.postBox{padding:10px}.postTools button{font-size:.78rem}}
 @media(max-width:340px){.postTools svg{display:none}.postBox{padding:8px}}
+.editor .series,.seriesIntro,.seriesStatus,.seriesList{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.series{padding:4px 0 14px}
+.seriesIntro{gap:6px;margin-bottom:4px}
+.seriesIntro b,.series .primary,.seriesRow a,.seriesRow button{display:flex;gap:8px;align-items:center}
+.seriesIntro svg,.seriesRow svg{color:#ff755f}
+.series small{line-height:1.45}
+.editor .series .primary,.editor .series .account{margin:2px 0;justify-content:center;min-height:48px}
+.seriesStatus{background:#17171d;padding:12px;border:1px solid #34343a;border-radius:12px}
+.editor .seriesStatus progress{margin:0}
+.seriesList{gap:6px;max-height:220px;overflow:auto;overscroll-behavior:contain}
+.seriesRow{display:flex;gap:6px}
+.seriesRow button,.seriesRow a{min-height:45px;border-radius:10px;border:1px solid #33333a;padding:0 10px;background:#1a1a20;font-size:.88rem;color:#fff}
+.seriesRow button{flex:1}
+.seriesRow button small{margin-left:auto;font-variant-numeric:tabular-nums}
+.seriesRow button[aria-pressed=true]{background:#40211e;border-color:#b5483b}
+.series .ready video{display:block;width:100%;object-fit:contain;background:#09090b;border-radius:12px}
+.series .postBox{margin:0}
+@media(max-width:400px){.editor .modeChoice button{font-size:.8rem;padding:0 3px}.editor .modeChoice button[aria-pressed=true]:before{display:none}.seriesRow button,.seriesRow a{padding:0 7px;gap:5px}.seriesRow button svg{display:none}}

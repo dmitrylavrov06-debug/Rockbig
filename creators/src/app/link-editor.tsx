@@ -35,7 +35,7 @@ export function LinkEditor({automatic,en,visible,lock}:{automatic:boolean,en:boo
   encode:t('Не удалось собрать MP4. Выбери другой исходник.','Could not export MP4. Try another source.'),
   setup:t('Импорт по ссылке не установлен на сервере.','Link import is not installed on the server.'),
   expired:t('Время хранения истекло. Запусти монтаж заново.','The file has expired. Start a new export.'),
-  timeout:t('Обработка заняла больше пяти минут. Выбери более короткое видео.','Processing took over five minutes. Try a shorter clip.'),
+  timeout:t('Обработка заняла больше 15 минут. Выбери более короткое видео.','Processing took over 15 minutes. Try a shorter clip.'),
   busy:t('Сервер занят. Повтори через минуту.','The server is busy. Retry in a minute.'),
   login:t('Войди в кабинет ещё раз.','Sign in again.'),
   network:t('Нет связи с сервером. Проверь интернет.','Could not connect. Check your connection.')
