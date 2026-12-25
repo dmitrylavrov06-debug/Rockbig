@@ -141,4 +141,43 @@ async function render({mask,subtitles=false,cards={},header,lower=false,file,wid
  if(result.length<1500)throw Error('Не удалось прочитать видеодорожку.')
  postMessage({quiet,masks:fx.areas.length,result:result.buffer},[result.buffer])
 }
-self.onmessage=e=>render(e.data).catch(err=>{console.error(err);postMessage({error:/[а-яё]/i.test(err.message)?err.message:'Не удалось запустить монтаж. Открой сайт в свежей версии Chrome или Safari и повтори попытку.'})})
+// Re-encode the finished MP4 only. Do not run the editor, insert another
+// banner, trim, or upload the file. Check both input and output durations.
+async function compactExport(file){
+ stage('Читаем MP4',1)
+ const engine=await asset('engine.bin')
+ const stream=engine.body.pipeThrough(new DecompressionStream('gzip'))
+ const ff=await createFFmpegCore({wasmBinary:await new Response(stream).arrayBuffer()})
+ ff.FS.writeFile('source.mp4',new Uint8Array(await file.arrayBuffer()),{canOwn:true})
+ const probe=path=>{
+  const out=path+'.json'
+  ff.ffprobe('-v','error','-protocol_whitelist','file','-f','mov','-select_streams','v:0','-show_entries','stream=duration,width,height:format=duration','-of','json','-o',out,path)
+  const info=JSON.parse(ff.FS.readFile(out,{encoding:'utf8'}))
+  ff.reset()
+  const v=info.streams[0],seconds=Number(v.duration||info.format.duration)
+  if(!Number.isFinite(seconds)||seconds<=0)throw Error('duration')
+  return {seconds,width:v.width,height:v.height}
+ }
+ const input=probe('source.mp4')
+ const d=input.seconds
+ // Reserve room for AAC and the MP4 container. Keep the original aspect ratio.
+ const rate=Math.max(160,Math.min(2500,Math.floor(158000/d)-112))
+ let last=2
+ ff.setProgress(({time})=>{
+  const n=Math.min(99,Math.floor(100*time/(d*1e6)))
+  if(n>last){last=n;stage('Готовим копию',n)}
+ })
+ const args=['-v','error','-protocol_whitelist','file','-threads','1','-f','mov','-i','source.mp4',
+  '-map','0:v:0','-map','0:a:0?','-map_metadata','-1',
+  '-vf',"fps=30,scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear,setsar=1",
+  '-threads','1','-c:v','libx264','-preset','ultrafast','-crf','24','-maxrate',rate+'k','-bufsize',rate+'k',
+  '-pix_fmt','yuv420p','-c:a','aac','-ac','2','-ar','48000','-b:a','96k','-movflags','+faststart','mobile.mp4']
+ if(ff.exec(...args)!==0)throw Error('compact')
+ ff.reset()
+ ff.FS.unlink('source.mp4')
+ const out=probe('mobile.mp4')
+ if(Math.abs(out.seconds-d)>.25)throw Error('length')
+ const bytes=ff.FS.readFile('mobile.mp4')
+ postMessage({result:bytes.buffer},[bytes.buffer])
+}
+self.onmessage=e=>(e.data.task==='compact'?compactExport(e.data.file):render(e.data)).catch(err=>{console.error(err);postMessage({error:/[а-яё]/i.test(err.message)?err.message:'Не удалось запустить монтаж. Открой сайт в свежей версии Chrome или Safari и повтори попытку.'})})

@@ -1,6 +1,14 @@
 // Hook implementation inside the compiled ShareVideo closure. Capture the current
 // video and download button before changing their URLs, including the series row.
 const handle=(0,je.useRef)(null), [pending,setPending]=(0,je.useState)(false)
+const mobileBox=(0,je.useRef)(null)
+;(0,je.useEffect)(()=>{
+ R50Transfer.controls(mobileBox.current,W.current,e)
+})
+;(0,je.useEffect)(()=>{
+ const host=mobileBox.current
+ return ()=>R50Transfer.controls(host,null)
+},[])
 function release(){
  const item=handle.current
  if(!item)return

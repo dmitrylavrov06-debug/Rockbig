@@ -76,8 +76,11 @@ async function refresh(){
  el('find').disabled=!s.searchable||s.searching
  fill('found',s.found.map(x=>'<article><b>'+esc(x.title)+'</b><p>'+esc(x.channel)+' · '+dates(x.date)+'</p><div class="actions"><a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+x.id+'">На YouTube ↗</a>'+btn('Добавить исходник','use',x.id)+'</div></article>').join(''))
 }
+const mobileBox=document.createElement('div')
+el('shareInfo').after(mobileBox)
 let transfer=null,objectUrl=''
 function clearClip(){
+ R50Transfer.controls(mobileBox,null)
  transfer?.abort();transfer=null
  if(objectUrl)URL.revokeObjectURL(objectUrl)
  objectUrl='';prepared=null
@@ -92,6 +95,7 @@ async function preloadClip(){
   const f=await R50Transfer.load('/api/pilot/download/'+clip.id,'CS2-'+clip.id.slice(0,8)+'.mp4',ctrl.signal,
     n=>{if(!ctrl.signal.aborted)btn.textContent='Подготовка MP4 · '+n+'%'})
   if(ctrl.signal.aborted||selected!==clip)return
+  R50Transfer.controls(mobileBox,f)
   prepared=f;objectUrl=URL.createObjectURL(f)
   el('download').href=objectUrl
   el('download').download=f.name
@@ -123,7 +127,7 @@ el('close').onclick=()=>dialog.close()
 dialog.onclose=()=>{clearClip();$('video').removeAttribute('src');$('video').load();prepared=null;selected=null}
 el('share').onclick=guard(async()=>{
  if(!prepared)return preloadClip()
- try{await R50Transfer.send(prepared)}catch(e){if(e.name!=='AbortError')toast(R50Transfer.explain(e,false,true))}
+ try{await R50Transfer.send(prepared)}catch(e){el('shareInfo').textContent=R50Transfer.explain(e,false,true)}
 })
 el('copy').onclick=guard(async()=>{await navigator.clipboard.writeText(field('title')+'\n'+field('description'));toast('Подпись скопирована')})
 el('post').onsubmit=guard(async e=>{

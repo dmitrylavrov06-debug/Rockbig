@@ -55,14 +55,18 @@
    saved.innerHTML='<summary>'+t('Поделиться готовым MP4','Share a saved MP4')+'</summary><small>'+t('Выбери уже смонтированный файл. Повторная загрузка на сервер не нужна.','Select an exported video. It stays on this device.')+'</small><input type="file" accept="video/mp4,.mp4"><button type="button" disabled style="background:#ec3927;border:none;color:white;border-radius:10px;padding:12px;font:inherit;width:100%">'+t('Поделиться','Share')+'</button><small role="status"></small>'
    root.append(saved)
    const send=saved.querySelector('button'),picker=saved.querySelector('input'),notice=saved.querySelector('[role=status]')
+   const options=document.createElement('div')
+   saved.append(options)
+   this.disposeShare=()=>R50Transfer.controls(options,null)
    let file
    picker.onchange=async()=>{
-    const f=picker.files[0];file=null;send.disabled=true;notice.textContent=''
+    const f=picker.files[0];this.disposeShare();file=null;send.disabled=true;notice.textContent=''
     if(!f)return
     try{
      if(await f.slice(4,8).text()!=='ftyp')throw Error('invalid')
      if(f!==picker.files[0])return
      file=f.type==='video/mp4'?f:new File([f],'export.mp4',{type:'video/mp4'})
+     R50Transfer.controls(options,file,en)
      if(!R50Transfer.can(file))throw Error('unsupported')
      send.disabled=false
     }catch(e){notice.textContent=R50Transfer.explain(e,en)}
@@ -70,11 +74,11 @@
    send.onclick=async()=>{
     if(!file)return
     try{const result=R50Transfer.send(file);send.disabled=true;await result;notice.textContent=''}
-    catch(e){if(e.name!=='AbortError')notice.textContent=R50Transfer.explain(e,en,true)}
+    catch(e){notice.textContent=R50Transfer.explain(e,en,true)}
     finally{send.disabled=false}
    }
   }
-  disconnectedCallback(){if(this.url)URL.revokeObjectURL(this.url)}
+  disconnectedCallback(){this.disposeShare?.();if(this.url)URL.revokeObjectURL(this.url)}
  }
  if(!customElements.get('r50-mask'))customElements.define('r50-mask',MaskBox)
  globalThis.r50Mask=()=>document.querySelector('r50-mask')?.config?.()||{mode:'auto'}

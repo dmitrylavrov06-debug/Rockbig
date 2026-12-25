@@ -54,6 +54,7 @@ s=replace(s,'className:"seriesStatus",role:"status",children:[C&&','className:"s
 s=replace(s,'g.subtitles&&!g.subtitleCount&&','g.masks>0&&(0,_.jsx)("small",{children:n("Областей с размытием · ","Blurred areas · ")+g.masks}),g.subtitles&&!g.subtitleCount&&')
 s=replace(s,'o(!!E.quiet),c.current=S,le({file:Pe','o(!!E.quiet),c.current=S,le({masks:E.masks,file:Pe')
 s=replace(s,'(0,w.jsxs)("a",{ref:s,className:"primary",href:J.url','J.masks>0&&(0,w.jsx)("small",{children:y("Областей с размытием · ","Blurred areas · ")+J.masks}),(0,w.jsxs)("a",{ref:s,className:"primary",href:J.url')
+s=replace(s,'!x&&!p&&(0,de.jsxs)("small",{children:[o(', '(0,de.jsx)("div",{ref:mobileBox}),!x&&!p&&(0,de.jsxs)("small",{children:[o(')
 (out/'public/client.js').write_text(content('transfer.js')+';\n'+content('mask-ui.js')+';\n'+s)
 s=(src/'server.mjs').read_text()
 s=replace(s,'plan.length <= 240','plan.length <= 282')
