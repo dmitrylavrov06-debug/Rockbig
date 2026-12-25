@@ -34,18 +34,18 @@ cleanup(){
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 mkdir -p "$tmp/pkg" "$tmp/backup/old" "$tmp/build"
-release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/ae2f80b54699fd830ac63fccad3ecdf1f291c841/creators
+release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/9087490cb76ee298f43d3ed2cb7fa4c26bf8bd13/creators
 cat >"$tmp/sums" <<'SUMS'
-f4324201fb773524bc8368183463038f8d4611783478a741ea03ed453b3f4159  README.md
+26d9d4bf27b668c7479c70f733fe0d8b3318cf5b1d90f25f317fa58bf8c451f7  README.md
 d4f12b42c96474af35b2790a88663d1387f88e3f814fd7c7a0c83449f2577478  api.mjs
 e2745e0f9ee4490ef05f5be61bacfee18f1e72cc384227c2010a0fd35c832d23  app.js
-1a4c33ae058593e0681bf91f7ccd2062a6aac178c65a540d66f83321d2cdd389  check-graph.mjs
+5d785d0fbe68eef84f3cfaad0aced38b64b53665d916ea4f93ceccbffae9ae9b  check-graph.mjs
 59d256b2094097275394a8cea13e6b1e7b370bdc4e714a8431caba48f270e553  check-transfer.mjs
 0d2a1d885facf13ca73e819c0465c9ffff1534f472fa56f0fc07244372a32362  index.html
 ca1bdb98b9f2c4be4e76de75e1878ebfd1b557187fbb49fe0258af280567fc46  link-render.py
 9dc742ec8bb5c30152760e1dc5500ffd33ad7eaccba9f8a50b066421329023b5  mask-ui.js
 110c6f556d6d18015d366cf7af2463cf928a98f8d4d0226172585f548906a8c7  patch.py
-80e4df769e7b6d5f8188569f555c8a7e6b90c48efb287611b1b49d378ad10ee6  r50fx.js
+7a83b8f2732073ae74050fe02202505c7924e296c381f40dfd7c3e6316bf73c3  r50fx.js
 2906f0495c6d3aa200a439935852ada12442bfe48ec8a3f1bc30694bcf8edd8d  r50media.py
 1f3575daf7a6dc15745556edabe43d4e7f2cc8e5c21d68cf89dfcb125641ae32  region.js
 5a04b7e94612ac42154d40300dc7ddd773d3a25afef2b24363de155524d41e58  render.js
