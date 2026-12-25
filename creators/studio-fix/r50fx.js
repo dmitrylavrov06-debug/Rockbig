@@ -2,11 +2,59 @@
 globalThis.R50FX=(()=>{
  const W=192,H=108,FPS=3,N=W*H
  const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
- // Search for a pair of long horizontal edges with aligned vertical ends.
- // Require multiple consecutive sightings, a stable interior, and moving surroundings.
+ // A fixed rectangle in a moving scene may just be a ceiling light or the HUD.
+ // Only mask a detailed graphic that appears AND disappears independently.
+ function confirmed(bytes,count,t){
+  const {x,y,w,h,first,last}=t
+  if(first===0||last===count-1)return false
+  const at=k=>bytes.subarray(k*N,(k+1)*N)
+  const ref=at(first)
+  // Look for repeated high-contrast strokes away from the border. Plain panels
+  // and most blank patches of wall should not qualify as a graphic.
+  let strokes=0
+  for(let j=y+1;j<y+h-1;j++){
+   let edges=0
+   for(let i=j*W+x+2;i<j*W+x+w-1;i++)
+    if(Math.abs(ref[i]-ref[i-1])>30)edges++
+   if(edges>=6)strokes++
+  }
+  if(strokes<Math.max(2,(h-2)*.18))return false
+  // Compare each interior sample against the same original image, including
+  // missed detections. Avoid spanning an occlusion or a cut between sightings.
+  for(let k=first+1;k<=last;k++){
+   const f=at(k)
+   let different=0
+   for(let j=y+1;j<y+h-1;j++)
+    for(let i=j*W+x+1;i<j*W+x+w-1;i++)
+     if(Math.abs(f[i]-ref[i])>16)different++
+   if(different>.12*(w-2)*(h-2))return false
+  }
+  function localChange(on,off){
+   const a=at(on),b=at(off)
+   let outside=0,changed=0,ring=0,near=0
+   const cells=[0,0,0,0],hits=[0,0,0,0]
+   for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    const p=j*W+i,delta=Math.abs(a[p]-b[p])>24
+    if(i>=x&&i<x+w&&j>=y&&j<y+h){
+     const q=(i<x+w/2?0:1)+(j<y+h/2?0:2)
+     cells[q]++;if(delta)hits[q]++
+    }else if(i<x-1||i>x+w||j<y-1||j>y+h){
+     outside++;if(delta)changed++
+     if(i>=x-5&&i<x+w+5&&j>=y-5&&j<y+h+5){
+      ring++;if(delta)near++
+     }
+    }
+   }
+   const inside=hits.reduce((a,b)=>a+b,0)/(w*h)
+   return hits.every((n,q)=>n>=.35*cells[q])&&inside>.52&&
+     changed/outside<.32&&inside>near/ring+.32
+  }
+  return localChange(first,first-1)&&localChange(last,last+1)
+ }
+ // Horizontal and vertical edges only generate candidates.
  function detect(bytes,duration){
-  const count=Math.floor(bytes.length/N),tracks=[]
-  if(count<4)return []
+  const count=Math.floor((bytes?.length||0)/N),tracks=[]
+  if(count<6||bytes.length%N)return []
   for(let k=0;k<count;k++){
    const f=bytes.subarray(k*N,(k+1)*N)
    const rows=[]
@@ -52,10 +100,10 @@ globalThis.R50FX=(()=>{
    }
    t.hits++;t.stable+=fixed/inside;t.motion+=changed/outside;t.last=k
   }
-  return tracks.filter(t=>t.hits>=4&&t.hits/(t.last-t.first+1)>.62&&t.stable/(t.hits-1)>.56&&t.motion/(t.hits-1)>.04)
+  return tracks.filter(t=>t.hits>=4&&t.hits/(t.last-t.first+1)>=.8&&t.stable/(t.hits-1)>.82&&t.motion/(t.hits-1)>.02&&confirmed(bytes,count,t))
     .sort((a,b)=>b.hits-a.hits).slice(0,6).map(t=>({
-      x:100*(t.x-2)/W,y:100*(t.y-2)/H,w:100*(t.w+4)/W,h:100*(t.h+4)/H,
-      from:Math.max(0,(t.first-1)/FPS),to:Math.min(duration,(t.last+2)/FPS)}))
+      x:100*(t.x-1)/W,y:100*(t.y-1)/H,w:100*(t.w+2)/W,h:100*(t.h+2)/H,
+      from:t.first/FPS,to:Math.min(duration,(t.last+1)/FPS)}))
  }
  function build({width,height,duration,start,brand=true,voice='1:a:0',audio,mask={},offset=0},bytes){
   const d=Number(duration),frame=clamp(Math.round(start*30),0,Math.round(d*30)-1)
@@ -71,8 +119,11 @@ globalThis.R50FX=(()=>{
   for(const [i,r] of areas.entries()){
    const x=clamp(even(width*r.x/100),0,even(width)-4),y=clamp(even(height*r.y/100),0,even(height)-4)
    const w=clamp(even(width*r.w/100+3),4,even(width)-x),h=clamp(even(height*r.h/100+3),4,even(height)-y)
+   const enable=mask.mode==='manual'
+    ? "between(t,"+r.from.toFixed(3)+','+r.to.toFixed(3)+")"
+    : "gte(n,"+Math.round(r.from*30)+")*lt(n,"+Math.round(r.to*30)+")"
    video+=',split[v'+i+'][roi'+i+'];[roi'+i+']crop='+w+':'+h+':'+x+':'+y+
-    ',scale=12:6:flags=area,boxblur=2:1:cr=1,scale='+w+':'+h+':flags=bilinear,setsar=1[soft'+i+'];[v'+i+'][soft'+i+']overlay='+x+':'+y+":enable='between(t,"+r.from.toFixed(3)+','+r.to.toFixed(3)+")'"
+    ',scale=12:6:flags=area,boxblur=2:1:cr=1,scale='+w+':'+h+':flags=bilinear,setsar=1[soft'+i+'];[v'+i+'][soft'+i+']overlay='+x+':'+y+":enable='"+enable+"'"
   }
   video+=',trim=duration='+d+',settb=1/30,setpts=N[clean]'
   const fx={video,areas,frame,total:d+(brand?4.4:0)}
