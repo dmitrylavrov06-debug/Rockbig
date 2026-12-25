@@ -1,0 +1,58 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Автопилот · Ракетка50</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/autopilot/style.css"><script src="/autopilot/app.js" defer></script></head>
+<body><main>
+<header><a href="/cabinet#admin">‹ &nbsp; Управление</a><b>РАКЕТКА<span>50</span></b></header>
+<section class="hero"><div class="line"><h1>Автопилот</h1><button id="toggle" disabled>Пауза</button></div>
+<div id="reason" role="status">Проверяю очередь…</div>
+<div class="metrics"><div><small>Сегодня</small><strong id="today">—</strong></div>
+<div><small>Память</small><strong id="ram">—</strong></div><div><small>На диске</small><strong id="space">—</strong></div></div></section>
+<nav><button data-page="queue" class="current">Очередь</button><button data-page="library">Клипы</button><button data-page="search">YouTube</button><button data-page="settings">Настройки</button></nav>
+<section id="queue">
+<form id="add" class="box">
+<h2>Добавить запись</h2>
+<p id="format">MP4 до 2 ГБ · от 15 секунд до 2 часов</p>
+<label class="drop"><input type="file" id="file" accept="video/mp4,.mp4" required><b id="fileName">＋ Выбрать MP4</b><small>До 2 ГБ, от 15 секунд до 2 часов</small></label>
+<label>Название для клипов<input id="name" maxlength="64" placeholder="Например, финал на Mirage" required></label>
+<label class="check"><input type="checkbox" id="rights" required>У меня есть права на монтаж и публикацию записи, включая звук.</label>
+<label class="check" id="autoRow" hidden><input type="checkbox" id="auto">Сразу ставить клипы этого файла в очередь YouTube с интервалом от часа</label>
+<div id="autoFields" hidden></div>
+<progress max="100" value="0" hidden></progress>
+<button class="accent" id="submit">В очередь</button>
+</form>
+<div class="line"><h2>Исходники</h2><small id="total"></small></div><div id="sources"></div>
+</section>
+<section id="library" hidden><div id="clips"></div></section>
+<section id="search" hidden>
+<div class="box"><h2>Поиск на YouTube</h2>
+<p>Новые видео за неделю. Для монтажа добавь исходный MP4 от автора, который разрешил его использовать.</p>
+<label>Поисковый запрос<input id="query" maxlength="100"></label>
+<label class="check"><input type="checkbox" id="searchOn">Обновлять каждые 30 минут</label>
+<p id="searchInfo"></p><button id="find" class="accent">Сохранить и найти</button></div><div id="found"></div>
+</section>
+<section id="settings" hidden>
+<form class="box" id="prefs"><h2>Монтаж</h2>
+<p>Настройки формата действуют для новых файлов. Лимит обновляется в полночь по Киеву.</p>
+<div class="pair"><label>Клипов за день<input type="number" min="1" max="10" required id="limit"></label>
+<label>Длина клипа<select id="seconds"><option value="20">20 сек</option><option value="30">30 сек</option><option value="45">45 сек</option><option value="60">60 сек</option></select></label></div>
+<label class="check"><input type="checkbox" id="subs">Автосубтитры при наличии речи</label>
+<label class="check"><input type="checkbox" id="brand">Вставка Ракетка50 с озвучкой</label>
+<label class="check"><input type="checkbox" id="watch">Забирать мои MP4 из папки inbox. Подтверждаю права на эти записи.</label>
+<p>Исходник удаляется из рабочей папки после монтажа. Оригиналы храни отдельно. Готовые клипы остаются до ручного удаления.</p>
+<button class="accent">Сохранить</button></form>
+<div class="box"><h2>Канал YouTube</h2><p id="channel"></p><button id="verify">Проверить канал</button></div>
+<div class="box"><h2>Как работает очередь</h2><p>Выбираем до 10 разных фрагментов из записи по громкости и резким изменениям звука. У тихих записей берём части подряд. Проверяй результат перед публикацией.</p><p>Пауза остановит запуск новых заданий и отправку на YouTube после текущей операции. Просроченные публикации начнут отправляться при возобновлении.</p></div>
+</section>
+<dialog id="preview"><div class="line"><h2>Клип</h2><button id="close">Закрыть</button></div>
+<video playsinline controls preload="metadata"></video>
+<div class="actions"><a class="btn" id="download" download>Скачать MP4</a><button id="share">Поделиться</button><button id="copy">Скопировать подпись</button></div>
+<p id="shareInfo"></p>
+<form id="post"><label>Заголовок<input id="title" maxlength="100" required></label>
+<label>Описание<textarea id="description" maxlength="2000"></textarea></label>
+<label>Время на устройстве, пусто — сразу<input type="datetime-local" id="at"></label>
+<div id="postFields"></div><button class="accent">Загрузить на YouTube</button></form>
+<p id="postHint"></p></dialog>
+<div role="alert" id="toast" hidden></div>
+</main></body></html>

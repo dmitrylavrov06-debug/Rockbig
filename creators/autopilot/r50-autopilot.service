@@ -1,0 +1,32 @@
+[Unit]
+Description=RAKETKA50 isolated clip renderer
+After=local-fs.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=r50-creators
+Group=r50-creators
+WorkingDirectory=/var/lib/r50-creators/pilot
+ExecStart=/usr/bin/python3 -I /opt/r50-creators/current/autopilot/worker.py
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 UCX_VFS_ENABLE=n
+CPUQuota=70%
+MemoryHigh=550M
+MemoryMax=680M
+MemorySwapMax=96M
+Nice=12
+IOSchedulingClass=idle
+OOMPolicy=kill
+Restart=always
+RestartSec=5
+UMask=0077
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/r50-creators/pilot
+InaccessiblePaths=-/etc/r50-creators -/var/lib/r50-creators/app.sqlite -/var/lib/r50-creators/youtube.json
+CapabilityBoundingSet=
+[Install]
+WantedBy=multi-user.target

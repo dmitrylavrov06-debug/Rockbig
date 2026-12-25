@@ -1,0 +1,40 @@
+@font-face{font-family:Text;src:url(/Inter_400Regular.woff);font-display:swap}@font-face{font-family:Text;src:url(/Inter_700Bold.woff);font-weight:700;font-display:swap}@font-face{font-family:Title;src:url(/Oswald_700Bold.woff);font-weight:700;font-display:swap}:root{--red:#ff3926;--line:#29292c;--muted:#abaab1;color-scheme:dark;background:#09090b;color:#fff;font:100% Text,Arial,sans-serif;scroll-behavior:smooth}*{box-sizing:border-box}body,h1,h2,h3,p,fieldset{margin:0}button,input,select,textarea{color:inherit}button{cursor:pointer}
+body{background:#0b0b0e;color:#f4f4f6;font:15px/1.5 Text,Arial,sans-serif}
+main{max-width:800px;margin:auto;padding:0 20px 70px}
+header,.line,nav,.actions,.metrics,.pair{display:flex;gap:10px;align-items:center;justify-content:space-between}
+header{height:70px;color:#bbbcc4}header b{color:white;letter-spacing:-.04em;font-size:17px}header span{color:var(--red)}a{text-decoration:none}
+h1,h2{font:700 40px/1.16 Title,Arial,sans-serif;color:#fff;letter-spacing:-.02em}
+h2{font-size:23px;margin:0 0 8px}
+.hero{padding:25px;background:radial-gradient(ellipse at 90% -25%,#7f261d,transparent 60%),#1b191e;border:1px solid #413338;border-radius:22px}
+#reason{display:flex;align-items:center;gap:9px;margin:14px 0 20px;font-size:14px}
+#reason:before{content:'';width:8px;height:8px;flex:none;background:#75e3a4;border-radius:50%}
+#reason.off:before{background:#ffa451}
+.metrics{border-top:1px solid #ffffff20;padding-top:16px;gap:5px}
+.metrics div{flex:1}.metrics strong{font-size:clamp(16px,3.8vw,22px);display:block;letter-spacing:-.04em}
+small,p{font-size:13px;color:#b2b2be;line-height:1.55;overflow-wrap:anywhere}
+nav{margin:18px 0;gap:3px;background:#18181e;border-radius:13px;padding:4px}
+button,.btn{font:700 14px Text,Arial,sans-serif;cursor:pointer;background:#2b2b33;border:0;color:white;display:inline-flex;align-items:center;justify-content:center;min-height:43px;border-radius:10px;padding:10px 15px}
+button:disabled{opacity:.5;cursor:default}
+nav button{flex:1;background:transparent;color:#bdbdc6;padding:4px 2px}
+nav .current{background:#393941;color:white}
+button.accent{width:100%;background:#ed3826;margin-top:10px}
+.box,article,dialog{padding:21px;background:#17171c;border:1px solid #2a2a33;border-radius:18px;margin:0 0 16px;color:white;overflow-wrap:anywhere}
+article b{display:block;margin-bottom:4px}article p{margin:5px 0}
+label{display:block;margin:14px 0 8px;color:#cccbd4;font-size:14px}
+input:not([type=checkbox]),select,textarea{font:16px Text,Arial,sans-serif;display:block;background:#101014;border:1px solid #393940;color:white;border-radius:10px;padding:12px;margin-top:6px;width:100%;min-width:0}
+textarea{min-height:74px}
+.pair>*{width:48%}.check{display:flex;align-items:flex-start;gap:10px}
+input[type=checkbox]{appearance:auto;accent-color:#fc4634;width:19px;height:19px;flex:none;margin:1px}
+.drop{position:relative;background:#201d22;border:1px dashed #86524f;padding:20px 12px;border-radius:12px;text-align:center;overflow:hidden;overflow-wrap:anywhere}
+.drop b,.drop small{display:block}.drop b{color:#ff796b;font-size:16px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.drop:focus-within{outline:2px solid white}
+.actions{justify-content:start;flex-wrap:wrap;margin-top:12px;gap:8px}
+.actions>*{font-size:13px}.actions .danger{color:#ff948a}
+progress{width:100%;accent-color:var(--red);margin-top:10px}
+dialog{width:min(96%,520px);max-height:94dvh;margin:auto;padding:16px}
+dialog::backdrop{background:#000b}video{display:block;max-height:49dvh;width:100%;background:black;margin:12px 0;border-radius:12px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#f4f4f6;color:#15151a;width:max-content;max-width:90%;padding:13px 18px;border-radius:12px;box-shadow:0 3px 20px #0009;z-index:9}
+p a,.check a{color:#ff9286;text-decoration:underline}.box p+p{margin-top:12px}
+[hidden]{display:none!important}
+@media(max-width:520px){main{padding:0 12px 60px}.hero,article,.box{padding:16px}nav button{font-size:12px}h1{font-size:34px}header{height:58px}header b{font-size:15px}.metrics div:last-child{text-align:right}}
