@@ -23,7 +23,7 @@ edit('public/cut/r50fx.js','7a83b8f2732073ae74050fe02202505c7924e296c381f40dfd7c
 sub('  const fx={video,areas',asset('graph.js')+'  const fx={video,areas')
 save()
 (out/'public/cut/orbit.png').write_bytes((pkg/'orbit.png').read_bytes())
-edit('public/cut/render.js','91fcceb61800be2a4c5e67bc8bf159b3a63305d90047ca21823be7c4b41e8426','5a04b7e94612ac42154d40300dc7ddd773d3a25afef2b24363de155524d41e58')
+edit('public/cut/render.js','65445f1ee95dbfc264e53f7f8b54c672d0b059b7923fa9dcb551b0107ac72188','8809e7c978184d955dc7e6dbbf4804774679bc94ce6303033215da49f53145c6','91fcceb61800be2a4c5e67bc8bf159b3a63305d90047ca21823be7c4b41e8426','5a04b7e94612ac42154d40300dc7ddd773d3a25afef2b24363de155524d41e58')
 sub("'r50fx.js'","'r50fx.js?v=orbit1'")
 sub(' const [engine,overlay]',""" const orbit=mask?.orbit===true
  if(orbit){vertical=false;header=null;lower=false;position=0;scale=.76;start=0}
@@ -48,7 +48,7 @@ sub('duration, lower, y, bh }),','duration, lower, y, bh, pause: input.orbit!==t
 sub('/client.js?v=hold2','/client.js?v=orbit1')
 sub('".jpg": "image/jpeg"','".png": "image/png", ".jpg": "image/jpeg"')
 save()
-edit('link-render.py','ca1bdb98b9f2c4be4e76de75e1878ebfd1b557187fbb49fe0258af280567fc46')
+edit('link-render.py','b5b1980b1b8eae8e9c6098bf0870130f6446ad32202272a76aa56866cea2309e','ca1bdb98b9f2c4be4e76de75e1878ebfd1b557187fbb49fe0258af280567fc46')
 sub('def render(overlay,source',"""def settings():
     return json.loads(Path('mask.json').read_text()) if Path('mask.json').exists() else {}
 

@@ -268,24 +268,29 @@ def enhance(short):
 def auto_layout(w,h,d,index,lower,short):
     clean,detail=enhance(short)
     # Keep the full picture inside a portrait canvas. Only the background is cropped.
-    head=2*round(w*64/1080)
-    top=2*round(h*.05/2)
-    bar=2*round(h*.006/2)
-    available=h-head-2*top-bar
-    brand_y=h-top-head if lower else top
-    bar_y=top if lower else h-top-bar
-    video_y=top+(bar if lower else head)
+    # Keep both halves of the branding away from the phone's controls.
+    # Older clients alternate lower=True/False. Both use the same top slot.
+    even=lambda n:2*math.floor(n/2+.5)
+    left=even(w*.08)
+    strip=w-left*2
+    head=even(strip*64/540)
+    top=even(h*.127)
+    bar=even(h*.005)
+    video_y=top+head+bar+even(h*.008)
+    available=h-video_y-even(h*.035)
+    repeats=math.ceil(d*30)
     return ';'.join([
         '[clean]split[fill][subject]',
         f'[fill]scale=54:96:force_original_aspect_ratio=increase,crop=54:96,boxblur=6:2,'
         f'eq=brightness=-0.16:saturation=1.25,scale={w}:{h},setsar=1,format=yuv420p[bg]',
         f'[subject]{clean}scale={w}:{available}:flags=lanczos:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,{detail}[fg]',
-        f'[bg][fg]overlay=(W-w)/2:{video_y}+({available}-h)/2:shortest=1[clip]',
+        f"[bg][fg]overlay=(W-w)/2:'max({video_y},(H-h)/2)':shortest=1[clip]",
         f'[{index}:v]split[brand][swatch]',
-        f'[brand]scale={w}:{head},setsar=1[tag]',
-        f'[swatch]crop=4:4:0:0,scale={w}:{bar},setsar=1[line]',
-        f'[clip][tag]overlay=0:{brand_y}[tagged]',
-        f"[tagged][line]overlay=x='W*(min(t/{d},1)-1)':y={bar_y}:eval=frame,format=yuv420p[base]"])
+        f'[brand]scale={strip}:{head},setsar=1,pad={strip}:{head+bar}:0:0:color=0x121219,'
+        f'loop=loop={repeats}:size=1:start=0,settb=1/30,setpts=N[tag]',
+        f'[swatch]crop=4:4:0:0,scale={strip}:{bar},setsar=1[line]',
+        f"[tag][line]overlay=x='W*(min(t/{d},1)-1)':y={head}:eval=frame[tagged]",
+        f'[clip][tagged]overlay={left}:{top}:shortest=1,format=yuv420p[base]'])
 
 def inspect_source(series):
     with open('input.mp4','rb') as source:

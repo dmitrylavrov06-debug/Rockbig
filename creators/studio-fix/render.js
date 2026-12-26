@@ -56,19 +56,21 @@ async function render({mask,subtitles=false,cards={},header,lower=false,file,wid
  if(header){
   ff.FS.writeFile('header.rgb',Uint8Array.from(atob(header),c=>c.charCodeAt(0)))
   inputs.push('-f','rawvideo','-pixel_format','rgb24','-video_size','540x64','-framerate','30','-i','header.rgb')
-  const head=even(w*64/540),top=even(h*.05),bar=even(h*.006),available=h-head-2*top-bar
-  const brandY=lower?h-top-head:top,barY=lower?top:h-top-bar,videoY=top+(lower?bar:head)
+  // Keep the permanent strip above the image, even with legacy lower=true.
+  const left=even(w*.08),strip=w-2*left,head=even(strip*64/540)
+  const top=even(h*.127),bar=even(h*.005),videoY=top+head+bar+even(h*.008)
+  const available=h-videoY-even(h*.035)
   if(lower)position=.24
   layout=[
    '[clean]split[fill][subject]',
    '[fill]scale=54:96:force_original_aspect_ratio=increase,crop=54:96,boxblur=6:2,eq=brightness=-0.16:saturation=1.25,scale='+w+':'+h+':flags=fast_bilinear,setsar=1,format=yuv420p[bg]',
    '[subject]scale='+w+':'+available+':flags=lanczos:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,unsharp=5:5:0.3:3:3:0[fg]',
-   '[bg][fg]overlay=(W-w)/2:'+videoY+'+('+available+'-h)/2:shortest=1[clip]',
+   "[bg][fg]overlay=(W-w)/2:'max("+videoY+",(H-h)/2)':shortest=1[clip]",
    '[2:v]split[brand][swatch]',
-   '[brand]scale='+w+':'+head+',setsar=1[tag]',
-   '[swatch]crop=4:4:0:0,scale='+w+':'+bar+',setsar=1[line]',
-   '[clip][tag]overlay=0:'+brandY+'[tagged]',
-   "[tagged][line]overlay=x='W*(min(t/"+duration+",1)-1)':y="+barY+":eval=frame,format=yuv420p[base]"
+   '[brand]scale='+strip+':'+head+',setsar=1,pad='+strip+':'+(head+bar)+':0:0:color=0x121219,loop=loop='+Math.ceil(duration*30)+':size=1:start=0,settb=1/30,setpts=N[tag]',
+   '[swatch]crop=4:4:0:0,scale='+strip+':'+bar+',setsar=1[line]',
+   "[tag][line]overlay=x='W*(min(t/"+duration+",1)-1)':y="+head+":eval=frame[tagged]",
+   '[clip][tagged]overlay='+left+':'+top+':shortest=1,format=yuv420p[base]'
   ].join(';')
  }
  const bw=even(Math.min(w*scale, h*1.2)),bh=even(bw*400/1040)
