@@ -72,9 +72,9 @@ else
   exit 0
  fi
  [[ ! -e $save && ! -L $save && ! -e $asset && ! -L $asset ]] || fail 'Проверь резервную копию или файл оформления.'
- release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/2aa163d9e4a5bda5b92344f0edfe7f9bc827a7f5/creators/studio-oval
+ release=https://raw.githubusercontent.com/dmitrylavrov06-debug/Rockbig/5cff1653c79133f97aa9628bfa71003ee03d64e0/creators/studio-oval
  cat > "$tmp/sums" <<'SUMS'
-1ac6932862f2d010b647a81c5233aeab0ed90ce4cf29d3d5bfda166bf593c0aa  patch.py
+b465da51bde8f4f70d3f4e3c93668dbf75ca986dc5cb145854f02f0b0c0b48fb  patch.py
 e3dd3ee83bdb800d08dc2787a2d7117c56daf14ddb2c8b5c29857447cc782a18  check.mjs
 ac789416c3fe20e461c43f8f0001083309e2c3c450dd211a4c5a3b63af0ad8b2  graph.js
 1178d8cf76a4020ff56b8865560890e7f3aa59992d80edb9148d23a95d4984d2  orbit.png
